@@ -24,6 +24,26 @@ Commit: (this one)
 
 ---
 
+## v0.14.0 — 2026-07-27 (Acuity 6.21 실측: 하드웨어 drift가 근본)
+
+**발견**: ubuntu-npu:v1.8.11 docker에 Acuity 6.21.16 있음. petayyyy가 사용한 최신은 아니지만 6.12보다는 신버전.
+
+- **perchannel_symmetric_affine int16 여전히 거부** (6.21도 int8/int4만) — petayyyy는 더 최신 필요
+- **하이브리드 파이프라인 발견**: 6.21 quantize + 6.12 export 성공 (267MB NBG)
+- Device 실측: 20% saturation, top-5 tied at ±64 — **6.12과 동일 결과**
+- 결론: NPU int16 산술 drift는 컴파일러 문제가 아니라 하드웨어 자체
+
+교훈: 우리 T527 스택에서 coherent 영어 생성 위한 가장 나은 실사용 경로:
+1. **uint8 hidden + host lm_head + bias correction** (M1_smollm2/device/generate_hidden_biascorr.py)
+2. Cos 0.58, 첫 토큰 semantic 대부분 회복
+3. Multi-token은 여전히 online adaptation 필요 (M3)
+
+petayyyy's 21 tok/s coherent path (perchannel int16 with newer Acuity) 는 우리 툴체인 밖.
+
+Commit: (this one)
+
+---
+
 ## v0.13.5 — 2026-07-24 (Repetition penalty + first-token benchmark)
 
 **Multi-token variety + reproducible benchmark harness.**

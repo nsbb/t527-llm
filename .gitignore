@@ -128,3 +128,7 @@ M1_smollm2/acuity_out/smollm2_360m_hidden/*.data
 M1_smollm2/acuity_out/smollm2_360m_hidden/wksp_nbg*/
 M1_smollm2/acuity_out/smollm2_360m_hidden/*.log
 M1_smollm2/token_embed_360m.npy
+M1_smollm2/acuity_out/smollm2_pcint16/
+M1_smollm2/acuity_out/smollm2_v621_int16/*.data
+M1_smollm2/acuity_out/smollm2_v621_int16/wksp_nbg*/
+M1_smollm2/acuity_out/smollm2_v621_int16/*.log

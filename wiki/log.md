@@ -147,6 +147,13 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - 13:22 — First-token benchmark 12 prompts (SmolLM2 135M):
 - 13:24 — SmolLM2-135M FP32 itself is weak on padded-end prompts (predicts '\n' for most)
 - 13:25 — Bias correction moves needle but 135M model too small for meaningful benchmark
+- 13:40 — Tested perchannel_symmetric_affine + int16 with 6.21 → STILL rejected (int8/int4 only)
+- 13:42 — Petayyyy must use even newer Acuity to support pcint16 combo
+- 13:45 — Trying dynamic_fixed_point int16 with 6.21 on full SmolLM2 SQ ONNX (with lm_head) for comparison
+- 11:19 — Hybrid pipeline works: 6.21 quantize table + 6.12 export = 267MB NBG success
+- 11:22 — Device test: 20% saturation, top-5 tied at ±64 (int16 max at fl=9) — SAME as 6.12 result
+- 11:25 — Confirmed: newer Acuity 6.21 doesn't fix on-device numerical drift. Bug is in NPU int16 arithmetic itself, not compiler.
+- 11:28 — petayyyy's 21 tok/s coherent must use `perchannel_symmetric_affine int16` which requires yet newer Acuity (both 6.12 and 6.21.16 reject it)
 ## Rules
 
 ## 2026-07-22
@@ -156,4 +163,4 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
   - "def hello" → `1`, `\n`, ` and`, `\xa0`- 2026-07-24 10:00 — Session resume: check state post-100-sample calib- 12:51 — Scaled bias calibration to 100 SmolLM2 prompts; 3 variants (all/content/pos)- 13:02 — Trajectory bias attempt (20 prompts × 10 shifts): random-token continuation didn't produce useful bias
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
-    Top-5 bias: 2/12 (17%)
+    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX
