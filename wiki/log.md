@@ -163,4 +163,6 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
   - "def hello" → `1`, `\n`, ` and`, `\xa0`- 2026-07-24 10:00 — Session resume: check state post-100-sample calib- 12:51 — Scaled bias calibration to 100 SmolLM2 prompts; 3 variants (all/content/pos)- 13:02 — Trajectory bias attempt (20 prompts × 10 shifts): random-token continuation didn't produce useful bias
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
-    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX
+    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success
+- 15:21 — 6.21 scale 0.289 vs 6.12 scale 0.322 (11% finer). Marginal.
+- 15:22 — Device USB disconnected mid-test; heartbeat detected "seen: 1" (header only)
