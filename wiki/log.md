@@ -154,6 +154,13 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - 11:22 — Device test: 20% saturation, top-5 tied at ±64 (int16 max at fl=9) — SAME as 6.12 result
 - 11:25 — Confirmed: newer Acuity 6.21 doesn't fix on-device numerical drift. Bug is in NPU int16 arithmetic itself, not compiler.
 - 11:28 — petayyyy's 21 tok/s coherent must use `perchannel_symmetric_affine int16` which requires yet newer Acuity (both 6.12 and 6.21.16 reject it)
+- 15:21 — 6.21 scale 0.289 vs 6.12 scale 0.322 (11% finer). Marginal.
+- 15:22 — Device USB disconnected mid-test; heartbeat detected "seen: 1" (header only)
+- 2026-07-31 15:42 — Device reconnected after 2h30m disconnect (USB re-plug)
+- 15:43 — 6.12 vs 6.21 uint8 hidden benchmark 8 prompts (SmolLM2)
+- 15:44 — avg cos 0.475 (6.12) vs 0.479 (6.21) — essentially identical
+- 15:45 — per-prompt variance HUGE (±0.5): 6.21 much better on print('hello +0.52, class MyClass +0.41; much worse on def hello -0.14, import numpy -0.49
+- 15:46 — Conclusion: Acuity 6.21 upgrade doesn't fix drift. NPU int8 systematic bias remains dominant limit.
 ## Rules
 
 ## 2026-07-22
@@ -164,5 +171,3 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
     Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success
-- 15:21 — 6.21 scale 0.289 vs 6.12 scale 0.322 (11% finer). Marginal.
-- 15:22 — Device USB disconnected mid-test; heartbeat detected "seen: 1" (header only)
