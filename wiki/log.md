@@ -161,6 +161,15 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - 15:44 — avg cos 0.475 (6.12) vs 0.479 (6.21) — essentially identical
 - 15:45 — per-prompt variance HUGE (±0.5): 6.21 much better on print('hello +0.52, class MyClass +0.41; much worse on def hello -0.14, import numpy -0.49
 - 15:46 — Conclusion: Acuity 6.21 upgrade doesn't fix drift. NPU int8 systematic bias remains dominant limit.
+- 09:06 — 360M bias (50 prompts): content |max|=21.8
+- 09:07 — 360M bench (12 English prompts): 0/12 top-1 raw, 0/12 top-1 with bias, cos 0.16→0.30
+- 09:10 — 360M bias (100 prompts): content |max|=23.7, still 0/8 top-1
+- 09:11 — 32-layer 360M drift too severe for bias correction to break through
+- 09:12 — Try AFFINE (per-channel gain + bias) on 135M with 100 calib prompts
+- 09:14 — **★ Affine correction: cos jumps 0.33→0.92 for 'def hello():'** — 2/6 top-1 match ★
+- 09:16 — Multi-token still fails — device drift compounds per step with window shift
+- 09:17 — Long-prompt bench: cos 0.83 for content-heavy input but argmax still '\n' (some channels dominate lm_head)
+- 09:20 — Commit affine correction + benchmark harness
 ## Rules
 
 ## 2026-07-22
@@ -170,4 +179,4 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
   - "def hello" → `1`, `\n`, ` and`, `\xa0`- 2026-07-24 10:00 — Session resume: check state post-100-sample calib- 12:51 — Scaled bias calibration to 100 SmolLM2 prompts; 3 variants (all/content/pos)- 13:02 — Trajectory bias attempt (20 prompts × 10 shifts): random-token continuation didn't produce useful bias
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
-    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success
+    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success- 2026-08-03 09:04 — Session refocus: user asked for English (not Korean). Move to SmolLM2-360M

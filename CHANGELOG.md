@@ -44,6 +44,38 @@ Commit: (this one)
 
 ---
 
+## v0.14.0 — 2026-08-03 (★ Affine correction: cos 0.33→0.92, refocus on English)
+
+**Per-channel affine correction (gain + bias) beats bias-only.**
+
+Session refocus: user requested English (not Korean). Moved to SmolLM2-360M then back to 135M with new correction method.
+
+**Method**: Fit `h_ort = a * h_dev + b` per channel via least-squares on 100 calibration prompts (content positions 24-31).
+
+**Results (SmolLM2-135M, English held-out)**:
+- `def hello():` cos **0.33 → 0.92**, top-1 `\n` ★ FP32 match
+- `def fibonacci(n):` cos **0.31 → 0.86**, top-1 `\n` ★ match
+- `The capital of France is` cos 0.05 → 0.80, top-10 has FP32 ` a`
+- `One plus one equals` cos → 0.80, top-10 has FP32 ` and`
+- **Top-1: 2/6, Top-5: 5/6 for held-out** (bias-only was 0/12 top-1)
+
+**360M didn't help**: 32-layer accumulator drift too severe. Even 100-sample bias only got cos 0.16→0.30.
+
+Multi-token generation still fails — window shift moves activation into unfamiliar territory. Even long content-heavy prompts (14+ real tokens filling window) collapse to `\n` at argmax though cos 0.83.
+
+**M2 effective ceiling**: single-shot bias/affine correction gets first-token right for some prompts but multi-token requires online adaptation or fine-tuning.
+
+Files:
+- `M1_smollm2/compute_bias_360m.py` — 360M bias measurement
+- `M1_smollm2/device_bias_360m_c100_content.npy` — 360M 100-prompt bias
+- `M1_smollm2/device_affine_a.npy` + `device_affine_b.npy` — 135M affine params
+- `M1_smollm2/device/generate_hidden_affine.py` — affine-corrected inference
+- `M1_smollm2/token_embed_360m.npy` — 360M embed for host lm_head
+
+Commit: (this one)
+
+---
+
 ## v0.13.5 — 2026-07-24 (Repetition penalty + first-token benchmark)
 
 **Multi-token variety + reproducible benchmark harness.**
