@@ -24,6 +24,29 @@ Commit: (this one)
 
 ---
 
+## v0.15.0 — 2026-08-11 (W=64 실측 + attractor 분석)
+
+**W=64 (context 2배) SmolLM2-135M 실측.**
+
+- Pipeline 그대로 재사용: patch → SmoothQuant → hidden cut
+- 20 English content-heavy prompts로 affine calibration
+- W=64 NBG 106MB 익스포트 성공
+- Cos: W=32 affine 0.92 (특정 prompt) vs W=64 affine **0.7-0.8** (더 다양한 long prompts에서 안정적)
+- Top-1 argmax: 1/8 (only 답이 `\n`인 경우)
+
+**Attractor 분석**:
+- 공백/구두점 178 tokens 밴 → device+affine top-5: `and`, `the`, `to`, `in`, `a`
+- **모든 prompt에 대해 같은 stopword 세트 반환** — 문맥 인식 실패
+- FP32 baseline은 다양한 semantic tokens (`using`, `create`, `part`, `four`, `four`) 예측
+
+**진단**: NPU drift가 hidden state의 문맥 정보를 완전히 흐려 놓음. Affine 후 fields는 방향 회복하지만 (cos 0.8) argmax는 English generic prior로 회귀.
+
+**M2 실전적 ceiling**: cos 0.7-0.8 recovery, 하지만 semantic token 생성엔 부족.
+
+Commit: (this one)
+
+---
+
 ## v0.14.0 — 2026-07-27 (Acuity 6.21 실측: 하드웨어 drift가 근본)
 
 **발견**: ubuntu-npu:v1.8.11 docker에 Acuity 6.21.16 있음. petayyyy가 사용한 최신은 아니지만 6.12보다는 신버전.

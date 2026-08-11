@@ -170,6 +170,13 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - 09:16 — Multi-token still fails — device drift compounds per step with window shift
 - 09:17 — Long-prompt bench: cos 0.83 for content-heavy input but argmax still '\n' (some channels dominate lm_head)
 - 09:20 — Commit affine correction + benchmark harness
+- 10:34 — W=64 static ONNX + patches + SmoothQuant + hidden output (all pipeline reused)
+- 10:45 — W=64 NBG export 106MB success
+- 10:47 — 20-sample content-heavy calib bias + affine
+- 10:47 — W=64 held-out bench: cos improved 0.5→0.7-0.8, but top-1 still 1/8
+- 10:48 — **Attractor-ban analysis**: exclude whitespace/punct → device predicts ' and', ' the', ' to', ' in', ' a' for EVERY prompt
+- 10:49 — Device output converged to "generic English stopword prior" — not context-aware
+- 10:50 — Diagnosis: NPU drift severe enough that hidden state lacks context differentiation
 ## Rules
 
 ## 2026-07-22
@@ -179,4 +186,4 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
   - "def hello" → `1`, `\n`, ` and`, `\xa0`- 2026-07-24 10:00 — Session resume: check state post-100-sample calib- 12:51 — Scaled bias calibration to 100 SmolLM2 prompts; 3 variants (all/content/pos)- 13:02 — Trajectory bias attempt (20 prompts × 10 shifts): random-token continuation didn't produce useful bias
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
-    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success- 2026-08-03 09:04 — Session refocus: user asked for English (not Korean). Move to SmolLM2-360M
+    Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success- 2026-08-03 09:04 — Session refocus: user asked for English (not Korean). Move to SmolLM2-360M- 2026-08-11 10:30 — W=64 context expansion attempt (SmolLM2-135M, double window)
