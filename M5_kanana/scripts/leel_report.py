@@ -25,7 +25,7 @@ def tag(a):
 
 
 def esc(s):
-    return html.escape(s).replace("\n", "<br>")
+    return html.escape(s.replace("\ufffd", "")).replace("\n", "<br>")
 
 
 def cell(r):
