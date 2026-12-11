@@ -8,8 +8,28 @@ from pathlib import Path
 R = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana/results/leel")
 OUT = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana/leel_test.html")
 rows = json.load(open(R / "rows.json"))
-K = {r["no"] + r["utt"]: r for r in json.load(open(R / "kanana.json"))}
-Q = {r["no"] + r["utt"]: r for r in json.load(open(R / "qwen.json"))}
+COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("kanana_t527", "Kanana · T527 NPU"),
+        ("kanana_sys", "Kanana · PC FP32 + 시스템 프롬프트"), ("kanana_t527_sys", "Kanana · T527 NPU + 시스템 프롬프트"),
+        ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2")]
+COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
+M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k, _ in COLS}
+HEAD = globals().get("HEAD") or "르엘 시나리오 220문장 응답 비교"
+INTRO = ""
+
+
+def agree(a, b):
+    """T527 vs FP32: identical answers, and mean matching-prefix tokens"""
+    same = pre = n = 0
+    for key, ra in M[a].items():
+        rb = M[b].get(key)
+        if not rb or "new_ids" not in ra or "new_ids" not in rb:
+            continue
+        x, y = ra["new_ids"], rb["new_ids"]
+        k = 0
+        while k < min(len(x), len(y)) and x[k] == y[k]:
+            k += 1
+        same += (x == y); pre += k; n += 1
+    return n, same, pre / max(n, 1)
 
 REFUSE = re.compile(r"(수 없|어렵|불가능|확인이 어|제공하지 않|직접 .{0,6}(제어|조작|확인)|실시간 .{0,10}(어렵|없|불가)|권한이 없|접근할 수|알 수 없)")
 DO = re.compile(r"(드릴게요|드리겠습니다|드렸어요|드렸습니다|했습니다|하겠습니다|할게요|설정했|켰|껐|맞췄)")
@@ -28,33 +48,38 @@ def esc(s):
     return html.escape(s.replace("\ufffd", "")).replace("\n", "<br>")
 
 
-def cell(r):
+def cell(r, k):
     if r is None:
-        return '<td class="ans miss">(결과 없음)</td>', "없음"
+        return f'<td class="ans c-{k} miss">(결과 없음)</td>', "없음"
     a = r["answer"].strip()
     t = tag(a)
     tail = ' <span class="cut">…(96토큰에서 잘림)</span>' if r["truncated"] else ""
-    return f'<td class="ans"><span class="tg t{["수행형","못 한다/안내","일반 답변"].index(t)}">{t}</span>{esc(a)}{tail}</td>', t
+    return f'<td class="ans c-{k}"><span class="tg t{["수행형","못 한다/안내","일반 답변"].index(t)}">{t}</span>{esc(a)}{tail}</td>', t
 
 
 cats = OrderedDict()
 for r in rows:
     cats.setdefault(re.sub(r"\s*\(\d+개\)", "", r["cat"]), []).append(r)
 
-cnt = {"qwen": Counter(), "kanana": Counter()}
+cnt = {k: Counter() for k, _ in COLS}
 body = []
 for c, rs in cats.items():
     trs = []
     for r in rs:
         key = r["no"] + r["utt"]
-        qc, qt = cell(Q.get(key))
-        kc, kt = cell(K.get(key))
-        cnt["qwen"][qt] += 1
-        cnt["kanana"][kt] += 1
+        cells = []
+        for k, _ in COLS:
+            c_, t_ = cell(M[k].get(key), k)
+            cnt[k][t_] += 1
+            cells.append(c_)
         trs.append(f'<tr data-s="{html.escape((c + r["utt"] + r["exp"]).lower())}"><td class="n">{esc(r["no"])}</td>'
-                   f'<td class="u">{esc(r["utt"])}</td><td class="e">{esc(r["exp"])}</td>{qc}{kc}</tr>')
-    body.append(f'<tbody class="grp" data-c="{html.escape(c)}"><tr class="ch"><th colspan="5">{esc(c)} <span>{len(rs)}문장</span></th></tr>' + "".join(trs) + "</tbody>")
+                   f'<td class="u">{esc(r["utt"])}</td><td class="e">{esc(r["exp"])}</td>{"".join(cells)}</tr>')
+    body.append(f'<tbody class="grp" data-c="{html.escape(c)}"><tr class="ch"><th colspan="{3 + len(COLS)}">{esc(c)} <span>{len(rs)}문장</span></th></tr>' + "".join(trs) + "</tbody>")
 
+pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2")]
+ag = [(lab,) + agree(a, b) for a, b, lab in pairs if a in M and b in M]
+AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 Kanana)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
+         + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{pr:.1f}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")
 ln = lambda m: "".join(f'<div class="bar"><span>{t}</span><div class="tr"><div class="fl t{i}" style="width:{cnt[m][t]/len(rows)*100:.1f}%"></div></div><span class="v">{cnt[m][t]}</span></div>' for i, t in enumerate(["수행형", "못 한다/안내", "일반 답변"]))  # noqa: E731
 chips = "".join(f'<button type="button" class="chip" data-c="{html.escape(c)}">{esc(c)} {len(rs)}</button>' for c, rs in cats.items())
 
@@ -80,6 +105,11 @@ h1{{font:800 clamp(28px,4vw,44px)/1.12 "Libre Franklin","Noto Sans KR",sans-seri
 h2{{font:800 22px/1.25 "Libre Franklin","Noto Sans KR",sans-serif;margin:0 0 10px}}
 p{{margin:0 0 10px;max-width:80ch}}
 .meta{{color:var(--mut);font-size:14px}}
+.grid3{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:22px 28px;margin-top:18px}}
+.grid3 h2{{font-size:17px}}
+.agree{{margin:16px 0;max-width:820px}}
+.agree td.n,.agree th.n{{text-align:right;font-variant-numeric:tabular-nums}}
+.coltog{{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}}
 .two{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:18px}}
 @media(max-width:760px){{.two{{grid-template-columns:minmax(0,1fr)}}}}
 .bar{{display:grid;grid-template-columns:8em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin:6px 0}}
@@ -109,31 +139,27 @@ footer{{color:var(--mut);font-size:14px}}
 </style></head><body>
 <header class="band"><div class="wrap">
 <p class="meta">르엘 Agent1.0 시나리오 (260707) · 사용자 발화문 {len(rows)}개 · 2026-12-11 테스트</p>
-<h1>두 모델 모두 기대응답처럼 답하지는 못한다. 다만 Kanana는 뜻을 알아듣고, Qwen은 뜻부터 틀리는 경우가 많다</h1>
-<p>엑셀 '시나리오' 시트의 사용자 발화문 {len(rows)}개를 Qwen3.5-0.8B와 Kanana-2-o-1.3B 원본(FP32, PC)에 한 문장씩 넣고 응답을 받았습니다. 월패드 기기 상태·날씨·단지 정보 같은 <b>실제 데이터나 기기 연동, 역할 설명(시스템 프롬프트)을 전혀 주지 않은 상태</b>라서, 기대응답과 비교할 때는 "말투와 의도 이해"를 보는 용도입니다.</p>
-<div class="two">
-<div class="note"><b>Kanana-2-o-1.3B</b><br>요청의 뜻은 대부분 맞게 이해합니다. 기기나 실시간 데이터가 없으니 "직접 제어·확인할 수 없다", "지역/정류장을 알려 달라"처럼 답하거나 방법을 안내합니다. 가끔 근거 없이 "네, 주방 불 켜져 있습니다"라고 지어내는 경우가 있습니다.</div>
-<div class="note"><b>Qwen3.5-0.8B</b><br>단어 뜻을 잘못 잡는 경우가 자주 보입니다: "유가 어때?" → 요가(Yoga) 설명, "네이버 종가" → "Naver Togo… 블로그의 종가", "지금 집 상태 어때?" → "저지른 상태입니다". 한국어 문장은 매끄럽지만 내용이 엉뚱합니다.</div>
-</div>
-<p class="note" style="margin-top:14px"><b>왜 기대응답과 다른가</b> — 기대응답은 월패드가 기기 상태, 날씨, 단지 정보를 조회해서 채운 문장입니다(예: "현재 주방 조명은 모두 꺼져 있습니다"). 이번 테스트는 그런 연동도, "너는 월패드 비서다" 같은 역할 설명도 없이 문장만 넣었습니다. 실제 서비스에서는 NLU/도구 호출(Kanana는 tool calling 지원)로 데이터를 넣어 주고 모델은 문장만 다듬는 구조가 필요합니다.</p>
-<div class="two">
-<div><h2>Qwen3.5-0.8B 응답 유형</h2>{ln("qwen")}</div>
-<div><h2>Kanana-2-o-1.3B 응답 유형</h2>{ln("kanana")}</div>
-</div>
+<h1>{HEAD}</h1>
+{INTRO}
+{AGREE}
+<div class="grid3">{"".join(f'<div><h2>{t}</h2>{ln(k)}</div>' for k, t in COLS)}</div>
 <p class="note" style="margin-top:14px"><b>응답 유형은 자동 분류</b>입니다(문구 규칙): "드릴게요/했습니다"처럼 요청을 수행하는 말투면 수행형, "할 수 없/어렵/제공하지 않" 등이 있으면 못 한다/안내, 나머지는 일반 답변. 참고용이며 사람이 판정한 정확도가 아닙니다. 조건: greedy, 최대 96토큰, Qwen은 thinking 끔, Kanana는 기본(no-think) 템플릿.</p>
 </div></header>
 <section class="band" style="padding-top:0"><div class="wrap">
 <div class="tools"><input id="q" type="search" placeholder="발화문·기대응답 검색" aria-label="검색"><span id="cnt"></span></div>
+<div class="coltog" role="group" aria-label="열 보기">{"".join(f'<button type="button" class="chip ct" data-k="{k}" aria-pressed="true">{t}</button>' for k, t in COLS)}</div>
 <div class="chips" role="group" aria-label="기능 필터"><button type="button" class="chip" data-c="" aria-pressed="true">전체 {len(rows)}</button>{chips}</div>
 <div class="scroll"><table>
-<thead><tr><th>번호</th><th>사용자 발화문</th><th>기대응답</th><th>Qwen3.5-0.8B 응답</th><th>Kanana-2-o-1.3B 응답</th></tr></thead>
+<thead><tr><th>번호</th><th>사용자 발화문</th><th>기대응답</th>{"".join(f'<th class="c-{k}">{t}</th>' for k, t in COLS)}</tr></thead>
 {"".join(body)}
 </table></div>
 </div></section>
 <footer class="band"><div class="wrap">원본: 260707_르엘_Agent1.0_시나리오.xlsx '시나리오' 시트(번호·세부 기능·사용자 발화문·AI기대응답). 응답 원문: t527-llm/M5_kanana/results/leel/(qwen|kanana).json. 보드(NPU) 응답은 보드용 C 실행기 완성 후 같은 문장으로 다시 측정 예정.</div></footer>
 <script>
 {{
-const q=document.getElementById('q'),cnt=document.getElementById('cnt'),chips=[...document.querySelectorAll('.chip')];
+const q=document.getElementById('q'),cnt=document.getElementById('cnt'),chips=[...document.querySelectorAll('.chips .chip')];
+const st=document.createElement('style');document.head.appendChild(st);const hid=new Set();
+document.querySelectorAll('.ct').forEach(b=>b.addEventListener('click',()=>{{const k=b.dataset.k;if(hid.has(k))hid.delete(k);else hid.add(k);b.setAttribute('aria-pressed',hid.has(k)?'false':'true');st.textContent=[...hid].map(x=>'.c-'+x+'{{display:none}}').join('')}}));
 let cat='';
 function apply(){{const s=q.value.trim().toLowerCase();let n=0;
  document.querySelectorAll('tbody.grp').forEach(g=>{{const okc=!cat||g.dataset.c===cat;let k=0;
@@ -147,4 +173,4 @@ apply();
 </script>
 </body></html>'''
 OUT.write_text(page)
-print("wrote", OUT, {m: dict(c) for m, c in cnt.items()}, "missing qwen", sum(1 for r in rows if r["no"] + r["utt"] not in Q), "kanana", sum(1 for r in rows if r["no"] + r["utt"] not in K))
+print("wrote", OUT, {m: dict(c) for m, c in cnt.items()}, ag)

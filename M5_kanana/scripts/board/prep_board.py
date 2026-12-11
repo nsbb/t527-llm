@@ -6,14 +6,20 @@ os.environ.setdefault("CHAIN_QT", "L09a=int16,L09m=int16,L12a=int16,L12m=int16,L
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import chain_run_k as C  # noqa: E402
 
-OUT = C.M5 / "work/board"
+OUT = Path(os.environ.get("BOARD_OUT", str(C.M5 / "work/board")))
+ATT_ROOT = Path(os.environ.get("BOARD_ATT_ROOT", str(C.CH / "onnx")))
+CTX_ = int(os.environ.get("BOARD_CTX", "128"))
+PC_ = np.load(os.environ["BOARD_PFX_NPZ"]) if os.environ.get("BOARD_PFX_NPZ") else C.PC
+IDS = os.environ.get("BOARD_IDS", str(C.M5 / "work/board/leel_ids.json"))
 (OUT / "nb").mkdir(parents=True, exist_ok=True)
 ROLE_IN = {"h": 0, "hh": 0, "cos": 1, "sin": 2, "past_k": 3, "past_v": 4, "mask": 5}
 lines = []
 for L in range(C.NL):
     for k in "am":
         b = C.Block(f"L{L:02d}{k}")
-        src = C.CH / "onnx" / b.name / f"wksp_{b.qt}_nbg_unify/network_binary.nb"
+        root = ATT_ROOT if k == "a" else C.CH / "onnx"
+        src = root / b.name / f"wksp_{b.qt}_nbg_unify/network_binary.nb"
+        b.ins = list(json.load(open(src.parent / "nbg_meta.json"))["Inputs"].values())
         dst = OUT / "nb" / f"{b.nb}.nb"
         if not dst.exists() or dst.stat().st_size != src.stat().st_size:
             shutil.copy(src, dst)
@@ -22,7 +28,8 @@ for L in range(C.NL):
         lines.append(f"{b.name} nb/{b.nb}.nb {len(ins)} {' '.join(map(str, ins))} {len(outs)} {' '.join(map(str, outs))}")
 (OUT / "blocks.txt").write_text("\n".join(lines) + "\n")
 
-HD, NKV, D, CTX, PFX = C.HD, 8, 1280, C.CTX, C.PFX
+PFX = len(PC_["tokens"])
+HD, NKV, D, CTX = C.HD, 8, 1280, CTX_
 emb = C.EMB.astype(np.float16)
 V = emb.shape[0]
 hdr = np.zeros(16, np.int32)
@@ -34,13 +41,13 @@ rc = np.zeros((C.NL, CTX, HD // 2), np.float32); rs = np.zeros_like(rc)
 for L in range(C.NL):
     for t in range(CTX):
         c, s = C.rope_half(t, L); rc[L, t], rs[L, t] = c[0], s[0]
-pk = np.stack([C.PC[f"L{L}_K"] for L in range(C.NL)]).astype(np.float32)
-pv = np.stack([C.PC[f"L{L}_V"] for L in range(C.NL)]).astype(np.float32)
+pk = np.stack([PC_[f"L{L}_K"] for L in range(C.NL)]).astype(np.float32)
+pv = np.stack([PC_[f"L{L}_V"] for L in range(C.NL)]).astype(np.float32)
 assert pk.shape == (C.NL, NKV, PFX, HD), pk.shape
 with open(OUT / "host.bin", "wb") as f:
     for a in (hdr, C.HW["normw"].astype(np.float32), win, wpost, rc, rs, pk, pv, emb):
         f.write(np.ascontiguousarray(a).tobytes())
-pfx = [int(x) for x in C.PC["tokens"]]
+pfx = [int(x) for x in PC_["tokens"]]
 
 
 def write_prompts(name, seqs):
@@ -54,7 +61,8 @@ def write_prompts(name, seqs):
     print(name, len(seqs), "max len", max(map(len, seqs)))
 
 
-write_prompts("prompts_leel.bin", json.load(open(OUT / "leel_ids.json")))
-ev = [np.load(C.CH / "eval" / f"e{i}.npz") for i in range(5)]
-write_prompts("prompts_eval.bin", [[int(x) for x in e["tokens"][:int(e["n_prompt"])]] for e in ev])
+write_prompts("prompts_leel.bin", json.load(open(IDS)))
+if PFX == 3:
+  ev = [np.load(C.CH / "eval" / f"e{i}.npz") for i in range(5)]
+  write_prompts("prompts_eval.bin", [[int(x) for x in e["tokens"][:int(e["n_prompt"])]] for e in ev])
 print("blocks", len(lines), "host.bin", (OUT / "host.bin").stat().st_size, "V", V)

@@ -7,6 +7,9 @@ sys.path.insert(0, "/m5/scripts")
 import kgen  # noqa
 
 which = sys.argv[1]
+USE_SYS = sys.argv[2] if len(sys.argv) > 2 else ""
+sys.path.insert(0, "/m5/scripts/board")
+from sysprompt import SYSV  # noqa: E402
 MAXNEW = 96
 torch.set_num_threads(8)
 if which == "kanana":
@@ -30,12 +33,13 @@ rows = json.load(open("/m5/results/leel/rows.json"))
 res = []
 t0 = time.time()
 for i, r in enumerate(rows):
-    text = tmpl([{"role": "user", "content": r["utt"]}])
+    msgs = ([{"role": "system", "content": SYSV[USE_SYS]}] if USE_SYS else []) + [{"role": "user", "content": r["utt"]}]
+    text = tmpl(msgs)
     ids = tok(text, return_tensors="pt", add_special_tokens=False).input_ids
     new = gen(ids)
     ans = tok.decode(new, skip_special_tokens=True).strip()
     res.append(dict(no=r["no"], utt=r["utt"], answer=ans, n_new=len(new), truncated=len(new) >= MAXNEW))
     if i % 10 == 0:
         print(f"{which} {i+1}/{len(rows)} {time.time()-t0:.0f}s | {r['utt']} → {ans[:60]!r}", flush=True)
-    json.dump(res, open(f"/m5/results/leel/{which}.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(res, open(f"/m5/results/leel/{which}{'_' + USE_SYS if USE_SYS else ''}.json", "w"), ensure_ascii=False, indent=1)
 print("done", which, f"{time.time()-t0:.0f}s")
