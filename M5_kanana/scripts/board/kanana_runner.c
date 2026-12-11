@@ -5,6 +5,7 @@
 //   <dir>/blocks.txt  : 64 lines "name path nin roles... nout roles..."
 //   <dir>/host.bin    : header + norms + rope tables + prefix K/V + fp16 embedding
 #include <vip_lite.h>
+#include <arm_neon.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -137,25 +138,57 @@ static void rms(const float *x, const float *w, float *y) {
     for (int i = 0; i < D; i++) y[i] = w[i] * (x[i] * r);
 }
 
-// ---- lm_head (tied fp16 embedding), multithreaded argmax ----
+// ---- lm_head: int8 shortlist (NEON sdot) + exact fp16 rescore of top-K ----
 #define NT 8
-typedef struct { const float *h; int lo, hi; int best; float bv; } lmjob_t;
+#define TOPK 8
+static int8_t *embq; static float *embs;   // per-row int8 copy of the tied embedding
+static int use_q8 = 1;
+typedef struct { const float *h; const int8_t *hq; float hs; int lo, hi; int idx[TOPK]; float val[TOPK]; } lmjob_t;
+static void topk_push(lmjob_t *j, int v, float x) {
+    if (x <= j->val[TOPK - 1]) return;
+    int k = TOPK - 1; while (k > 0 && j->val[k - 1] < x) { j->val[k] = j->val[k - 1]; j->idx[k] = j->idx[k - 1]; k--; }
+    j->val[k] = x; j->idx[k] = v;
+}
+static float dot16(const __fp16 *e, const float *h) { float acc = 0; for (int i = 0; i < D; i++) acc += (float)e[i] * h[i]; return acc; }
 static void *lm_worker(void *a) {
-    lmjob_t *j = a; int best = -1; float bv = -INFINITY;
+    lmjob_t *j = a;
+    for (int k = 0; k < TOPK; k++) { j->val[k] = -INFINITY; j->idx[k] = -1; }
     for (int v = j->lo; v < j->hi; v++) {
-        const __fp16 *e = emb + (size_t)v * D; float acc = 0;
-        for (int i = 0; i < D; i++) acc += (float)e[i] * j->h[i];
-        if (acc > bv) { bv = acc; best = v; }
+        float x;
+        if (use_q8) {
+            const int8_t *e = embq + (size_t)v * D; int32x4_t acc = vdupq_n_s32(0);
+            for (int i = 0; i < D; i += 16) acc = vdotq_s32(acc, vld1q_s8(e + i), vld1q_s8(j->hq + i));
+            x = vaddvq_s32(acc) * embs[v];
+        } else x = dot16(emb + (size_t)v * D, j->h);
+        topk_push(j, v, x);
     }
-    j->best = best; j->bv = bv; return NULL;
+    return NULL;
+}
+static void quantize_emb(void) {
+    embq = malloc((size_t)V * D); embs = malloc((size_t)V * sizeof(float));
+    for (int v = 0; v < V; v++) {
+        const __fp16 *e = emb + (size_t)v * D; float m = 1e-12f;
+        for (int i = 0; i < D; i++) { float a = fabsf((float)e[i]); if (a > m) m = a; }
+        float s = m / 127.f; embs[v] = s;
+        for (int i = 0; i < D; i++) embq[(size_t)v * D + i] = (int8_t)lrintf((float)e[i] / s);
+    }
 }
 static int lm_argmax(const float *x) {
     double t0 = now();
-    float h[4096]; rms(x, normw, h);
+    float h[4096]; int8_t hq[4096]; rms(x, normw, h);
+    float m = 1e-12f; for (int i = 0; i < D; i++) if (fabsf(h[i]) > m) m = fabsf(h[i]);
+    float hs = m / 127.f; for (int i = 0; i < D; i++) hq[i] = (int8_t)lrintf(h[i] / hs);
     pthread_t th[NT]; lmjob_t jb[NT];
-    for (int t = 0; t < NT; t++) { jb[t].h = h; jb[t].lo = (int)((long)V * t / NT); jb[t].hi = (int)((long)V * (t + 1) / NT); pthread_create(&th[t], NULL, lm_worker, &jb[t]); }
+    for (int t = 0; t < NT; t++) { jb[t].h = h; jb[t].hq = hq; jb[t].hs = hs; jb[t].lo = (int)((long)V * t / NT); jb[t].hi = (int)((long)V * (t + 1) / NT); pthread_create(&th[t], NULL, lm_worker, &jb[t]); }
     int best = -1; float bv = -INFINITY;
-    for (int t = 0; t < NT; t++) { pthread_join(th[t], NULL); if (jb[t].bv > bv) { bv = jb[t].bv; best = jb[t].best; } }
+    for (int t = 0; t < NT; t++) {
+        pthread_join(th[t], NULL);
+        for (int k = 0; k < TOPK; k++) {
+            int v = jb[t].idx[k]; if (v < 0) continue;
+            float e = use_q8 ? dot16(emb + (size_t)v * D, h) : jb[t].val[k];   // exact rescore
+            if (e > bv) { bv = e; best = v; }
+        }
+    }
     t_lm += now() - t0; return best;
 }
 
@@ -230,6 +263,18 @@ int main(int argc, char **argv) {
     if ((char *)(emb + (size_t)V * D) != (char *)hd + hn) { fprintf(stderr, "host.bin size mismatch\n"); return 1; }
     printf("host: V=%d D=%d NL=%d CTX=%d PFX=%d eps=%g\n", V, D, NL, CTX, PFX, EPS);
 
+    double tq = now(); quantize_emb(); printf("emb int8 quantized in %.1fs\n", now() - tq);
+    if (getenv("KLMBENCH")) {   // CPU-only: compare fp16 full scan vs int8 shortlist on random-ish hiddens
+        float xx[4096]; int agree = 0, N = 40; double a16 = 0, a8 = 0;
+        for (int r = 0; r < N; r++) {
+            for (int i = 0; i < D; i++) xx[i] = (float)emb[(size_t)(1000 + 977 * r) * D + i] * 3.f + 0.01f * ((i * 7919 + r) % 101 - 50);
+            use_q8 = 0; t_lm = 0; int b16 = lm_argmax(xx); a16 += t_lm;
+            use_q8 = 1; t_lm = 0; int b8 = lm_argmax(xx); a8 += t_lm;
+            agree += (b16 == b8);
+        }
+        printf("lm fp16 %.1fms  int8+rescore %.1fms  agree %d/%d\n", a16 / N * 1e3, a8 / N * 1e3, agree, N);
+        return 0;
+    }
     if (vip_init() != VIP_SUCCESS) { fprintf(stderr, "vip_init failed\n"); return 1; }
     snprintf(p, sizeof p, "%s/blocks.txt", dir);
     FILE *bf = fopen(p, "r"); if (!bf) { fprintf(stderr, "no blocks.txt\n"); return 1; }
