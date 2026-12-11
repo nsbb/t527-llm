@@ -21,10 +21,10 @@ import numpy as np
 ADB = "/mnt/c/Users/nsbb/AppData/Local/Android/Sdk/platform-tools/adb.exe"
 M5 = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana")
 CH = M5 / "work/chain"
-DEV = "/data/local/tmp/kanana_chain"
+DEV = os.environ.get("CHAIN_DEV", "/data/local/tmp/kanana_chain")
 VPM = "LD_LIBRARY_PATH=/vendor/lib64 /data/local/tmp/vpm_run_aarch64"
 CFG = json.load(open(M5 / "work/models/kanana-2-o-1.3b/config.json"))["text_config"]
-LT, NL, HD, EPS, CTX, MASK_NEG = CFG["layer_types"], CFG["num_hidden_layers"], CFG["head_dim"], CFG["rms_norm_eps"], 128, -30.0
+LT, NL, HD, EPS, CTX, MASK_NEG = CFG["layer_types"], CFG["num_hidden_layers"], CFG["head_dim"], CFG["rms_norm_eps"], int(os.environ.get("CHAIN_CTX", "128")), -30.0
 QTCFG = dict(kv.split("=") for kv in os.environ.get("CHAIN_QT", "").split(",") if kv)  # keys: att, mlp, full_att, L03a ...
 TAG = os.environ.get("CHAIN_TAG", "u8")
 PFX = int(os.environ.get("CHAIN_PREFIX", "3"))
@@ -90,7 +90,7 @@ class Block:
         kind = "att" if name.endswith("a") else "mlp"
         self.qt = QTCFG.get(name, QTCFG.get(("full_" if LT[L] == "full_attention" else "") + kind, QTCFG.get(kind, "uint8")))
         self.name, self.nb = name, (name if self.qt == "uint8" else f"{name}_{self.qt}")
-        meta = json.load(open(CH / "onnx" / name / f"wksp_{self.qt}_nbg_unify/nbg_meta.json"))
+        meta = json.load(open(Path(os.environ.get("CHAIN_ROOT", str(CH / "onnx"))) / name / f"wksp_{self.qt}_nbg_unify/nbg_meta.json"))
         self.ins, self.outs = list(meta["Inputs"].values()), list(meta["Outputs"].values())
         self.keys = [next(k for k in ("o", "d", "k", "v") if f"Identity_{k}_out" in m["name"]) for m in self.outs]
 

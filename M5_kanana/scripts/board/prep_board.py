@@ -17,7 +17,7 @@ lines = []
 for L in range(C.NL):
     for k in "am":
         b = C.Block(f"L{L:02d}{k}")
-        root = ATT_ROOT if k == "a" else C.CH / "onnx"
+        root = ATT_ROOT if k == "a" else Path(os.environ.get("BOARD_MLP_ROOT", str(C.CH / "onnx")))
         src = root / b.name / f"wksp_{b.qt}_nbg_unify/network_binary.nb"
         b.ins = list(json.load(open(src.parent / "nbg_meta.json"))["Inputs"].values())
         dst = OUT / "nb" / f"{b.nb}.nb"
