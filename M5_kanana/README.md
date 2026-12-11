@@ -191,7 +191,11 @@ host : y  = x1 + d
 2. QAT 모델 자체가 BF16보다 텍스트 −1점이고, 그 위에 Acuity 오차가 더해짐.
 3. T527에서 실측해보면 가장 큰 오차 요인은 **activation(residual outlier)**이고 가중치가 아님(§3.1~3.3. pcq로 바꿔도 거의 그대로).
 4. Acuity int4도 per-tensor/per-channel 방식이라 그룹 32보다 훨씬 거침. QAT 가중치를 넣어도 형식이 맞지 않음.
-- **검증 (미실행)**: L03 ATT/MLP를 "w4a16 dequant 가중치"로도 빌드해서, 같은 BF16 정답 기준으로 원본 NB와 Δcos를 비교할 예정. QAT 가중치의 outlier가 작아서 오히려 나을 가능성도 있으므로 숫자로 확인함.
+- **실측 (`scripts/w4_dequant.py`, `w4_fp32_eval.py`)**:
+  - 4비트 가중치 unpack 후 BF16과 비교: cos 0.990~0.995, 상대 오차 약 11%, 최댓값은 BF16과 거의 같음 → outlier는 줄지 않음.
+  - 층 하나 FP32 비교: L3 출력이 BF16과 cos 0.989 (QAT는 최종 출력을 맞추도록 학습해서 층별로는 다름).
+  - 모델 전체 FP32 (4비트 가중치): 한국어 10문항 전부 정확·자연스러움. 다음 토큰의 BF16 일치율 90.0% (120 위치) → `results/w4_fp32_korean.json`.
+  - 결론: 기준은 BF16 원본 유지. w4 가중치로 빌드한 L0/L3 NB(`work/chain/onnx_w4/`)의 보드 비교는 예정.
 
 ### 4.3 우리에게 의미 있는 QAT는?
 - T527에서 효과가 있으려면 카카오식 int4 QAT가 아니라 **Acuity의 uint8 activation/weight 양자화를 흉내 내는 fake-quant + offKD**(교사 = BF16 Kanana)여야 함.

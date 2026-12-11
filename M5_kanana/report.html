@@ -325,7 +325,17 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <li><b>T527의 병목은 가중치가 아닙니다.</b> 위 3장에서 봤듯 문제는 activation(residual)이었고, 가중치를 세밀하게 해도(pcq) 거의 안 변했습니다.</li>
 <li><b>int4도 마찬가지</b>. Acuity int4는 스케일 하나가 1280개를 덮어서 카카오의 32개 그룹보다 40배 거칩니다.</li>
 </ol>
-<div class="easy"><b>확인 예정</b> — 추측으로 끝내지 않고 L3 블록을 "w4a16 풀어낸 가중치"로도 빌드해서 원본 NB와 같은 정답 기준으로 비교합니다. QAT 가중치가 우연히 outlier가 작아 더 나을 가능성도 있습니다.</div>
+<h3>실측: w4a16 가중치를 풀어서 확인해 봄</h3>
+<div class="scroll"><table>
+<thead><tr><th>확인 항목</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td>4비트 가중치 풀기 (L0, L3의 Linear 7개씩)</td><td>BF16과 cos <b>0.990~0.995</b>, 상대 오차 <b>약 11%</b>. 값 범위 −8~7, 그룹 32 확인</td></tr>
+<tr><td>최댓값(outlier) 크기</td><td>BF16과 <b>거의 같음</b> (예: L3 down_proj 1.43 vs 1.48) → QAT가 outlier를 줄이지는 않음</td></tr>
+<tr><td>층 하나만 비교 (FP32, NPU 없이)</td><td>L3 출력이 BF16과 cos 0.989. QAT는 층별이 아니라 최종 출력을 맞추도록 학습해서 층마다는 원래 다름</td></tr>
+<tr><td>모델 전체를 4비트 가중치로 (FP32) — 한국어 10문항</td><td><b>전부 정확하고 자연스러움</b> (서울, 8, "꺼드릴게요", Thank you). 표현만 조금 다름</td></tr>
+<tr class="best"><td>다음 토큰이 BF16과 같은 비율 (120 위치)</td><td>90.0% — 품질은 좋지만 BF16과는 "다른 모델"</td></tr>
+</tbody></table></div>
+<div class="easy"><b>정리</b> — 카카오 4비트 모델은 그 자체로 좋은 모델이지만 BF16과 같지는 않고, outlier도 그대로라 T527에서 양자화가 더 쉬워지지도 않습니다. 그래서 기준은 <b>BF16 원본</b>으로 유지합니다. 4비트 가중치로 만든 L0·L3 NB도 빌드해 두었고, 보드가 비면 "Acuity uint8이 더하는 오차"를 원본 NB와 비교합니다 <span class="pill">예정</span>.</div>
 <p>우리에게 효과 있을 QAT는 int4 학습이 아니라, <b>Acuity의 uint8 양자화를 흉내 내면서 카카오식 offKD(교사 = BF16 Kanana)로 학습</b>하는 방식입니다. STT에서 QAT로 CER 8.86%를 얻었던 것과 같은 접근이고, 체인 결과를 보고 필요하면 진행합니다.</p>
 </div></section>
 
@@ -337,7 +347,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <tr><td>1</td><td>Kanana 32층 체인 실측 (KL, top-1, 층별 cos, 실제 ms)</td><td><span class="pill">측정 중</span></td></tr>
 <tr><td>2</td><td>약한 층만 int16/pcq로 바꾸는 혼합 구성</td><td>체인 결과 후</td></tr>
 <tr><td>3</td><td>보드에서 실제 문장 생성 → 한국어 자연스러움 판정</td><td>예정</td></tr>
-<tr><td>4</td><td>w4a16 풀어낸 가중치 vs 원본 비교, 텍스트 전용 instruct 모델 테스트</td><td>예정</td></tr>
+<tr><td>4</td><td>w4a16: FP32 품질 확인 완료(BF16과 90% 일치). 보드에서 w4 NB vs 원본 NB 비교, 텍스트 전용 instruct 모델 테스트</td><td>일부 완료</td></tr>
 <tr><td>5</td><td>보드용 C 실행기: NB를 한 번만 올리고 host 계산·lm_head를 ARM에서 처리 (지금 adb 루프는 토큰당 약 35초라 실제 속도 측정 불가). lm_head = 128k × 1280 = 토큰당 1.64억 곱셈, ARM 시간 미측정</td><td>예정</td></tr>
 <tr><td>6</td><td>int4: 행렬곱 하나짜리 최소 그래프로 시험, 또는 Acuity 6.21로 재시도</td><td>보류</td></tr>
 </tbody></table>
@@ -355,6 +365,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <tr><td><code>scripts/make_split_onnx.py</code></td><td>ATT/MLP 분할 ONNX + calib (현재 방식)</td></tr>
 <tr><td><code>scripts/diag_fakequant.py</code></td><td>텐서별 8비트 민감도 진단</td></tr>
 <tr><td><code>scripts/acuity.sh</code>, <code>build_block.sh</code></td><td>Acuity 6.12 import → quantize → export</td></tr>
+<tr><td><code>scripts/w4_dequant.py</code>, <code>w4_fp32_eval.py</code></td><td>w4a16 4비트 가중치 풀기 / 모델 전체 FP32 평가</td></tr>
 <tr><td><code>scripts/device_run.py</code>, <code>chain_run_k.py</code></td><td>블록 하나 보드 실행 / 32층 체인 실행</td></tr>
 <tr><td><code>work/chain/onnx/LNNa, LNNm/</code></td><td>층별 ONNX, calib, NB</td></tr>
 <tr><td><code>results/fp32_korean.md</code>, <code>README.md</code></td><td>FP32 결과 전문 / 이 보고서의 텍스트판</td></tr>

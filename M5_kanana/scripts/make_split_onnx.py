@@ -64,6 +64,9 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--layer", type=int, required=True); ap.add_argument("--ctx", type=int, default=128)
     a = ap.parse_args(); L = a.layer
     P = R.load_layer(L)
+    if os.environ.get("W4DIR"):  # swap LM linear weights for dequantized w4a16 (QAT) ones; golden stays BF16
+        P = dict(P)
+        P.update({k: v for k, v in np.load(f"{os.environ['W4DIR']}/L{L:02d}.npz").items()})
     root = Path(os.environ.get("ONNXROOT", "/m5/work/chain/onnx"))
     da, dm = root / f"L{L:02d}a", root / f"L{L:02d}m"
     sa = save(*build_att(P, a.ctx), da, f"kanana_L{L}_att")
