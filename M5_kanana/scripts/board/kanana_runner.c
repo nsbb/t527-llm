@@ -1,0 +1,284 @@
+// Kanana-2-o-1.3B text decoder on T527 NPU (VIPLite v1.13, Android /vendor/lib64).
+// 64 NBs (32 x ATT + MLP) loaded once; residual / RMSNorm / lm_head / argmax on ARM fp32.
+// KV cache lives directly in each layer's ATT NB input buffers (quantized), mask too.
+// usage: kanana_runner <dir> <prompts.bin> <out.txt> [start_idx] [max_new]
+//   <dir>/blocks.txt  : 64 lines "name path nin roles... nout roles..."
+//   <dir>/host.bin    : header + norms + rope tables + prefix K/V + fp16 embedding
+#include <vip_lite.h>
+#include <math.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+
+#define MAXIO 8
+enum { R_H = 0, R_COS, R_SIN, R_PK, R_PV, R_MASK };
+enum { O_MAIN = 0, O_K, O_V };
+
+typedef struct {
+    vip_network net;
+    int nin, nout, inrole[MAXIO], outrole[MAXIO];
+    vip_buffer in[MAXIO], out[MAXIO];
+    vip_buffer_create_params_t ip[MAXIO], op[MAXIO];
+    void *inp[MAXIO], *outp[MAXIO];
+    uint32_t inbytes[MAXIO], outbytes[MAXIO];
+    char name[32];
+} blk_t;
+
+static int V, D, NL, CTX, PFX, HD, NKV, HALF;
+static float EPS;
+static float *normw, *win, *wpost, *rcos, *rsin, *pfxK, *pfxV;
+static __fp16 *emb;
+static blk_t B[64];
+static double t_npu, t_host, t_lm;
+
+static double now(void) { struct timeval tv; gettimeofday(&tv, NULL); return tv.tv_sec + tv.tv_usec * 1e-6; }
+
+static void *read_all(const char *p, size_t *n) {
+    FILE *f = fopen(p, "rb"); if (!f) { fprintf(stderr, "open %s failed\n", p); exit(1); }
+    fseek(f, 0, SEEK_END); *n = ftell(f); fseek(f, 0, SEEK_SET);
+    void *b = malloc(*n); if (fread(b, 1, *n, f) != *n) { fprintf(stderr, "read %s failed\n", p); exit(1); }
+    fclose(f); return b;
+}
+
+static int esz(const vip_buffer_create_params_t *p) { return p->data_format == VIP_BUFFER_FORMAT_INT16 ? 2 : 1; }
+
+// quantize n floats into a buffer region (element offset off)
+static void qstore(const vip_buffer_create_params_t *p, void *base, size_t off, const float *x, size_t n) {
+    if (p->data_format == VIP_BUFFER_FORMAT_UINT8) {
+        uint8_t *d = (uint8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; d[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+    } else if (p->data_format == VIP_BUFFER_FORMAT_INT8) {
+        int8_t *d = (int8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; d[i] = v < -128 ? -128 : v > 127 ? 127 : v; }
+    } else {
+        int16_t *d = (int16_t *)base + off; float m = ldexpf(1.f, p->quant_data.dfp.fixed_point_pos);
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] * m); d[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+    }
+}
+
+static void qfill(const vip_buffer_create_params_t *p, void *base, size_t off, float val, size_t n) {
+    float tmp[256]; for (int i = 0; i < 256; i++) tmp[i] = val;
+    while (n) { size_t k = n > 256 ? 256 : n; qstore(p, base, off, tmp, k); off += k; n -= k; }
+}
+
+static void dqload(const vip_buffer_create_params_t *p, const void *base, float *y, size_t n) {
+    if (p->data_format == VIP_BUFFER_FORMAT_UINT8) {
+        const uint8_t *s = base; float sc = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
+        for (size_t i = 0; i < n; i++) y[i] = (s[i] - zp) * sc;
+    } else if (p->data_format == VIP_BUFFER_FORMAT_INT8) {
+        const int8_t *s = base; float sc = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
+        for (size_t i = 0; i < n; i++) y[i] = (s[i] - zp) * sc;
+    } else {
+        const int16_t *s = base; float m = ldexpf(1.f, -p->quant_data.dfp.fixed_point_pos);
+        for (size_t i = 0; i < n; i++) y[i] = s[i] * m;
+    }
+}
+
+static void query(vip_network net, int is_in, int i, vip_buffer_create_params_t *p) {
+    memset(p, 0, sizeof(*p));
+    p->memory_type = VIP_BUFFER_MEMORY_TYPE_DEFAULT;
+#define Q(prop, dst) (is_in ? vip_query_input(net, i, prop, dst) : vip_query_output(net, i, prop, dst))
+    Q(VIP_BUFFER_PROP_DATA_FORMAT, &p->data_format);
+    Q(VIP_BUFFER_PROP_NUM_OF_DIMENSION, &p->num_of_dims);
+    Q(VIP_BUFFER_PROP_SIZES_OF_DIMENSION, p->sizes);
+    Q(VIP_BUFFER_PROP_QUANT_FORMAT, &p->quant_format);
+    {   // quant_data is a union: dfp.fixed_point_pos aliases affine.scale -> query into locals
+        vip_int32_t fl = 0, zp = 0; vip_float_t sc = 0;
+        Q(VIP_BUFFER_PROP_FIXED_POINT_POS, &fl);
+        Q(VIP_BUFFER_PROP_TF_SCALE, &sc);
+        Q(VIP_BUFFER_PROP_TF_ZERO_POINT, &zp);
+        memset(&p->quant_data, 0, sizeof(p->quant_data));
+        if (p->quant_format == VIP_BUFFER_QUANTIZE_DYNAMIC_FIXED_POINT) p->quant_data.dfp.fixed_point_pos = fl;
+        else { p->quant_data.affine.scale = sc; p->quant_data.affine.zeroPoint = zp; }
+    }
+#undef Q
+}
+
+static void blk_load(blk_t *b, const char *path) {
+    size_t n; void *data = read_all(path, &n);
+    if (vip_create_network(data, n, VIP_CREATE_NETWORK_FROM_MEMORY, &b->net) != VIP_SUCCESS) { fprintf(stderr, "create %s failed\n", path); exit(1); }
+    free(data);
+    uint32_t ni = 0, no = 0;
+    vip_query_network(b->net, VIP_NETWORK_PROP_INPUT_COUNT, &ni);
+    vip_query_network(b->net, VIP_NETWORK_PROP_OUTPUT_COUNT, &no);
+    if ((int)ni != b->nin || (int)no != b->nout) { fprintf(stderr, "%s io count %u/%u vs cfg %d/%d\n", b->name, ni, no, b->nin, b->nout); exit(1); }
+    for (int i = 0; i < b->nin; i++) {
+        query(b->net, 1, i, &b->ip[i]);
+        if (vip_create_buffer(&b->ip[i], sizeof(b->ip[i]), &b->in[i]) != VIP_SUCCESS) { fprintf(stderr, "%s in buf %d\n", b->name, i); exit(1); }
+        b->inbytes[i] = vip_get_buffer_size(b->in[i]);
+    }
+    for (int i = 0; i < b->nout; i++) {
+        query(b->net, 0, i, &b->op[i]);
+        if (vip_create_buffer(&b->op[i], sizeof(b->op[i]), &b->out[i]) != VIP_SUCCESS) { fprintf(stderr, "%s out buf %d\n", b->name, i); exit(1); }
+        b->outbytes[i] = vip_get_buffer_size(b->out[i]);
+    }
+    if (vip_prepare_network(b->net) != VIP_SUCCESS) { fprintf(stderr, "prepare %s failed\n", b->name); exit(1); }
+    for (int i = 0; i < b->nin; i++) { vip_set_input(b->net, i, b->in[i]); b->inp[i] = vip_map_buffer(b->in[i]); }
+    for (int i = 0; i < b->nout; i++) { vip_set_output(b->net, i, b->out[i]); b->outp[i] = vip_map_buffer(b->out[i]); }
+}
+
+static int in_idx(blk_t *b, int role) { for (int i = 0; i < b->nin; i++) if (b->inrole[i] == role) return i; fprintf(stderr, "%s no in role %d\n", b->name, role); exit(1); }
+static int out_idx(blk_t *b, int role) { for (int i = 0; i < b->nout; i++) if (b->outrole[i] == role) return i; fprintf(stderr, "%s no out role %d\n", b->name, role); exit(1); }
+
+static void blk_run(blk_t *b) {
+    double t0 = now();
+    for (int i = 0; i < b->nin; i++) vip_flush_buffer(b->in[i], VIP_BUFFER_OPER_TYPE_FLUSH);
+    if (vip_run_network(b->net) != VIP_SUCCESS) { fprintf(stderr, "run %s failed\n", b->name); exit(1); }
+    for (int i = 0; i < b->nout; i++) vip_flush_buffer(b->out[i], VIP_BUFFER_OPER_TYPE_INVALIDATE);
+    t_npu += now() - t0;
+}
+
+static void rms(const float *x, const float *w, float *y) {
+    double s = 0; for (int i = 0; i < D; i++) s += (double)x[i] * x[i];
+    float r = 1.f / sqrtf((float)(s / D) + EPS);
+    for (int i = 0; i < D; i++) y[i] = w[i] * (x[i] * r);
+}
+
+// ---- lm_head (tied fp16 embedding), multithreaded argmax ----
+#define NT 8
+typedef struct { const float *h; int lo, hi; int best; float bv; } lmjob_t;
+static void *lm_worker(void *a) {
+    lmjob_t *j = a; int best = -1; float bv = -INFINITY;
+    for (int v = j->lo; v < j->hi; v++) {
+        const __fp16 *e = emb + (size_t)v * D; float acc = 0;
+        for (int i = 0; i < D; i++) acc += (float)e[i] * j->h[i];
+        if (acc > bv) { bv = acc; best = v; }
+    }
+    j->best = best; j->bv = bv; return NULL;
+}
+static int lm_argmax(const float *x) {
+    double t0 = now();
+    float h[4096]; rms(x, normw, h);
+    pthread_t th[NT]; lmjob_t jb[NT];
+    for (int t = 0; t < NT; t++) { jb[t].h = h; jb[t].lo = (int)((long)V * t / NT); jb[t].hi = (int)((long)V * (t + 1) / NT); pthread_create(&th[t], NULL, lm_worker, &jb[t]); }
+    int best = -1; float bv = -INFINITY;
+    for (int t = 0; t < NT; t++) { pthread_join(th[t], NULL); if (jb[t].bv > bv) { bv = jb[t].bv; best = jb[t].best; } }
+    t_lm += now() - t0; return best;
+}
+
+// reset per-prompt KV / mask state in every ATT block
+static void reset_state(void) {
+    for (int L = 0; L < NL; L++) {
+        blk_t *a = &B[2 * L];
+        int ik = in_idx(a, R_PK), iv = in_idx(a, R_PV), im = in_idx(a, R_MASK);
+        size_t slot = HD, row = (size_t)(CTX - 1) * HD;
+        for (int h = 0; h < NKV; h++) {
+            qfill(&a->ip[ik], a->inp[ik], h * row, 0.f, row);
+            qfill(&a->ip[iv], a->inp[iv], h * row, 0.f, row);
+            for (int s = 0; s < PFX; s++) {
+                qstore(&a->ip[ik], a->inp[ik], h * row + s * slot, pfxK + (((size_t)L * NKV + h) * PFX + s) * HD, HD);
+                qstore(&a->ip[iv], a->inp[iv], h * row + s * slot, pfxV + (((size_t)L * NKV + h) * PFX + s) * HD, HD);
+            }
+        }
+        qfill(&a->ip[im], a->inp[im], 0, -30.f, CTX);
+        qfill(&a->ip[im], a->inp[im], 0, 0.f, PFX);
+        qfill(&a->ip[im], a->inp[im], CTX - 1, 0.f, 1);
+    }
+}
+
+// one token at position t through 32 layers; x in/out (residual, fp32)
+static void step(int tok, int t, float *x) {
+    float h[4096], o[4096], kv[1024];
+    double th0 = now(), npu0 = t_npu;
+    for (int i = 0; i < D; i++) x[i] = (float)emb[(size_t)tok * D + i];
+    for (int L = 0; L < NL; L++) {
+        blk_t *a = &B[2 * L], *m = &B[2 * L + 1];
+        rms(x, win + (size_t)L * D, h);
+        int ih = in_idx(a, R_H);
+        qstore(&a->ip[ih], a->inp[ih], 0, h, D);
+        qstore(&a->ip[in_idx(a, R_COS)], a->inp[in_idx(a, R_COS)], 0, rcos + ((size_t)L * CTX + t) * HALF, HALF);
+        qstore(&a->ip[in_idx(a, R_SIN)], a->inp[in_idx(a, R_SIN)], 0, rsin + ((size_t)L * CTX + t) * HALF, HALF);
+        blk_run(a);
+        int oo = out_idx(a, O_MAIN);
+        dqload(&a->op[oo], a->outp[oo], o, D);
+        if (t < CTX - 1) {   // append k/v of this position into the past slots for later tokens
+            int ik = in_idx(a, R_PK), iv = in_idx(a, R_PV), im = in_idx(a, R_MASK);
+            size_t row = (size_t)(CTX - 1) * HD;
+            int ok_ = out_idx(a, O_K), ov = out_idx(a, O_V);
+            dqload(&a->op[ok_], a->outp[ok_], kv, NKV * HD);
+            for (int hh = 0; hh < NKV; hh++) qstore(&a->ip[ik], a->inp[ik], hh * row + (size_t)t * HD, kv + hh * HD, HD);
+            dqload(&a->op[ov], a->outp[ov], kv, NKV * HD);
+            for (int hh = 0; hh < NKV; hh++) qstore(&a->ip[iv], a->inp[iv], hh * row + (size_t)t * HD, kv + hh * HD, HD);
+            qfill(&a->ip[im], a->inp[im], t, 0.f, 1);   // visible from the next position on
+        }
+        for (int i = 0; i < D; i++) x[i] += o[i];
+        rms(x, wpost + (size_t)L * D, h);
+        int im2 = in_idx(m, R_H);
+        qstore(&m->ip[im2], m->inp[im2], 0, h, D);
+        blk_run(m);
+        dqload(&m->op[out_idx(m, O_MAIN)], m->outp[out_idx(m, O_MAIN)], o, D);
+        for (int i = 0; i < D; i++) x[i] += o[i];
+    }
+    t_host += (now() - th0) - (t_npu - npu0);
+}
+
+int main(int argc, char **argv) {
+    if (argc < 4) { fprintf(stderr, "usage: %s dir prompts.bin out.txt [start] [max_new]\n", argv[0]); return 1; }
+    const char *dir = argv[1]; int start = argc > 4 ? atoi(argv[4]) : 0, max_new = argc > 5 ? atoi(argv[5]) : 96;
+    char p[512];
+    snprintf(p, sizeof p, "%s/host.bin", dir);
+    size_t hn; int32_t *hd = read_all(p, &hn);
+    V = hd[1]; D = hd[2]; NL = hd[3]; CTX = hd[4]; PFX = hd[5]; HD = hd[6]; NKV = hd[7]; memcpy(&EPS, &hd[8], 4); HALF = HD / 2;
+    float *f = (float *)(hd + 16);
+    normw = f; f += D; win = f; f += (size_t)NL * D; wpost = f; f += (size_t)NL * D;
+    rcos = f; f += (size_t)NL * CTX * HALF; rsin = f; f += (size_t)NL * CTX * HALF;
+    pfxK = f; f += (size_t)NL * NKV * PFX * HD; pfxV = f; f += (size_t)NL * NKV * PFX * HD;
+    emb = (__fp16 *)f;
+    if ((char *)(emb + (size_t)V * D) != (char *)hd + hn) { fprintf(stderr, "host.bin size mismatch\n"); return 1; }
+    printf("host: V=%d D=%d NL=%d CTX=%d PFX=%d eps=%g\n", V, D, NL, CTX, PFX, EPS);
+
+    if (vip_init() != VIP_SUCCESS) { fprintf(stderr, "vip_init failed\n"); return 1; }
+    snprintf(p, sizeof p, "%s/blocks.txt", dir);
+    FILE *bf = fopen(p, "r"); if (!bf) { fprintf(stderr, "no blocks.txt\n"); return 1; }
+    double tl = now();
+    for (int i = 0; i < 2 * NL; i++) {
+        blk_t *b = &B[i]; char path[256];
+        if (fscanf(bf, "%31s %255s %d", b->name, path, &b->nin) != 3) { fprintf(stderr, "blocks.txt line %d\n", i); return 1; }
+        for (int k = 0; k < b->nin; k++) fscanf(bf, "%d", &b->inrole[k]);
+        fscanf(bf, "%d", &b->nout);
+        for (int k = 0; k < b->nout; k++) fscanf(bf, "%d", &b->outrole[k]);
+        char full[512]; snprintf(full, sizeof full, "%s/%s", dir, path);
+        blk_load(b, full);
+    }
+    fclose(bf);
+    printf("loaded %d NBs in %.1fs\n", 2 * NL, now() - tl); fflush(stdout);
+    if (getenv("KDEBUG")) {
+        int ids_[] = {0, 1, 6, 18};
+        for (int z = 0; z < 4; z++) { blk_t *b = &B[ids_[z]];
+            for (int i = 0; i < b->nin; i++) printf("%s in%d role%d fmt%d q%d scale%g zp%d fl%d dims%u [%u %u %u %u] bytes%u\n", b->name, i, b->inrole[i], b->ip[i].data_format, b->ip[i].quant_format, b->ip[i].quant_data.affine.scale, b->ip[i].quant_data.affine.zeroPoint, b->ip[i].quant_data.dfp.fixed_point_pos, b->ip[i].num_of_dims, b->ip[i].sizes[0], b->ip[i].sizes[1], b->ip[i].sizes[2], b->ip[i].sizes[3], b->inbytes[i]);
+            for (int i = 0; i < b->nout; i++) printf("%s out%d role%d fmt%d q%d scale%g zp%d fl%d bytes%u\n", b->name, i, b->outrole[i], b->op[i].data_format, b->op[i].quant_format, b->op[i].quant_data.affine.scale, b->op[i].quant_data.affine.zeroPoint, b->op[i].quant_data.dfp.fixed_point_pos, b->outbytes[i]); }
+        return 0;
+    }
+
+    size_t pn; int32_t *pr = read_all(argv[2], &pn);
+    int np = pr[0]; int32_t *q = pr + 1;
+    FILE *out = fopen(argv[3], start ? "a" : "w");
+    float x[4096];
+    for (int pi = 0; pi < np; pi++) {
+        int n = q[0]; int32_t *ids = q + 1; q += 1 + n;
+        if (pi < start) continue;
+        double t0 = now(); t_npu = t_host = t_lm = 0;
+        reset_state();
+        int t, ngen = 0, tok = -1;
+        for (t = PFX; t < n; t++) step(ids[t], t, x);
+        fprintf(out, "%d", pi);
+        tok = lm_argmax(x);
+        while (1) {
+            fprintf(out, " %d", tok); ngen++;
+            if (tok == 128010 || tok == 128001 || ngen >= max_new || t >= CTX) break;
+            step(tok, t, x); t++;
+            tok = lm_argmax(x);
+        }
+        fprintf(out, "\n"); fflush(out);
+        int nsteps = (n - PFX) + ngen - 1;
+        double dt = now() - t0;
+        printf("[%d/%d] prompt %d tok, gen %d tok, %.1fs | per step: npu %.0fms host %.0fms lm %.0fms\n",
+               pi + 1, np, n, ngen, dt, t_npu / nsteps * 1e3, t_host / nsteps * 1e3, t_lm / (ngen) * 1e3);
+        fflush(stdout);
+    }
+    fclose(out);
+    return 0;
+}
