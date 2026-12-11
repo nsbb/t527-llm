@@ -38,7 +38,7 @@ for i, r in enumerate(rows):
     ids = tok(text, return_tensors="pt", add_special_tokens=False).input_ids
     new = gen(ids)
     ans = tok.decode(new, skip_special_tokens=True).strip()
-    res.append(dict(no=r["no"], utt=r["utt"], answer=ans, n_new=len(new), truncated=len(new) >= MAXNEW))
+    res.append(dict(no=r["no"], utt=r["utt"], answer=ans, n_new=len(new), truncated=len(new) >= MAXNEW, new_ids=[int(t) for t in new]))
     if i % 10 == 0:
         print(f"{which} {i+1}/{len(rows)} {time.time()-t0:.0f}s | {r['utt']} → {ans[:60]!r}", flush=True)
     json.dump(res, open(f"/m5/results/leel/{which}{'_' + USE_SYS if USE_SYS else ''}.json", "w"), ensure_ascii=False, indent=1)

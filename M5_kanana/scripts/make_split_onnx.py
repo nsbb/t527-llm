@@ -72,6 +72,7 @@ def main():
     sa = save(*build_att(P, a.ctx), da, f"kanana_L{L}_att")
     sm = save(*build_mlp(P), dm, f"kanana_L{L}_mlp")
     steps = np.load(os.environ.get("CALIB", "/m5/work/chain/calib") + f"/L{L:02d}_steps.npy", allow_pickle=True)
+    steps = [st for st in steps if st["pos"] <= a.ctx - 1]   # 문맥 창보다 긴 위치는 제외
     for d in (da, dm):
         (d / "calib").mkdir(exist_ok=True)
     la, lm, worst = [], [], 1.0
