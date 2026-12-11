@@ -336,6 +336,25 @@ int main(int argc, char **argv) {
     int np = pr[0]; int32_t *q = pr + 1;
     FILE *out = fopen(argv[3], start ? "a" : "w");
     float x[4096];
+    if (getenv("KTF")) {   // teacher forcing: file = count, {ntot, nprompt, ids[ntot]}; out line = idx nprompt board_argmax...
+        int tot = 0, hit = 0;
+        for (int pi = 0; pi < np; pi++) {
+            int n = q[0], n0 = q[1]; int32_t *ids = q + 2; q += 2 + n;
+            if (pi < start) continue;
+            double t0 = now(); t_npu = t_host = t_lm = 0; n_fb = n_mlp = 0;
+            reset_state();
+            fprintf(out, "%d %d", pi, n0);
+            int h1 = 0;
+            for (int t = PFX; t < n - 1 && t < CTX; t++) {
+                step(ids[t], t, x);
+                if (t >= n0 - 1) { int a = lm_argmax(x); fprintf(out, " %d", a); h1 += a == ids[t + 1]; }
+            }
+            fprintf(out, "\n"); fflush(out);
+            tot += n - n0; hit += h1;
+            printf("[%d/%d] tf %d/%d  cum %.3f  %.1fs fallback %d/%d\n", pi + 1, np, h1, n - n0, (double)hit / tot, now() - t0, n_fb, n_mlp);
+        }
+        fclose(out); return 0;
+    }
     for (int pi = 0; pi < np; pi++) {
         int n = q[0]; int32_t *ids = q + 1; q += 1 + n;
         if (pi < start) continue;
