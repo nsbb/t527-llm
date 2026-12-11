@@ -1,11 +1,13 @@
 """FP32 prefix cache (per-layer post-RoPE K/V) for the constant system-prompt prefix, from the HF model.
-Also tokenizes the 220 Leel utterances with the system prompt. -> /m5/work/board/sys/{prefix_cache.npz, leel_ids.json}"""
+Also tokenizes the 220 Leel utterances with the system prompt. -> /m5/work/board/{VAR}/{prefix_cache.npz, leel_ids.json}"""
 import json, sys
 import numpy as np
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, "/m5/scripts/board"); sys.path.insert(0, "/m5/scripts")
-from sysprompt import SYS  # noqa
+from sysprompt import SYSV  # noqa
+VAR = sys.argv[1] if len(sys.argv) > 1 else "sys"
+SYS = SYSV[VAR]
 import kgen  # noqa
 P = "/m5/work/models/kanana-2-o-1.3b"
 tok = AutoTokenizer.from_pretrained(P, trust_remote_code=True)
@@ -27,7 +29,7 @@ for L in range(32):
     d[f"L{L}_K"], d[f"L{L}_V"] = k[0].float().numpy(), v[0].float().numpy()
 old = np.load("/m5/work/chain/prefix_cache.npz")
 chk = max(float(np.abs(d[f"L{L}_K"][:, 0] - old[f"L{L}_K"][:, 0]).max()) for L in range(32))
-import os; os.makedirs("/m5/work/board/sys", exist_ok=True)
-np.savez("/m5/work/board/sys/prefix_cache.npz", **d)
-json.dump(ids, open("/m5/work/board/sys/leel_ids.json", "w"))
+import os; os.makedirs(f"/m5/work/board/{VAR}", exist_ok=True)
+np.savez(f"/m5/work/board/{VAR}/prefix_cache.npz", **d)
+json.dump(ids, open(f"/m5/work/board/{VAR}/leel_ids.json", "w"))
 print("prefix", n, "K shape", d["L0_K"].shape, "max len", max(map(len, ids)), "pos0 K max|diff| vs old cache", chk)
