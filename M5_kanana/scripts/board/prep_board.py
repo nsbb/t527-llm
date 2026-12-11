@@ -26,6 +26,14 @@ for L in range(C.NL):
         ins = [ROLE_IN[m["name"]] for m in b.ins]
         outs = [{"o": 0, "d": 0, "k": 1, "v": 2}[x] for x in b.keys]
         lines.append(f"{b.name} nb/{b.nb}.nb {len(ins)} {' '.join(map(str, ins))} {len(outs)} {' '.join(map(str, outs))}")
+if os.environ.get("BOARD_FB"):   # int16 fallback MLPs (runner uses them only when the uint8 MLP clips)
+    fbroot = Path(os.environ["BOARD_FB"])
+    for L in range(C.NL):
+        src = fbroot / f"L{L:02d}m" / "wksp_int16_nbg_unify/network_binary.nb"
+        dst = OUT / "nb" / f"L{L:02d}m_int16.nb"
+        if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+            shutil.copy(src, dst)
+        lines.append(f"L{L:02d}m_fb nb/L{L:02d}m_int16.nb 1 0 1 0")
 (OUT / "blocks.txt").write_text("\n".join(lines) + "\n")
 
 PFX = len(PC_["tokens"])

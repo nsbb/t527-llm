@@ -33,6 +33,8 @@ static float EPS;
 static float *normw, *win, *wpost, *rcos, *rsin, *pfxK, *pfxV;
 static __fp16 *emb;
 static blk_t B[64];
+static blk_t FBM[64]; static int has_fb[64];   // optional int16 MLP per layer, used only when the uint8 MLP clips
+static int n_fb, n_mlp, fb_min = 1;   // KFB_MIN: clipped+saturated values needed to trigger the int16 rerun
 static double t_npu, t_host, t_lm;
 
 static double now(void) { struct timeval tv; gettimeofday(&tv, NULL); return tv.tv_sec + tv.tv_usec * 1e-6; }
@@ -47,17 +49,28 @@ static void *read_all(const char *p, size_t *n) {
 static int esz(const vip_buffer_create_params_t *p) { return p->data_format == VIP_BUFFER_FORMAT_INT16 ? 2 : 1; }
 
 // quantize n floats into a buffer region (element offset off)
-static void qstore(const vip_buffer_create_params_t *p, void *base, size_t off, const float *x, size_t n) {
+// returns how many values fell outside the representable range (clipped)
+static int qstore(const vip_buffer_create_params_t *p, void *base, size_t off, const float *x, size_t n) {
+    int c = 0;
     if (p->data_format == VIP_BUFFER_FORMAT_UINT8) {
         uint8_t *d = (uint8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; d[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; c += v < 0 || v > 255; d[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
     } else if (p->data_format == VIP_BUFFER_FORMAT_INT8) {
         int8_t *d = (int8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; d[i] = v < -128 ? -128 : v > 127 ? 127 : v; }
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; c += v < -128 || v > 127; d[i] = v < -128 ? -128 : v > 127 ? 127 : v; }
     } else {
         int16_t *d = (int16_t *)base + off; float m = ldexpf(1.f, p->quant_data.dfp.fixed_point_pos);
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] * m); d[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] * m); c += v < -32768 || v > 32767; d[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
     }
+    return c;
+}
+
+// number of saturated codes in a uint8 output buffer (0 or 255); 0 for other formats
+static int nsat(const vip_buffer_create_params_t *p, const void *base, size_t n) {
+    if (p->data_format != VIP_BUFFER_FORMAT_UINT8) return 0;
+    const uint8_t *s = base; int c = 0;
+    for (size_t i = 0; i < n; i++) c += s[i] == 0 || s[i] == 255;
+    return c;
 }
 
 static void qfill(const vip_buffer_create_params_t *p, void *base, size_t off, float val, size_t n) {
@@ -239,16 +252,22 @@ static void step(int tok, int t, float *x) {
         }
         for (int i = 0; i < D; i++) x[i] += o[i];
         rms(x, wpost + (size_t)L * D, h);
-        int im2 = in_idx(m, R_H);
-        qstore(&m->ip[im2], m->inp[im2], 0, h, D);
-        blk_run(m);
-        dqload(&m->op[out_idx(m, O_MAIN)], m->outp[out_idx(m, O_MAIN)], o, D);
+        int im2 = in_idx(m, R_H), om = out_idx(m, O_MAIN);
+        int clip = qstore(&m->ip[im2], m->inp[im2], 0, h, D);
+        blk_run(m); n_mlp++;
+        if (has_fb[L] && clip + nsat(&m->op[om], m->outp[om], D) >= fb_min) {   // massive activation: redo this layer in int16
+            m = &FBM[L]; im2 = in_idx(m, R_H); om = out_idx(m, O_MAIN);
+            qstore(&m->ip[im2], m->inp[im2], 0, h, D);
+            blk_run(m); n_fb++;
+        }
+        dqload(&m->op[om], m->outp[om], o, D);
         for (int i = 0; i < D; i++) x[i] += o[i];
     }
     t_host += (now() - th0) - (t_npu - npu0);
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc < 4) { fprintf(stderr, "usage: %s dir prompts.bin out.txt [start] [max_new]\n", argv[0]); return 1; }
     const char *dir = argv[1]; int start = argc > 4 ? atoi(argv[4]) : 0, max_new = argc > 5 ? atoi(argv[5]) : 96;
     char p[512];
@@ -288,8 +307,23 @@ int main(int argc, char **argv) {
         char full[512]; snprintf(full, sizeof full, "%s/%s", dir, path);
         blk_load(b, full);
     }
+    if (getenv("KFB_MIN")) fb_min = atoi(getenv("KFB_MIN"));
+    int nfbl = 0;   // optional extra lines: "LxxM_fb path 1 0 1 0" -> int16 fallback MLP for layer xx
+    while (1) {
+        blk_t b; char path[256], full[512];
+        memset(&b, 0, sizeof b);
+        if (fscanf(bf, "%31s %255s %d", b.name, path, &b.nin) != 3) break;
+        for (int k = 0; k < b.nin; k++) fscanf(bf, "%d", &b.inrole[k]);
+        fscanf(bf, "%d", &b.nout);
+        for (int k = 0; k < b.nout; k++) fscanf(bf, "%d", &b.outrole[k]);
+        int L = atoi(b.name + 1);
+        if (L < 0 || L >= NL || !strstr(b.name, "_fb")) { fprintf(stderr, "bad fallback line %s\n", b.name); return 1; }
+        snprintf(full, sizeof full, "%s/%s", dir, path);
+        if (getenv("KVERBOSE")) fprintf(stderr, "fallback %s -> %s\n", b.name, full);
+        FBM[L] = b; blk_load(&FBM[L], full); has_fb[L] = 1; nfbl++;
+    }
     fclose(bf);
-    printf("loaded %d NBs in %.1fs\n", 2 * NL, now() - tl); fflush(stdout);
+    printf("loaded %d NBs (+%d fallback) in %.1fs\n", 2 * NL, nfbl, now() - tl); fflush(stdout);
     if (getenv("KDEBUG")) {
         int ids_[] = {0, 1, 6, 18};
         for (int z = 0; z < 4; z++) { blk_t *b = &B[ids_[z]];
@@ -305,7 +339,7 @@ int main(int argc, char **argv) {
     for (int pi = 0; pi < np; pi++) {
         int n = q[0]; int32_t *ids = q + 1; q += 1 + n;
         if (pi < start) continue;
-        double t0 = now(); t_npu = t_host = t_lm = 0;
+        double t0 = now(); t_npu = t_host = t_lm = 0; n_fb = n_mlp = 0;
         reset_state();
         int t, ngen = 0, tok = -1;
         for (t = PFX; t < n; t++) step(ids[t], t, x);
@@ -320,8 +354,8 @@ int main(int argc, char **argv) {
         fprintf(out, "\n"); fflush(out);
         int nsteps = (n - PFX) + ngen - 1;
         double dt = now() - t0;
-        printf("[%d/%d] prompt %d tok, gen %d tok, %.1fs | per step: npu %.0fms host %.0fms lm %.0fms\n",
-               pi + 1, np, n, ngen, dt, t_npu / nsteps * 1e3, t_host / nsteps * 1e3, t_lm / (ngen) * 1e3);
+        printf("[%d/%d] prompt %d tok, gen %d tok, %.1fs | per step: npu %.0fms host %.0fms lm %.0fms | int16 fallback %d/%d MLP runs\n",
+               pi + 1, np, n, ngen, dt, t_npu / nsteps * 1e3, t_host / nsteps * 1e3, t_lm / (ngen) * 1e3, n_fb, n_mlp);
         fflush(stdout);
     }
     fclose(out);

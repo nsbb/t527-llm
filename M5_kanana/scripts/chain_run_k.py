@@ -27,6 +27,7 @@ CFG = json.load(open(M5 / "work/models/kanana-2-o-1.3b/config.json"))["text_conf
 LT, NL, HD, EPS, CTX, MASK_NEG = CFG["layer_types"], CFG["num_hidden_layers"], CFG["head_dim"], CFG["rms_norm_eps"], int(os.environ.get("CHAIN_CTX", "128")), -30.0
 QTCFG = dict(kv.split("=") for kv in os.environ.get("CHAIN_QT", "").split(",") if kv)  # keys: att, mlp, full_att, L03a ...
 TAG = os.environ.get("CHAIN_TAG", "u8")
+FB = os.environ.get("CHAIN_FB", "")  # "mlp": uint8 MLP + int16 rerun where hh clips / d saturates
 PFX = int(os.environ.get("CHAIN_PREFIX", "3"))
 HW = np.load(CH / "host_weights.npz")
 PC = np.load(CH / "prefix_cache.npz")
@@ -85,10 +86,10 @@ def dq(raw, m):
 
 
 class Block:
-    def __init__(self, name):
+    def __init__(self, name, qt=None):
         L = int(name[1:3])
         kind = "att" if name.endswith("a") else "mlp"
-        self.qt = QTCFG.get(name, QTCFG.get(("full_" if LT[L] == "full_attention" else "") + kind, QTCFG.get(kind, "uint8")))
+        self.qt = qt or QTCFG.get(name, QTCFG.get(("full_" if LT[L] == "full_attention" else "") + kind, QTCFG.get(kind, "uint8")))
         self.name, self.nb = name, (name if self.qt == "uint8" else f"{name}_{self.qt}")
         meta = json.load(open(Path(os.environ.get("CHAIN_ROOT", str(CH / "onnx"))) / name / f"wksp_{self.qt}_nbg_unify/nbg_meta.json"))
         self.ins, self.outs = list(meta["Inputs"].values()), list(meta["Outputs"].values())
@@ -146,11 +147,26 @@ def run_chain(H0s, timing):
             f2.append(dict(h=hin[(si, t)], cos=cs[t][0], sin=cs[t][1], past_k=pk, past_v=pv, mask=m))
         o2, usA = A.run(f2, "A2")
         x1 = {k: hs[k[0]][-1][k[1]] + o2[pos[k]]["o"] for k in idx}
-        od, usM = M.run([dict(hh=rms(x1[k], HW[f"L{L}_post"])[None].astype(np.float32)) for k in idx], "M")
+        fm = [dict(hh=rms(x1[k], HW[f"L{L}_post"])[None].astype(np.float32)) for k in idx]
+        od, usM = M.run(fm, "M")
+        nfb = 0
+        if FB == "mlp" and M.qt == "uint8":
+            mi, mo = M.ins[0]["quantize"], M.outs[0]["quantize"]
+            lo_i, hi_i = (0 - mi["zero_point"]) * mi["scale"], (255 - mi["zero_point"]) * mi["scale"]
+            lo_o, hi_o = (0 - mo["zero_point"]) * mo["scale"], (255 - mo["zero_point"]) * mo["scale"]
+            flag = [i for i, f in enumerate(fm) if (f["hh"] < lo_i - mi["scale"] / 2).any() or (f["hh"] > hi_i + mi["scale"] / 2).any()
+                    or (od[i]["d"] <= lo_o + 1e-6).any() or (od[i]["d"] >= hi_o - 1e-6).any()]
+            nfb = len(flag)
+            if flag:
+                M16 = Block(f"L{L:02d}m", "int16")
+                o16, us16 = M16.run([fm[i] for i in flag], "M16")
+                for i, o in zip(flag, o16):
+                    od[i] = o
+                usM = [u + (np.mean(us16) * len(flag) / len(fm)) for u in usM]
         for si, h in enumerate(hs):
             dev = [x1[(si, t)] + od[pos[(si, t)]]["d"] for t in range(PFX, h[0].shape[0])]
             h.append(np.concatenate([PC[f"h{L + 1}"][:PFX], np.stack(dev)]).astype(np.float32))
-        timing[L] = dict(att_us=float(np.mean(usA)), mlp_us=float(np.mean(usM)), att_qt=A.qt, mlp_qt=M.qt, wall_s=round(time.time() - t0, 1))
+        timing[L] = dict(att_us=float(np.mean(usA)), mlp_us=float(np.mean(usM)), att_qt=A.qt, mlp_qt=M.qt, fb=nfb, n=len(idx), wall_s=round(time.time() - t0, 1))
         print(f"layer {L:2d} {LT[L][:7]} {timing[L]}", flush=True)
     return hs
 
