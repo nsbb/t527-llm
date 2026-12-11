@@ -10,10 +10,11 @@ OUT = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana/leel_test.html")
 rows = json.load(open(R / "rows.json"))
 COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("kanana_t527", "Kanana · T527 NPU"),
         ("kanana_sys", "Kanana · PC FP32 + 시스템 프롬프트"), ("kanana_t527_sys", "Kanana · T527 NPU + 시스템 프롬프트"),
-        ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2")]
+        ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2"),
+        ("kanana_t527_sys2_m16", "Kanana · T527 NPU + v2 · MLP int16 (최신)")]
 COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
 M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k, _ in COLS}
-HEAD = "T527 보드의 양자화 Kanana: 월패드 역할(시스템 프롬프트)을 주면 220문장 중 45문장이 PC 원본과 토큰까지 같고 답도 짧고 자연스럽다"
+HEAD = "T527 보드의 양자화 Kanana: MLP를 int16으로 바꾸자 220문장 중 90문장이 PC 원본과 토큰까지 같아졌다 (기존 45)"
 INTRO = """<p>엑셀 '시나리오' 시트의 사용자 발화문 220개를 세 가지로 돌렸습니다: Qwen3.5-0.8B·Kanana-2-o-1.3B 원본(PC, FP32)과, <b>Kanana를 T527 NPU용으로 양자화(uint8 + 9·12·31층 int16)해서 보드에서 직접 돌린 결과</b>입니다. 보드는 C 실행기가 NB 64개(층마다 어텐션·MLP)를 올려 두고 한 토큰씩 생성합니다. 토큰당 약 0.37초(NPU 326ms + 나머지 CPU), 96토큰 답변 하나에 40초.</p>
 <div class="two">
 <div class="note"><b>잘 된 것</b><br>보드 답변도 요청 뜻은 PC 원본과 비슷하게 알아듣습니다. "충전 상태 어때?" → 어떤 기기인지 되묻기, "전체 난방 켜 줘" → 보일러/에어컨 중 무엇인지 묻기 등 흐름이 같습니다. 답이 토큰까지 똑같은 경우는 0/220이고 평균 앞 5토큰까지만 같지만, 이는 긴 답변에서 작은 오차가 한 번 갈리면 이후 문장이 달라지기 때문입니다.</div>
@@ -21,7 +22,8 @@ INTRO = """<p>엑셀 '시나리오' 시트의 사용자 발화문 220개를 세 
 </div>
 <div class="two">
 <div class="note"><b>시스템 프롬프트 v2 + T527 (권장 구성)</b><br>역할: 한 문장 존댓말, 기기 제어는 장소·기기명을 넣어 처리 결과로, 조회 정보(상태·시각·날씨·교통 등)는 지어내지 말 것, 예약은 앱 안내. 보드 결과 220문장 중 <b>45문장이 PC 원본과 토큰까지 동일</b>, '할 수' 끊김 <b>0건</b>. 답이 짧아(평균 약 13토큰) 문장당 약 9초. 예: "지금 몇 시야?" → "현재 시각은 확인할 수 없습니다." (PC와 동일), "전체 조명 켜 줘" → "전체 조명을 켜 드렸습니다."</div>
-<div class="note"><b>아직 남은 오류</b><br>"주방 불 켜져있어?"(상태 질문) → 보드는 "제어해 드렸습니다"(PC 원본은 "확인하지 못했습니다"). 질문/명령 구분이 흔들리는 경우가 있습니다. 근본 원인은 아래 '할 수' 끊김과 같은 <b>massive activation</b>(특정 토큰에서 MLP 출력이 ±600까지 튀는 현상)이 uint8에서 잘리는 것으로, MLP를 int16으로 바꾼 NB로 개선 중입니다.</div>
+<div class="note"><b>개선: MLP 전부 int16 (최신 열)</b><br>' 수' 같은 토큰에서 MLP 출력이 ±600까지 튀는 massive activation을 담도록, 학습형 문장 48개(르엘 문장 제외)·288샘플로 캘리브레이션을 다시 하고 MLP 32개를 int16으로 바꿨습니다(어텐션은 uint8 유지). 블록 단위로 재면 ' 수' 위치 MLP가 uint8은 566→18로 잘리던 것이 int16은 cos 1.0000. 보드 결과: 토큰까지 같은 답 <b>45→90</b>, 응답 유형 일치 169→183, FP32 토큰을 강제로 넣었을 때 다음 토큰 일치율 86.9%→<b>92.5%</b>. "주방 불 켜져있어?" → "주방 조명 상태는 현재 확인할 수 없습니다."(기존: "제어해 드렸습니다"). 대신 토큰당 NPU 772ms(기존 약 370ms), 문장당 평균 22.7초.</div>
+<div class="note"><b>시도했지만 효과 없던 것</b><br>① uint8을 새 캘리브레이션(이상치 포함)으로 다시 양자화: 범위가 ±600으로 넓어져 평범한 값 해상도가 무너짐(체인 top1 77.5→63%). ② 평소 uint8, 잘림이 생긴 층만 int16으로 다시 계산(폴백): 다음 토큰 일치율 86.3%로 기존과 같음 — 기존 uint8 MLP는 평범한 토큰에서도 오차가 있었음. ③ 어텐션까지 전부 int16: NB 총량 약 1.8GB에서 보드가 로드 중 멈춤(약 1.75GB가 한계).</div>
 </div>
 <p class="note" style="margin-top:14px">위 표의 열 버튼으로 보고 싶은 열만 켜고 끌 수 있습니다. 시스템 프롬프트 v1은 상태를 지어내는 답("네, 주방 불은 켜져 있습니다")이 많아 v2로 바꿨습니다.</p>"""
 
@@ -85,7 +87,8 @@ for c, rs in cats.items():
                    f'<td class="u">{esc(r["utt"])}</td><td class="e">{esc(r["exp"])}</td>{"".join(cells)}</tr>')
     body.append(f'<tbody class="grp" data-c="{html.escape(c)}"><tr class="ch"><th colspan="{3 + len(COLS)}">{esc(c)} <span>{len(rs)}문장</span></th></tr>' + "".join(trs) + "</tbody>")
 
-pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2")]
+pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2"),
+         ("kanana_t527_sys2_m16", "kanana_sys2", "시스템 프롬프트 v2 · MLP 전부 int16 (최신)")]
 ag = [(lab,) + agree(a, b) for a, b, lab in pairs if a in M and b in M]
 AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 Kanana)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
          + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{pr:.1f}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")
