@@ -187,3 +187,23 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
     Top-1 raw:  0/12 (0%)
     Top-1 bias: 1/12 (8%) — `def fibonacci(n):` → '\n' matches
     Top-5 bias: 2/12 (17%)- 2026-07-24 13:35 — Found Acuity 6.21.16 in ubuntu-npu:v1.8.11 docker (18mo old, older than petayyyy's v2.0.10.1)- 11:14 — Acuity 6.21.16 dynamic_fixed_point int16 quantize completes on SmolLM2 SQ ONNX- 2026-07-29 15:19 — Acuity 6.21 uint8 hidden quantize + 6.12 export hybrid: 104MB NBG success- 2026-08-03 09:04 — Session refocus: user asked for English (not Korean). Move to SmolLM2-360M- 2026-08-11 10:30 — W=64 context expansion attempt (SmolLM2-135M, double window)
+
+## 2026-12-11 (M4 Qwen3.5-0.8B)
+- 11:25 — HF Qwen3.5-0.8B 다운로드, Docker qwen35-env:v1 (transformers 5.27 cpu)
+- 11:35 — FP32 한국어 10×2: 문장 자연스러움, 사실 오류와 반복 있음, 월패드 명령은 챗봇식 거절
+- 11:40 — numpy 레퍼런스 vs HF hook cos 0.99999976 (L0/3/20/23)
+- 11:45 — 블록 ONNX (linear: x, conv_state, S / full: x, cos, sin, past_k, past_v, mask) → Acuity 6.12 import OK, FP32 host cos 1.0
+- 11:47 — L00 linear 통 NB uint8 보드: y cos 0.32~0.61 ✗ / L03 full uint8: y 0.98~0.99
+- 11:48 — fake-quant: S_new 0.73, o_raw 0.79, S_in 0.90, conv 0.93 → state 경로가 원인
+- 11:49 — L00 int16 보드 0.997~0.999 (28.9ms)
+- 11:50 — Acuity --hybrid per-layer int16 → TypeError (hybrid_insert_converter_layer.py:118)
+- 11:52 — 분할 A(proj)/host state/B(out+MLP): 보드 체인 Δcos 0.987 (L0), 0.988 (L20)
+- 11:55 — L23 full uint8 Δcos 0.991, L03 int16 1.0000
+- 결론: 블록 단위로는 동작함. 24층 체인과 lm_head가 남은 과제.
+## 2026-12-11 오후 — Qwen3.5 체인 / Kanana 이식
+- Qwen3.5 24층 체인: base top-1 69.2% → full int16 + prefix cache 83.3% (KL 0.267, 170ms/tok)
+- attention sink (위치 0) → fp32 prefix cache로 해결. rich calib 기각
+- Kanana-2-o-1.3B로 전환: FP32 한국어 양호, numpy ref = HF 100%
+- Kanana L03 uint8 Δcos 0.940 → 원인 residual outlier(±47) → ATT/MLP 분할 + host residual로 0.991
+- 32층 64 NB 빌드 완료(779MB). int4는 Acuity 6.12 버그로 실패
+- 상세: M5_kanana/README.md, report.html

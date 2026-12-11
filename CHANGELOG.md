@@ -4,6 +4,41 @@ T527 NPU LLM 포팅 프로젝트. 날짜/버전별 진행 기록.
 
 ---
 
+## v0.17.0 — 2026-12-11 (Qwen3.5 24층 체인 실측 + Kanana-2-o-1.3B 이식 시작)
+
+**M4: 24층 보드 체인 완료. M5_kanana 신설: 32층 ATT/MLP 분할 NB 64개 빌드.**
+
+- Qwen3.5 체인 (5 prompt × 24 tok, teacher-forced): 전부 uint8 top-1 69.2% / KL 0.517 / 98ms → **full 층 int16 + prefix cache: top-1 83.3% / KL 0.267 / 170ms**
+- attention sink 발견: 위치 0 토큰 activation이 calib 범위 밖(4.2 vs ±0.9) → 고정 prefix `<|im_start|>user\n` 3토큰을 fp32 캐시로 해결
+- rich calib(v2) 기각, Qwen3.5는 FP32 한국어 지식 부족("산맥산", "Fruit") → Kanana로 전환
+- Kanana FP32 한국어: 사실·톤 모두 양호 (서울, 한라산, apple, "꺼드릴게요"). numpy ref vs HF greedy 100%, logits cos 0.99999999992
+- 층당 NB 1개 uint8: L00 Δcos 0.9977, **L03(full, YaRN) 0.9404** (pcq 0.9425, int16 1.0000/32ms)
+- fake-quant: 원인은 residual stream outlier (x ±47, 중앙값 0.5). 어텐션 내부는 ≥0.9999
+- **ATT/MLP 분할 + host fp32 residual: L00 0.9987, L03 0.9908, 8.0ms/층** → 32층 64 NB 빌드 (779MB)
+- Acuity 6.12 int4(uint4, pcq int4) quantize → hybrid_insert_converter TypeError로 실패
+- Kanana w4a16 분석: QAT = offKD(교사 BF16), int4 group 32 asym. Acuity 재양자화에는 원본 권장
+- 32층 체인 실측은 진행 중
+
+상세: `M5_kanana/README.md`, `M5_kanana/report.html`
+
+---
+
+## v0.16.0 — 2026-12-11 (Qwen3.5-0.8B: 블록 단위 T527 실측, DeltaNet state는 host fp32)
+
+**M4_qwen35 신설. 하이브리드 구조(18 Gated DeltaNet + 6 full attn)를 블록 하나 = NB 하나 + state/KV 외부 입력 방식으로 실측.**
+
+- FP32 한국어 10개 × greedy/sample: 문장은 자연스러우나 사실 오류와 반복이 있고 월패드 명령은 챗봇식으로 거절함 → 그대로는 못 씀
+- Acuity 6.12: Softplus, Exp, L2norm, conv1d 분해, delta rule 모두 import 가능, FP32 host cos 1.0
+- **DeltaNet 블록 통째 uint8 → 보드 Δcos 0.54 (붕괴)**. state S의 동적 범위 문제(중앙값 1e-3, 범위 ±4.5)
+- `--hybrid` per-layer int16 → Acuity 내부 TypeError로 실패
+- **하이브리드 분할 (프로젝션과 out/MLP는 NPU uint8, state 경로는 host fp32)**: Δcos 0.987 (L0) / 0.988 (L20), NPU 3.8~4.0ms
+- full attn uint8: Δcos 0.971 (L3) / 0.991 (L23), 3.5~3.9ms. int16: 1.0000, 16ms
+- 24층 체인은 미실측. 다음 단계로 진행.
+
+상세: `M4_qwen35/README.md`, `wiki/models/qwen35-08b.md`
+
+---
+
 ## v0.12.5 — 2026-07-22 (SmolLM2-360M 실측: 예상대로 열등)
 
 **바로 큰 모델(360M) → 더 나쁜 결과 확인.**

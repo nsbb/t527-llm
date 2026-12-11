@@ -137,3 +137,8 @@ M1_smollm2/acuity_out/smollm2_w64_hidden/*.data
 M1_smollm2/acuity_out/smollm2_w64_hidden/wksp_nbg*/
 M1_smollm2/acuity_out/smollm2_w64_hidden/*.log
 M1_smollm2/work/generated/smollm2_135m_w64/
+
+# M4/M5 작업 산출물 (모델, calib, NB, 수십 GB)
+M4_qwen35/work/
+M5_kanana/work/
+__pycache__/

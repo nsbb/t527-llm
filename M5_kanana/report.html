@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T527 한국어 LLM 이식 보고서</title>
+<meta name="claude:search" content="T527 NPU에 한국어 소형 언어모델(Qwen3.5-0.8B, Kanana-2-o-1.3B)을 올린 실험 보고서. 층을 NB로 나누는 구조, 양자화 오차 원인, 보드 실측 표와 도식, 4비트 QAT 분석을 쉬운 설명과 함께 담은 기술 문서입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 기술 보고서, 신문 그래픽 데스크처럼 정확하고 차분하게
+   IDEA 신문 과학면 해설 기사: 결론 먼저, 도식 하나가 핵심 메커니즘을 보여 줌
+   PICTURE 층 하나가 보드에서 도는 방식 (이전 vs 분할) 비교 도식
+   COLOUR 연분홍 바탕, 먹색 글자, 청록 = NPU, 자주 = host fp32 / 문제
+   TYPE Libre Franklin 800 + Noto Sans KR
+   LAYOUT 제목과 결론 위, 큰 도식 전폭, 아래 장마다 글 + 도식 */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--mut:light-dark(#5b5350,#b9aaa4);--line:light-dark(#e9c2b8,#4a3a34);--card:light-dark(#fff3ef,#261c18);--teal:light-dark(#0d7680,#4fb3bc);--cla:light-dark(#990f3d,#e0607f);--tealbg:light-dark(#d4ecee,#173236);--clabg:light-dark(#f6d3dc,#3d1a24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR","Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font:800 clamp(30px,4.6vw,48px)/1.12 "Libre Franklin","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:800 clamp(22px,2.8vw,30px)/1.2 "Libre Franklin","Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;max-width:68ch}
+.meta{color:var(--mut);font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card);outline:2px solid var(--teal)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px;margin:22px 0 6px}
+.kpi{border-top:3px solid var(--ink);padding-top:8px}
+.kpi b{display:block;font:800 clamp(26px,3.4vw,36px)/1.1 "Libre Franklin",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.t b{color:var(--teal)}.kpi.c b{color:var(--cla)}
+figure{margin:22px 0;padding:0}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px;max-width:80ch}
+.dg{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.dg svg{display:block;width:100%;min-width:640px;height:auto;color:var(--ink)}
+svg text{font-family:"Noto Sans KR",sans-serif;fill:currentColor}
+.npu{fill:var(--teal)}.npuT{fill:#fff!important}.host{fill:var(--card);stroke:currentColor;stroke-width:1.5}
+.clS{stroke:var(--cla)}.clF{fill:var(--cla)}.tlS{stroke:var(--teal)}.tlF{fill:var(--teal)}
+.ln{stroke:currentColor;stroke-width:1.6;fill:none}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.easy{background:var(--tealbg);border-radius:10px;padding:14px 16px;margin:16px 0;max-width:80ch}
+.easy b:first-child{color:var(--teal)}
+.warn{background:var(--clabg);border-radius:10px;padding:14px 16px;margin:16px 0;max-width:80ch}
+.warn b:first-child{color:var(--cla)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.best td{background:var(--tealbg);font-weight:600}
+tr.bad td.n.hl{color:var(--cla);font-weight:600}
+.bars{display:grid;gap:8px;margin:12px 0}
+.bar{display:grid;grid-template-columns:13em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:22px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar .fl{height:100%;background:var(--mut)}
+.bar.top .fl{background:var(--teal)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:600px){.bar{grid-template-columns:8.5em minmax(0,1fr) 3.8em}}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}
+.chip{border:1.5px solid currentColor;border-radius:8px;padding:6px 10px;font-size:14px;background:var(--card)}
+.chip.n{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip.c{border-color:var(--cla);color:var(--cla)}
+.arr{color:var(--mut)}
+.cells{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:10px 0;max-width:640px}
+.cells div{aspect-ratio:1;border-radius:3px;background:var(--tealbg);border:1px solid var(--teal);font-size:10px;display:grid;place-items:center;color:var(--teal)}
+.cells div.f{background:var(--cla);border-color:var(--cla);color:#fff}
+dl.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:4px 28px}
+dl.gl div{border-top:1px solid var(--line);padding:10px 0}
+dt{font-weight:800}dd{margin:2px 0 0;color:var(--mut);font-size:15px}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--clabg);color:var(--cla);font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--tealbg);color:var(--teal)}
+code{font-size:14px;background:var(--card);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+ol li,ul li{margin-bottom:6px;max-width:76ch}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.cells{grid-template-columns:repeat(8,minmax(0,1fr))}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<p class="meta">T527 한국어 LLM · 2026-12-11 작업 보고 · 보드 T527 데브킷, Acuity 6.12</p>
+<h1>Kanana-2-o-1.3B를 T527 NPU에 올리는 중: 층을 둘로 쪼개고 덧셈만 CPU에 맡기니 정확도가 int16 수준까지 올라왔다</h1>
+<p class="lead">오늘 한 일은 두 가지입니다. 먼저 Qwen3.5-0.8B 24층을 보드에서 끝까지 돌려 문제(맨 앞 토큰의 이상값)를 찾아 고쳤고, 한국어 품질이 더 좋은 카카오 Kanana-2-o-1.3B로 갈아타서 32층 전체를 NB 64개로 빌드했습니다. 32층을 이어 붙인 체인 측정은 지금 보드에서 돌고 있습니다 <span class="pill">측정 중</span>.</p>
+<div class="kpis">
+<div class="kpi t"><b>0.940 → 0.991</b><span>Kanana L3 블록 정확도(Δcos), 분할 후</span></div>
+<div class="kpi"><b>64개 · 779MB</b><span>32층 NB 빌드 완료 (개당 9~16MB)</span></div>
+<div class="kpi t"><b>69% → 83%</b><span>Qwen3.5 체인 top-1 일치율, 개선 후</span></div>
+<div class="kpi c"><b>int4 실패</b><span>Acuity 6.12 양자화 단계 버그</span></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="목차">
+<a href="#core">핵심 도식</a><a href="#basics">기초 개념</a><a href="#qwen">1. Qwen3.5 체인</a><a href="#kanana">2. Kanana 모델</a><a href="#convert">3. T527 변환</a><a href="#int4">4. int4와 QAT</a><a href="#next">5. 다음 단계</a><a href="#files">파일</a><a href="#gloss">용어</a>
+</nav>
+
+<section class="band" id="core"><div class="wrap">
+<h2>핵심: 층 하나를 보드에서 어떻게 돌리나</h2>
+<p>언어모델의 한 층은 "정규화 → 어텐션 → 더하기 → 정규화 → MLP → 더하기"입니다. 처음엔 이것을 통째로 NB 하나에 넣었는데, 일부 층에서 정확도가 크게 떨어졌습니다. 원인은 <b>더하기로 계속 누적되는 값(residual)</b>이 너무 넓은 범위를 가져서 8비트로 표현이 안 된다는 것. 그래서 그 덧셈만 CPU(host)에서 32비트 실수로 하고, 무거운 행렬곱은 NPU에 남겼습니다.</p>
+<figure>
+<div class="dg">
+<svg viewBox="0 0 960 330" role="img" aria-label="이전 방식은 층 전체를 NB 하나로 돌려 residual까지 uint8로 양자화했고, 분할 방식은 ATT NB와 MLP NB만 NPU에서 돌리고 residual 덧셈은 host fp32에서 한다">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<text x="10" y="26" font-size="15" font-weight="800">이전: 층 하나 = NB 하나</text>
+<rect class="host" x="10" y="48" width="70" height="44" rx="6"/><text x="45" y="76" font-size="14" text-anchor="middle">x</text>
+<line class="ln" x1="80" y1="70" x2="116" y2="70" marker-end="url(#ar)"/>
+<rect class="npu" x="120" y="40" width="700" height="60" rx="8"/>
+<text class="npuT" x="470" y="66" font-size="14" text-anchor="middle">RMSNorm → Attention → + x → RMSNorm → MLP → + x1</text>
+<text class="npuT" x="470" y="88" font-size="12" text-anchor="middle">전부 uint8 (residual 포함)</text>
+<line class="ln" x1="820" y1="70" x2="856" y2="70" marker-end="url(#ar)"/>
+<rect class="host" x="860" y="48" width="70" height="44" rx="6"/><text x="895" y="76" font-size="14" text-anchor="middle">y</text>
+<text x="120" y="126" font-size="13" class="clF">residual 범위 −19 ~ +47 을 256칸으로 → L3 Δcos 0.940</text>
+<text x="10" y="172" font-size="15" font-weight="800">지금: ATT NB + MLP NB, 덧셈은 host fp32</text>
+<line x1="80" y1="200" x2="856" y2="200" class="clS" stroke-width="4" marker-end="url(#ar)"/>
+<text x="470" y="192" font-size="12" text-anchor="middle" class="clF">host fp32 residual 길:  x → x1 → y</text>
+<rect class="host" x="10" y="178" width="70" height="44" rx="6"/><text x="45" y="206" font-size="14" text-anchor="middle">x</text>
+<rect class="host" x="100" y="240" width="76" height="40" rx="6"/><text x="138" y="265" font-size="13" text-anchor="middle">RMSNorm</text>
+<path class="ln" d="M90,200 V260 H98" marker-end="url(#ar)"/>
+<line class="ln" x1="176" y1="260" x2="206" y2="260" marker-end="url(#ar)"/>
+<rect class="npu" x="210" y="236" width="150" height="48" rx="8"/><text class="npuT" x="285" y="258" font-size="14" text-anchor="middle">ATT NB</text><text class="npuT" x="285" y="275" font-size="11" text-anchor="middle">uint8 · 3.7ms</text>
+<path class="ln" d="M360,260 H400 V210" marker-end="url(#ar)"/><text x="406" y="236" font-size="12">o</text>
+<circle cx="400" cy="200" r="11" class="host"/><text x="400" y="205" font-size="15" text-anchor="middle">+</text>
+<path class="ln" d="M440,200 V240" marker-end="url(#ar)"/>
+<rect class="host" x="420" y="242" width="76" height="40" rx="6"/><text x="458" y="267" font-size="13" text-anchor="middle">RMSNorm</text>
+<line class="ln" x1="496" y1="262" x2="536" y2="262" marker-end="url(#ar)"/>
+<rect class="npu" x="540" y="236" width="150" height="48" rx="8"/><text class="npuT" x="615" y="258" font-size="14" text-anchor="middle">MLP NB</text><text class="npuT" x="615" y="275" font-size="11" text-anchor="middle">uint8 · 4.3ms</text>
+<path class="ln" d="M690,260 H760 V210" marker-end="url(#ar)"/><text x="766" y="236" font-size="12">d</text>
+<circle cx="760" cy="200" r="11" class="host"/><text x="760" y="205" font-size="15" text-anchor="middle">+</text>
+<rect class="host" x="860" y="178" width="70" height="44" rx="6"/><text x="895" y="206" font-size="14" text-anchor="middle">y</text>
+<text x="210" y="318" font-size="13" class="tlF">NPU에는 정규화된 값과 증분(o, d)만 오감 → L3 Δcos 0.991, 시간 7.6 → 8.0ms</text>
+</svg>
+<div class="legend"><span><i style="background:var(--teal)"></i>NPU에서 도는 NB (uint8)</span><span><i style="border:1.5px solid currentColor;background:var(--card)"></i>host(CPU) fp32 계산</span><span><i style="background:var(--cla)"></i>outlier가 큰 residual 길</span></div>
+</div>
+<figcaption>같은 L3 층을 두 방식으로 보드에서 실행해 정답(FP32)과 비교. 분할 방식은 시간은 거의 같고(7.6→8.0ms) 오차는 6분의 1로 줄어듭니다. host 쪽 연산은 1280개 숫자 덧셈 2번 + 정규화 2번이라 무시할 수준입니다.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="basics" style="background:var(--card)"><div class="wrap">
+<h2>먼저 알아둘 것: 왜 8비트가 어렵나</h2>
+<div class="two">
+<div>
+<p>NPU는 빠르게 돌리려고 숫자를 <b>uint8(0~255, 256칸)</b>로 바꿔서 계산합니다. 한 텐서의 최솟값~최댓값을 256칸으로 나누는 방식이라, 범위가 넓으면 칸 하나가 커집니다.</p>
+<p>Kanana L3 층의 residual은 대부분 값이 ±0.5 근처인데, 몇몇 채널(outlier)이 47까지 튑니다. 그러면 칸 하나가 0.26이 되고, 대다수의 값이 <b>눈금 4개 안에 뭉개집니다</b>. 정보가 사라지는 거죠.</p>
+<div class="easy"><b>쉽게 말하면</b> — 키를 재는데 자 하나에 개미(0.5cm)와 기린(47m)을 같이 재야 해서 눈금을 26cm 간격으로 그은 상황입니다. 개미들은 전부 "0"으로 찍힙니다.</div>
+</div>
+<figure style="margin:0">
+<div class="dg"><svg id="ruler" viewBox="0 0 520 210" role="img" aria-label="−19부터 47까지 256칸으로 나눈 uint8 눈금 위에서 대부분의 값은 0 근처 눈금 몇 개에 몰려 있다"></svg></div>
+<figcaption>L3 residual x의 uint8 눈금(256칸, 칸당 0.26). 붉은 봉우리 = 실제 값 대부분이 모인 곳.</figcaption>
+</figure>
+</div>
+<h3>정확도는 무엇으로 재나</h3>
+<ul>
+<li><b>Δcos (블록 정확도)</b>: 층이 실제로 더한 값(출력 − 입력)이 정답과 얼마나 같은 방향인지. 1.0이 완벽, 0.99면 좋음, 0.94면 위험. 출력 y 그대로 비교하면 입력이 섞여 있어 좋아 보이기만 해서 이걸 씁니다.</li>
+<li><b>top-1 일치율 (체인 정확도)</b>: 전체 층을 다 돈 뒤 "다음에 올 가장 유력한 토큰"이 FP32 원본과 같은 비율.</li>
+<li><b>KL</b>: 다음 토큰 확률 분포 전체가 원본과 얼마나 다른지. 0이 같음, 작을수록 좋음.</li>
+</ul>
+</div></section>
+
+<section class="band" id="qwen"><div class="wrap">
+<h2>1. Qwen3.5-0.8B: 24층을 보드에서 끝까지 돌렸고, 맨 앞 토큰 하나가 정확도를 깎고 있었다</h2>
+<p>Qwen3.5-0.8B는 24층 중 18층이 "선형 어텐션(DeltaNet)"이라는 특이한 구조입니다. 이 층은 128×128짜리 기억 행렬(state)을 토큰마다 갱신하는데, 이 값이 너무 작고 섬세해서 8비트로 하면 다 0이 됩니다. 그래서 이 부분만 CPU에 맡기고 앞뒤를 NB 두 개(A, B)로 나눴습니다.</p>
+<div class="flow" aria-label="Qwen3.5 선형 어텐션 층 분할">
+<span class="chip n">A NB: 정규화 + 투영 (uint8)</span><span class="arr">→</span>
+<span class="chip c">host fp32: conv · l2norm · delta rule(state 갱신) · gated norm</span><span class="arr">→</span>
+<span class="chip n">B NB: out_proj + residual + MLP (uint8)</span>
+</div>
+<p>선형 18층 × 2 + full attention 6층 = <b>NB 42개, 336MB</b>. VeriSilicon의 Qwen2.5 예제가 "NB 2개"처럼 보이는 건 prefill/decode 그래프 종류가 2개라는 뜻이고, 실제로는 28층 × 2 = 56개입니다.</p>
+
+<h3>찾아낸 문제: attention sink</h3>
+<p>full attention 층(L7, L19)에서 정확도가 툭 떨어졌습니다. 추적해 보니 범인은 <b>맨 첫 토큰 <code>&lt;|im_start|&gt;</code></b>. 언어모델은 첫 토큰에 "주의를 쏟아 놓는 자리(sink)" 역할을 시키는데, 이 토큰의 값이 calib 범위(±0.9)를 훨씬 넘는 4.2였습니다.</p>
+<div class="easy"><b>해결: prefix cache</b> — 대화 템플릿의 앞부분 <code>&lt;|im_start|&gt;user\n</code>(3토큰)은 매번 똑같습니다. 그래서 이 3토큰의 결과(각 층의 K/V와 hidden)를 PC에서 FP32로 한 번 계산해 저장해 두고, 보드는 4번째 토큰부터만 계산합니다. 추가 비용 0.</div>
+
+<h3>개선 결과 (5개 프롬프트 × 24토큰 = 120 위치, teacher-forced)</h3>
+<div class="two">
+<div>
+<p class="meta">top-1 일치율 (높을수록 좋음)</p>
+<div class="bars" id="qbars"></div>
+</div>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>설정</th><th class="n">KL</th><th class="n">top-5</th><th class="n">NPU/토큰</th></tr></thead>
+<tbody id="qtab"></tbody>
+</table>
+</div>
+</div>
+<ul>
+<li>calib 데이터를 70 step으로 늘린 v2는 <b>기각</b> — calib 범위가 거의 안 바뀌었고(L7 −0.89 → −0.94) 오히려 KL이 나빠짐.</li>
+<li>full 층만 int16으로 바꾸면 정확도가 오르지만 토큰당 98ms → 170ms.</li>
+<li>pcq(가중치 채널별 int8)는 블록 Δcos가 +0.002~0.004 오르는 대신 30~45% 느림. 선형 B를 int16으로 하면 1.0000이지만 4배 느림(10ms).</li>
+</ul>
+<h3>보드에서 실제로 문장 생성 (최고 설정)</h3>
+<table class="stack">
+<thead><tr><th>질문</th><th>보드 출력</th><th>FP32 원본</th></tr></thead>
+<tbody>
+<tr><td>대한민국에서 가장 높은 산은?</td><td>"…산은 산맥산 (산맥산)" — 16토큰 원본과 완전히 동일</td><td>동일 (원본 자체가 틀린 답)</td></tr>
+<tr><td>'사과'를 영어로?</td><td>"'사과'는 영어로 <b>Fruit</b>입니다."</td><td>"…<b>apple</b>입니다."</td></tr>
+</tbody>
+</table>
+<div class="warn"><b>결론</b> — 한국어 문장은 자연스럽게 나오지만, Qwen3.5-0.8B는 원본부터 한국어 지식이 약합니다(한라산 대신 "산맥산"). 그래서 Kanana로 갈아탔습니다.</div>
+</div></section>
+
+<section class="band" id="kanana" style="background:var(--card)"><div class="wrap">
+<h2>2. Kanana-2-o-1.3B: 원본 한국어가 확실히 좋고, 구조도 NPU에 더 쉽다</h2>
+<p>카카오가 공개한 옴니 모델(텍스트·이미지·음성 → 텍스트)입니다. 우리는 <b>텍스트 디코더만</b> 씁니다. 구조는 평범한 Qwen3 스타일 트랜스포머라서 Qwen3.5의 까다로운 DeltaNet state가 없습니다.</p>
+<div class="two">
+<div>
+<p class="meta">32층 구성 (붉은 칸 = full attention + YaRN, 4층마다)</p>
+<div class="cells" id="cells"></div>
+<div class="flow">
+<span class="chip">토큰</span><span class="arr">→</span><span class="chip">embedding (host)</span><span class="arr">→</span><span class="chip c">prefix 3토큰 = fp32 캐시</span><span class="arr">→</span><span class="chip n">32층 × (ATT NB + MLP NB)</span><span class="arr">→</span><span class="chip">norm + lm_head (host)</span><span class="arr">→</span><span class="chip">다음 토큰</span>
+</div>
+</div>
+<div class="scroll"><table>
+<tbody>
+<tr><th>hidden / FFN</th><td>1280 / 5760</td></tr>
+<tr><th>어텐션</th><td>GQA 32 query head / 8 KV head, head 128차원, q·k 정규화</td></tr>
+<tr><th>위치 인코딩</th><td>sliding 24층: 일반 RoPE · full 8층: YaRN (factor 40, 크기 1.369배)</td></tr>
+<tr><th>vocab</th><td>128,263 (입력/출력 가중치 공유)</td></tr>
+<tr><th>크기</th><td>BF16 3.06GB (옴니 전체), 텍스트 전용 instruct 2.58GB</td></tr>
+</tbody></table></div>
+</div>
+
+<h3>FP32 한국어 테스트 (10문항, greedy)</h3>
+<table class="stack">
+<thead><tr><th>질문</th><th>Kanana 답</th></tr></thead>
+<tbody>
+<tr><td>한국의 수도는 어디야?</td><td>한국의 수도는 <b>서울</b>입니다.</td></tr>
+<tr><td>거실 불 꺼줘.</td><td>거실 불을 꺼드릴게요. 혹시 리모컨이나 다른 방법으로 끄고 싶으신가요?</td></tr>
+<tr><td>난방 온도를 24도로 맞춰줘.</td><td>네, 난방 온도를 24도로 맞춰드리겠습니다.</td></tr>
+<tr><td>3 더하기 5는 얼마야?</td><td>3 더하기 5는 <b>8</b>입니다.</td></tr>
+<tr><td>요약: 출근길 비, 지하철 지연, 회의 10분 지각</td><td>오늘 아침 비 때문에 지하철이 지연되어 회의에 10분 늦었다.</td></tr>
+<tr><td>대한민국에서 가장 높은 산은?</td><td><b>한라산</b>입니다. (Qwen: "산맥산")</td></tr>
+<tr><td>'사과'를 영어로?</td><td><b>apple</b>이라고 합니다.</td></tr>
+</tbody>
+</table>
+<p>월패드 명령에 "꺼드릴게요"처럼 <b>수행형으로 답하는 톤</b>이 바로 나옵니다. PC CPU에서 약 9~10 토큰/초.</p>
+<div class="easy"><b>검증</b> — 직접 짠 numpy 계산 코드가 HF 공식 구현과 다음 토큰 100% 일치, logits cos 0.99999999992. 이 코드가 calib 데이터와 정답값을 만드는 기준입니다. (transformers 최신판의 <code>generate()</code>가 Kanana 코드와 충돌해서 KV cache 디코딩 루프를 직접 작성했고, cache 없이 돌린 결과와 같음을 확인.)</div>
+<div class="warn"><b>라이선스 주의</b> — 자체 서비스 개발·운영·연구는 가능. 단 <b>온디바이스 제품에 넣어 제3자에게 제공·판매</b>하려면 카카오와 별도 상업 계약이 필요하고(§4.1(iii)), "Powered by Kanana" 표시 의무가 있습니다. 법률 검토가 아니므로 제품화 전 확인 필요.</div>
+</div></section>
+
+<section class="band" id="convert"><div class="wrap">
+<h2>3. T527 변환: 원인은 가중치가 아니라 residual이었다</h2>
+<h3>1차 시도: 층당 NB 1개</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>블록</th><th>방식</th><th class="n">NB 크기</th><th class="n">Δcos 평균 (최소)</th><th class="n">NPU 시간</th></tr></thead>
+<tbody id="b1"></tbody>
+</table></div>
+<p>L0은 좋은데 L3(full attention)이 0.940으로 약합니다. 가중치를 채널별로 세밀하게 양자화(pcq)해도 0.9425로 거의 그대로 → <b>가중치 문제가 아니다</b>. int16은 완벽하지만 4배 느립니다.</p>
+
+<h3>원인 찾기: 텐서 하나씩만 8비트로 망가뜨려 보기</h3>
+<p>PC에서 L3 층을 FP32로 계산하면서 중간 텐서를 <b>하나씩만</b> uint8로 반올림해 보고, 어느 텐서가 정확도를 떨어뜨리는지 봤습니다(fake-quant).</p>
+<div class="bars" id="fqbars"></div>
+<p class="meta">막대 = 그 텐서 하나만 uint8로 했을 때의 층 정확도 손실 (1 − Δcos, 길수록 나쁨). 어텐션 내부(q, k, v, score, softmax)는 손실이 거의 0.</p>
+
+<h3>2차: ATT / MLP 분할 + host fp32 residual</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>블록</th><th class="n">층당 NB 1개</th><th class="n">분할 (지금)</th><th class="n">시간 ATT + MLP</th></tr></thead>
+<tbody>
+<tr><td>L00 sliding</td><td class="n">0.9977</td><td class="n"><b>0.9987</b></td><td class="n">3.6 + 4.3 = 8.0ms</td></tr>
+<tr class="best"><td>L03 full (YaRN)</td><td class="n">0.9404</td><td class="n">0.9908</td><td class="n">3.7 + 4.3 = 8.0ms</td></tr>
+</tbody></table></div>
+<p>MLP 입력은 보드 ATT 출력으로 만든 값이라 실제 체인과 같은 조건입니다. 이 구조로 32층 전체를 빌드: <b>NB 64개 모두 성공, 779MB</b> (ATT 9~10MB, MLP 12~16MB · NB 하나당 120MB 제한보다 훨씬 작음).</p>
+<h3>32층 체인 <span class="pill">측정 중</span></h3>
+<p>Qwen 때와 같은 방식(prefix cache + 층 순서 teacher-forced)으로 5개 프롬프트를 보드에서 측정하고 있습니다. 예상 NPU 시간은 32 × 8.0ms ≈ <b>256ms/토큰</b>(추정, 체인에서 실측으로 교체 예정). 약한 층이 보이면 그 층만 int16으로 바꾸는 혼합 구성으로 보완합니다.</p>
+</div></section>
+
+<section class="band" id="int4" style="background:var(--card)"><div class="wrap">
+<h2>4. int4와 카카오의 w4a16: Acuity 6.12는 int4를 못 만들고, QAT 가중치를 가져와도 이점은 거의 안 남는다</h2>
+<h3>int4 시도 결과</h3>
+<p>Acuity의 <code>uint4</code>, <code>int4</code>(채널별)로 L0, L3을 양자화 → 둘 다 <code>hybrid_insert_converter_layer.py:118 TypeError</code>로 실패. Acuity는 int4를 내부적으로 "일부 레이어에 8비트 변환기 끼우기(hybrid)"로 처리하는데, Qwen3.5 때 <code>--hybrid</code>가 죽은 것과 <b>같은 버그</b>입니다. T527 하드웨어가 int4를 실행할 수 있는지는 NB를 못 만들어서 <b>아직 모릅니다</b>.</p>
+
+<h3>카카오는 어떻게 4비트로 만들었나</h3>
+<figure>
+<div class="dg"><svg id="grp" viewBox="0 0 960 250" role="img" aria-label="같은 가중치 행렬을 텐서 단위, 채널 단위, 32개 그룹 단위로 양자화할 때 스케일 개수 비교. 그룹 32가 가장 촘촘하다"></svg></div>
+<figcaption>q_proj(4096×1280) 기준 스케일 개수. 색 하나 = 스케일 하나를 공유하는 영역. 카카오는 오른쪽처럼 32개마다 자기 눈금을 가져서 4비트(16칸)로도 정밀합니다. Acuity는 왼쪽 두 방식만 지원합니다.</figcaption>
+</figure>
+<ul>
+<li><b>형식</b>: 4비트 비대칭, 입력 방향 32개씩 그룹, 그룹마다 scale(BF16)과 영점. 활성값(activation)은 16비트 그대로 = "W4A16".</li>
+<li><b>대상</b>: 언어모델의 모든 Linear(q, k, v, o, gate, up, down × 32층) + 비전·음성 인코더. embedding, 정규화는 제외.</li>
+<li><b>크기</b>: 3.06GB → 1.16GB (언어모델만 2.58GB → 0.98GB).</li>
+</ul>
+<h3>QAT 방법: 지식 증류(offKD)</h3>
+<figure>
+<div class="dg"><svg viewBox="0 0 960 230" role="img" aria-label="질문과 정답 답변을 교사(BF16 원본)와 학생(4비트 모델)에 같이 넣고, 두 모델의 다음 토큰 분포 차이(순방향 KL)로 학생만 학습한다">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<rect class="host" x="20" y="85" width="210" height="60" rx="8"/><text x="125" y="110" font-size="14" text-anchor="middle">질문 + 정답 답변</text><text x="125" y="130" font-size="12" text-anchor="middle">(teacher forcing)</text>
+<path class="ln" d="M230,105 H290 V50 H326" marker-end="url(#ar2)"/><path class="ln" d="M230,125 H290 V180 H326" marker-end="url(#ar2)"/>
+<rect class="host" x="330" y="22" width="240" height="56" rx="8"/><text x="450" y="46" font-size="14" text-anchor="middle">교사: BF16 원본</text><text x="450" y="66" font-size="12" text-anchor="middle">고정 (학습 안 함)</text>
+<rect x="330" y="152" width="240" height="56" rx="8" class="clF"/><text x="450" y="176" font-size="14" text-anchor="middle" style="fill:#fff">학생: 4비트로 반올림한 모델</text><text x="450" y="196" font-size="12" text-anchor="middle" style="fill:#fff">이것만 학습</text>
+<g class="tlF"><rect x="610" y="58" width="10" height="16"/><rect x="624" y="34" width="10" height="40"/><rect x="638" y="48" width="10" height="26"/><rect x="652" y="64" width="10" height="10"/><rect x="666" y="68" width="10" height="6"/></g>
+<g class="clF"><rect x="610" y="176" width="10" height="20"/><rect x="624" y="164" width="10" height="32"/><rect x="638" y="182" width="10" height="14"/><rect x="652" y="188" width="10" height="8"/><rect x="666" y="192" width="10" height="4"/></g>
+<text x="644" y="94" font-size="12" text-anchor="middle">다음 토큰 분포</text><text x="644" y="214" font-size="12" text-anchor="middle">다음 토큰 분포</text>
+<path class="ln" d="M690,55 H760 V100 H796" marker-end="url(#ar2)"/><path class="ln" d="M690,185 H760 V130 H796" marker-end="url(#ar2)"/>
+<rect class="host" x="800" y="85" width="140" height="60" rx="8"/><text x="870" y="110" font-size="14" text-anchor="middle">순방향 KL</text><text x="870" y="130" font-size="12" text-anchor="middle">분포 차이 = 손실</text>
+<path class="ln clS" d="M870,145 V222 H570" stroke-dasharray="5 4" marker-end="url(#ar2)"/><text x="720" y="216" font-size="12" class="clF">학생 가중치 업데이트</text>
+</svg></div>
+<figcaption>카카오 기술블로그 원문 기준. 정답 토큰 하나만 맞추는 대신, 교사가 각 위치에서 본 후보 분포 전체를 학생이 따라가게 해서 "자연스러운 표현의 폭"까지 보존합니다.</figcaption>
+</figure>
+<ul>
+<li><b>데이터셋</b>: QAT 전용 데이터 이름은 <b>공개 안 함</b>. "앞에서 쓴 offKD를 그대로 썼다"고만 적혀 있고, 그 offKD는 학습 데이터 중 텍스트 문항(수학, 코드, 지시 따르기 등)의 질문 + 정답 답변을 썼습니다. HF에는 전체 학습에 쓴 AI-Hub 데이터 목록만 있습니다(대부분 음성).</li>
+</ul>
+<div class="scroll"><table>
+<thead><tr><th>방법 (모델 전체 4비트, 1.16GB)</th><th class="n">텍스트</th><th class="n">음성</th><th class="n">이미지</th></tr></thead>
+<tbody>
+<tr class="bad"><td>RTN — 그냥 반올림</td><td class="n hl">−8.64</td><td class="n">−3.44</td><td class="n hl">−16.81</td></tr>
+<tr><td>GPTQ — 보정 데이터로 층마다 오차 보정</td><td class="n">−2.11</td><td class="n">−1.49</td><td class="n">−1.71</td></tr>
+<tr class="best"><td>QAT — 4비트 상태로 추가 학습</td><td class="n">−1.05</td><td class="n">−0.66</td><td class="n">−0.41</td></tr>
+</tbody></table></div>
+<p class="meta">BF16 원본 대비 벤치마크 평균 점수 차이 (카카오 발표).</p>
+
+<h3>그럼 우리는 w4a16을 풀어서(dequantize) 다시 양자화할까, 원본을 양자화할까 → 원본</h3>
+<ol>
+<li><b>눈금이 안 맞습니다.</b> QAT 가중치는 "32개마다 16칸"이라는 카카오 눈금에 맞춰 학습됐습니다. Acuity의 텐서 단위·채널 단위 눈금에 다시 넣으면 새로 반올림되어 QAT로 맞춘 이점이 거의 사라집니다.</li>
+<li><b>손실이 두 번 쌓입니다.</b> QAT 모델 자체가 원본보다 텍스트 −1점이고, 그 위에 Acuity 오차가 더해집니다.</li>
+<li><b>T527의 병목은 가중치가 아닙니다.</b> 위 3장에서 봤듯 문제는 activation(residual)이었고, 가중치를 세밀하게 해도(pcq) 거의 안 변했습니다.</li>
+<li><b>int4도 마찬가지</b>. Acuity int4는 스케일 하나가 1280개를 덮어서 카카오의 32개 그룹보다 40배 거칩니다.</li>
+</ol>
+<div class="easy"><b>확인 예정</b> — 추측으로 끝내지 않고 L3 블록을 "w4a16 풀어낸 가중치"로도 빌드해서 원본 NB와 같은 정답 기준으로 비교합니다. QAT 가중치가 우연히 outlier가 작아 더 나을 가능성도 있습니다.</div>
+<p>우리에게 효과 있을 QAT는 int4 학습이 아니라, <b>Acuity의 uint8 양자화를 흉내 내면서 카카오식 offKD(교사 = BF16 Kanana)로 학습</b>하는 방식입니다. STT에서 QAT로 CER 8.86%를 얻었던 것과 같은 접근이고, 체인 결과를 보고 필요하면 진행합니다.</p>
+</div></section>
+
+<section class="band" id="next"><div class="wrap">
+<h2>5. 다음 단계</h2>
+<table class="stack">
+<thead><tr><th>순서</th><th>할 일</th><th>상태</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Kanana 32층 체인 실측 (KL, top-1, 층별 cos, 실제 ms)</td><td><span class="pill">측정 중</span></td></tr>
+<tr><td>2</td><td>약한 층만 int16/pcq로 바꾸는 혼합 구성</td><td>체인 결과 후</td></tr>
+<tr><td>3</td><td>보드에서 실제 문장 생성 → 한국어 자연스러움 판정</td><td>예정</td></tr>
+<tr><td>4</td><td>w4a16 풀어낸 가중치 vs 원본 비교, 텍스트 전용 instruct 모델 테스트</td><td>예정</td></tr>
+<tr><td>5</td><td>보드용 C 실행기: NB를 한 번만 올리고 host 계산·lm_head를 ARM에서 처리 (지금 adb 루프는 토큰당 약 35초라 실제 속도 측정 불가). lm_head = 128k × 1280 = 토큰당 1.64억 곱셈, ARM 시간 미측정</td><td>예정</td></tr>
+<tr><td>6</td><td>int4: 행렬곱 하나짜리 최소 그래프로 시험, 또는 Acuity 6.21로 재시도</td><td>보류</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band" id="files" style="background:var(--card)"><div class="wrap">
+<h2>파일 위치</h2>
+<p class="meta">기준 경로: <code>t527-llm/M5_kanana/</code> (Qwen은 <code>t527-llm/M4_qwen35/</code>). 대용량(NB, ONNX, 모델)은 git 제외.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>파일</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>scripts/fp32_korean_test.py</code>, <code>kgen.py</code></td><td>FP32 한국어 10문항, KV cache 디코딩</td></tr>
+<tr><td><code>scripts/kref.py</code></td><td>numpy 레퍼런스 (YaRN, GQA) — HF와 100% 일치</td></tr>
+<tr><td><code>scripts/make_chain_data.py</code></td><td>평가 프롬프트, calib 데이터, prefix cache 생성</td></tr>
+<tr><td><code>scripts/make_split_onnx.py</code></td><td>ATT/MLP 분할 ONNX + calib (현재 방식)</td></tr>
+<tr><td><code>scripts/diag_fakequant.py</code></td><td>텐서별 8비트 민감도 진단</td></tr>
+<tr><td><code>scripts/acuity.sh</code>, <code>build_block.sh</code></td><td>Acuity 6.12 import → quantize → export</td></tr>
+<tr><td><code>scripts/device_run.py</code>, <code>chain_run_k.py</code></td><td>블록 하나 보드 실행 / 32층 체인 실행</td></tr>
+<tr><td><code>work/chain/onnx/LNNa, LNNm/</code></td><td>층별 ONNX, calib, NB</td></tr>
+<tr><td><code>results/fp32_korean.md</code>, <code>README.md</code></td><td>FP32 결과 전문 / 이 보고서의 텍스트판</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="gloss"><div class="wrap">
+<h2>용어 풀이</h2>
+<dl class="gl">
+<div><dt>NB (network binary)</dt><dd>Acuity가 만든 NPU 실행 파일. 우리는 층(또는 반 층)마다 하나씩 만듭니다.</dd></div>
+<div><dt>uint8 / int16</dt><dd>숫자를 256칸 / 65,536칸으로 표현. int16은 정확하지만 T527에서 약 4배 느립니다.</dd></div>
+<div><dt>pcq</dt><dd>가중치를 출력 채널마다 따로 눈금을 잡는 int8 양자화. 조금 정확, 30~45% 느림.</dd></div>
+<div><dt>calib</dt><dd>양자화 눈금 범위를 정하려고 넣어 보는 예시 입력.</dd></div>
+<div><dt>residual</dt><dd>층마다 결과를 더해 가는 주된 값의 흐름. 층이 깊어질수록 일부 채널이 매우 커집니다.</dd></div>
+<div><dt>outlier 채널</dt><dd>다른 값보다 수십 배 큰 몇몇 채널. 8비트 눈금을 망치는 주범.</dd></div>
+<div><dt>attention sink</dt><dd>모델이 첫 토큰에 주의를 몰아 두는 현상. 그 토큰의 값이 유난히 큽니다.</dd></div>
+<div><dt>prefix cache</dt><dd>항상 같은 앞부분 토큰의 결과를 미리 FP32로 계산해 저장해 두는 것.</dd></div>
+<div><dt>teacher-forced 체인</dt><dd>정답 문장을 넣고 각 위치의 다음 토큰 예측을 원본과 비교하는 측정. 한 토큰씩 생성하는 것과 계산은 같지만 빠름.</dd></div>
+<div><dt>YaRN</dt><dd>긴 문맥용 위치 인코딩 변형. Kanana의 full attention 8층에서 cos/sin을 1.369배 키워 씁니다.</dd></div>
+<div><dt>QAT</dt><dd>양자화된 상태로 추가 학습해 오차에 적응시키는 방법.</dd></div>
+<div><dt>offKD</dt><dd>원본(교사)의 다음 토큰 분포를 양자화 모델(학생)이 따라가게 하는 지식 증류.</dd></div>
+</dl>
+</div></section>
+
+<footer class="band"><div class="wrap">모든 수치는 T527 데브킷(51475789d0c64881cd3)과 PC에서 직접 실행한 값입니다. "추정"·"측정 중"으로 표시한 항목은 아직 실측 전입니다. 카카오 관련 내용은 HF 모델 카드와 카카오 기술블로그(2026-12-11) 기준.</div></footer>
+
+<script>
+{
+const qrows=[["base 전부 uint8",.692,.517,.942,98],["+ prefix cache",.692,.390,.942,98],["v2 calib 확대 + prefix",.700,.475,.942,97],["full 층 int16",.725,.390,.967,170],["full int16 + prefix (최고)",.833,.267,.942,170]];
+const best=Math.max(...qrows.map(r=>r[1]));
+document.getElementById('qbars').innerHTML=qrows.map(r=>`<div class="bar${r[1]===best?' top':''}"><span>${r[0]}</span><div class="tr"><div class="fl" style="width:${r[1]*100}%"></div></div><span class="v">${(r[1]*100).toFixed(1)}%</span></div>`).join('');
+document.getElementById('qtab').innerHTML=qrows.map(r=>`<tr${r[1]===best?' class="best"':''}><td>${r[0]}</td><td class="n">${r[2].toFixed(3)}</td><td class="n">${(r[3]*100).toFixed(1)}%</td><td class="n">${r[4]}ms</td></tr>`).join('');
+const b1=[["L00 sliding","uint8","25.1MB","0.9977 (0.9969)","7.3ms",0],["L00 sliding","pcq","33.4MB","0.9980 (0.9973)","9.2ms",0],["L00 sliding","int16","57.1MB","1.0000","31.9ms",0],["L03 full","uint8","26.7MB","0.9404 (0.9090)","7.6ms",1],["L03 full","pcq","33.7MB","0.9425 (0.9114)","9.4ms",1],["L03 full","int16","59.1MB","1.0000","32.1ms",0]];
+document.getElementById('b1').innerHTML=b1.map(r=>`<tr class="${r[5]?'bad':''}"><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td class="n${r[5]?' hl':''}">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join('');
+const fq=[["x (residual 입력, ±47)",.9888,1],["y (residual 출력, ±40)",.9915,1],["x1 (어텐션 후 residual, ±33)",.9946,1],["o_proj 출력",.9979,0],["gate·up / down",.9986,0],["정규화 출력 h",.9998,0],["q · k · v · score · softmax",.99995,0]];
+const mx=1-fq[0][1];
+document.getElementById('fqbars').innerHTML=fq.map(r=>`<div class="bar${r[2]?' top':''}"><span>${r[0]}</span><div class="tr"><div class="fl" style="width:${Math.max(.6,(1-r[1])/mx*100)}%;${r[2]?'background:var(--cla)':''}"></div></div><span class="v">${r[1]>=.9999?'≈1.000':r[1].toFixed(4)}</span></div>`).join('');
+const cells=document.getElementById('cells');
+cells.innerHTML=Array.from({length:32},(_,i)=>`<div class="${i%4===3?'f':''}">${i}</div>`).join('');
+/* ruler: uint8 grid over [-19,47] */
+const lo=-18.87,hi=46.88,X0=20,X1=500,sx=v=>X0+(v-lo)/(hi-lo)*(X1-X0);
+let s='';
+for(let k=0;k<256;k++){const v=lo+k*(hi-lo)/255;s+=`<line x1="${sx(v).toFixed(2)}" x2="${sx(v).toFixed(2)}" y1="140" y2="${k%32===0?128:134}" stroke="currentColor" stroke-width=".5" opacity=".7"/>`}
+let p=`M${sx(-2.5)},140`;for(let v=-2.5;v<=2.5;v+=.05){p+=` L${sx(v).toFixed(2)},${(140-100*Math.exp(-(v*v)/(2*.45*.45))).toFixed(2)}`}p+=` L${sx(2.5)},140Z`;
+s+=`<path d="${p}" class="clF" opacity=".85"/>`;
+s+=`<line x1="${X0}" x2="${X1}" y1="140" y2="140" stroke="currentColor"/>`;
+[-19,0,20,47].forEach(v=>{s+=`<text x="${sx(Math.max(lo,Math.min(hi,v)))}" y="160" font-size="12" text-anchor="middle">${v}</text>`});
+s+=`<circle cx="${sx(46.88)}" cy="140" r="5" class="clF"/><text x="${sx(46.88)-8}" y="118" font-size="12" text-anchor="end">outlier 채널 46.9</text>`;
+s+=`<text x="${sx(0)+16}" y="52" font-size="12">값 대부분 (±0.5)</text><text x="${sx(0)+16}" y="68" font-size="12">= 눈금 4개</text>`;
+s+=`<text x="${X0}" y="196" font-size="12" opacity=".8">세로 눈금 256개, 칸당 0.26</text>`;
+document.getElementById('ruler').innerHTML=s;
+/* group granularity */
+let g='';const mats=[["텐서 단위 (Acuity uint8)","스케일 1개",0],["채널 단위 (Acuity pcq / int4)","스케일 4,096개",1],["그룹 32 (카카오 w4a16)","스케일 163,840개",2]];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+mats.forEach((m,mi)=>{const x0=30+mi*320,y0=50,W=260,H=150,R=12,C=10;
+ g+=`<text x="${x0}" y="32" font-size="14" font-weight="800">${m[0]}</text>`;
+ if(m[2]===0)g+=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" class="tlF" opacity=".55"/>`;
+ else for(let r=0;r<R;r++)for(let c=0;c<(m[2]===1?1:C);c++){const w=m[2]===1?W:W/C;g+=`<rect x="${(x0+c*w).toFixed(1)}" y="${(y0+r*H/R).toFixed(1)}" width="${(w-1).toFixed(1)}" height="${(H/R-1).toFixed(1)}" class="${mi===2?'clF':'tlF'}" opacity="${(.25+.65*rnd()).toFixed(2)}"/>`}
+ g+=`<text x="${x0}" y="${y0+H+24}" font-size="13">${m[1]}</text>`;});
+g+=`<text x="30" y="246" font-size="12" opacity=".8">가로 = 입력 1,280 · 세로 = 출력 4,096 (그림은 축소)</text>`;
+document.getElementById('grp').innerHTML=g;
+}
+</script>
+</body>
+</html>
