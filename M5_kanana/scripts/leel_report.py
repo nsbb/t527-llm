@@ -13,7 +13,7 @@ COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("
         ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2"),
         ("kanana_t527_sys2_m16", "Kanana · T527 NPU + v2 · MLP int16"),
         ("kanana_t527_sys2_pf4", "Kanana · T527 NPU + v2 · 4토큰 일괄 + 추측 검증 (최신, 빠름)"),
-        ("hcx_sft2_pc", "HCX SEED 0.5B + SFT · PC FP32 (시스템 프롬프트 없음)")]
+        ("hcx_sft4_pc", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · PC FP32 (시스템 프롬프트 없음)")]
 COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
 M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k, _ in COLS}
 HEAD = "T527 보드의 양자화 Kanana: MLP를 int16으로 바꾸자 220문장 중 90문장이 PC 원본과 토큰까지 같아졌다 (기존 45)"

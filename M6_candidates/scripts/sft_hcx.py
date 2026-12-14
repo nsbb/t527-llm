@@ -14,7 +14,7 @@ tok = AutoTokenizer.from_pretrained(SRC)
 model = AutoModelForCausalLM.from_pretrained(SRC, dtype=torch.float32).cuda()
 model.gradient_checkpointing_enable()
 model.config.use_cache = False
-data = json.load(open("/m6/work/sft/train.json"))
+data = json.load(open("/m6/work/sft/train.json")) + sum((json.load(open(f)) for f in os.environ.get("SFT_EXTRA", "").split(",") if f), [])
 random.seed(0)
 
 

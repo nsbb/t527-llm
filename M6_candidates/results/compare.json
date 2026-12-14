@@ -114,6 +114,82 @@
   "chars": 52.4
  },
  {
+  "model": "HCX SEED 0.5B + SFT (시스템 프롬프트 없음) · PC FP32",
+  "n": 220,
+  "info": [
+   78,
+   84
+  ],
+  "ctrl": [
+   36,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 30.3
+ },
+ {
+  "model": "HCX SEED 0.5B + SFT v2 (3ep, lr 2e-5) · PC FP32",
+  "n": 220,
+  "info": [
+   79,
+   84
+  ],
+  "ctrl": [
+   37,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.5
+ },
+ {
+  "model": "HCX SEED 0.5B + SFT v3 (v2 + 숫자 템플릿 300) · PC FP32",
+  "n": 220,
+  "info": [
+   77,
+   84
+  ],
+  "ctrl": [
+   35,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.8
+ },
+ {
+  "model": "HCX SEED 0.5B + SFT v4 (v2 + 숫자 템플릿 1200) · PC FP32",
+  "n": 220,
+  "info": [
+   78,
+   84
+  ],
+  "ctrl": [
+   36,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.9
+ },
+ {
   "model": "Tri-0.5B Base (few-shot) · PC FP32",
   "n": 220,
   "info": [
