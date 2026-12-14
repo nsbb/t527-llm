@@ -89,7 +89,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <body>
 
 <header class="band"><div class="wrap">
-<p class="meta">T527 한국어 LLM · 2026-12-11 작업 보고, 12-14 보강 (6장: 보드 실행·르엘 220문장) · 보드 T527 데브킷, Acuity 6.12</p>
+<p class="meta">T527 한국어 LLM · 2026-12-11 작업 보고, 12-14 보강 (6장: 보드 실행·르엘 220문장, 6.7 4토큰 일괄+추측 검증, 6.8 HCX 0.5B SFT) · 보드 T527 데브킷, Acuity 6.12</p>
 <h1>Kanana-2-o-1.3B를 T527 NPU에 올리는 중: 층을 둘로 쪼개고 덧셈만 CPU에 맡기니 정확도가 int16 수준까지 올라왔다</h1>
 <p class="lead">오늘 한 일은 두 가지입니다. 먼저 Qwen3.5-0.8B 24층을 보드에서 끝까지 돌려 문제(맨 앞 토큰의 이상값)를 찾아 고쳤고, 한국어 품질이 더 좋은 카카오 Kanana-2-o-1.3B로 갈아타서 32층 전체를 NB 64개로 빌드했습니다. 32층을 이어 붙여 보드에서 측정한 결과, 3개 층만 int16으로 바꾼 구성에서 다음 토큰 top-1 77.5%, top-5 98.3%, 토큰당 NPU 315ms가 나왔습니다.</p>
 <div class="kpis">
@@ -473,7 +473,35 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div class="easy"><b>보드가 느린 이유 두 가지</b> — ① 토큰마다 가중치 약 1.5GB(int16 MLP 기준)를 메모리에서 읽어야 해서 단계당 0.8초. ② 입력을 한 토큰씩 처리해 짧은 명령도 입력 13단계가 붙음. ②는 입력 여러 토큰을 한 번에 넣는 NB로 줄일 수 있습니다(가중치를 한 번만 읽으므로). 다음 작업으로 진행합니다.</div>
 
 <h3>6.6 다음: 정확도를 지키며 속도 되찾기</h3>
-<p>int16 MLP는 가중치가 두 배라 층당 약 4ms → 17ms(메모리 대역폭). calib2로 만든 uint8은 값이 튀지 않는 층에서 예전보다 훨씬 정확합니다(' 수' 위치 L10 cos 0.72→0.97, L22 0.81→0.99). 그래서 13개 층은 calib2 uint8, 값이 튀거나 분포가 치우친 19개 층(1, 2, 8, 11–15, 18–20, 24–31)은 int16으로 섞어 보드에서 측정 중입니다(NB 1.22GB). 남는 메모리로 어텐션 일부를 int16으로 바꾸는 것도 시험합니다.</p>
+<p>int16 MLP는 가중치가 두 배라 층당 약 4ms → 17ms(메모리 대역폭). calib2로 만든 uint8은 값이 튀지 않는 층에서 예전보다 훨씬 정확합니다(' 수' 위치 L10 cos 0.72→0.97, L22 0.81→0.99). 그래서 13개 층은 calib2 uint8, 값이 튀거나 분포가 치우친 19개 층(1, 2, 8, 11–15, 18–20, 24–31)은 int16으로 섞어 보드에서 측정 중입니다(NB 1.22GB). 남는 메모리로 어텐션 일부를 int16으로 바꾸는 것도 시험합니다. → 결과: B1(13층 uint8) TF 89.3% / 628ms, B2(+ATT 전부 int16) 93.4% / 1115ms. 속도·정확도 균형은 m16이 가장 낫고, 속도는 아래 6.7의 일괄 처리로 되찾았습니다.</p>
+<h3>6.7 4토큰 일괄 NB + 추측 검증 (오후 작업)</h3>
+<p>RAM 한계로 1토큰 세트와 다토큰 세트를 함께 올릴 수 없어서, <b>4토큰 NB 한 세트(T=4)</b>로 입력 처리와 생성을 모두 합니다. 정밀도는 m16과 같습니다(ATT uint8, L09/12/30/31만 int16, MLP 32개 전부 int16, 1.49GB). 실행기(<code>kanana_runner.c</code>)는 NB 입력 크기에서 T를 자동 인식합니다.</p>
+<ul>
+<li><b>입력 처리</b>: 프롬프트를 4토큰씩 한 번에 통과. 마스크는 호출마다 "이미 채운 과거 + 이번 호출 안에서 자기보다 앞 행"만 보이게 새로 만듭니다.</li>
+<li><b>생성 (추측 검증, prompt-lookup)</b>: 마지막 토큰 뒤에 올 법한 3토큰을 초안으로 붙여 4행을 한 번에 돌리고, 각 행의 argmax가 초안과 일치하는 만큼 받아들입니다. 초안은 ① 지금까지 생성문의 2-gram, ② 교사 응답 1,579개(르엘 제외)로 만든 corpus의 3·2-gram, ③ 1-gram 순으로 찾습니다. 틀린 초안 행은 길이만 되돌리면 마스크에서 안 보입니다.</li>
+</ul>
+<div class="scroll"><table class="stack">
+<thead><tr><th>구성 (보드)</th><th class="n">한 번 통과(NPU)</th><th class="n">르엘 문장당</th><th class="n">TF top-1</th><th>비고</th></tr></thead>
+<tbody>
+<tr><td>m16 (1토큰 NB)</td><td class="n">772ms / 1토큰</td><td class="n">22.7s (220문장)</td><td class="n">92.5%<br>(90/220)</td><td>정확도 기준</td></tr>
+<tr><td>T=4, 추측 없음</td><td class="n">665ms / 4토큰</td><td class="n">약 10.8s (앞 약 20문장, m16은 같은 문장 22.4s)</td><td class="n" rowspan="2">91.2%<br>(전부 맞은 문장 86/220)</td><td>입력은 4배 빨라지고 생성은 1토큰씩</td></tr>
+<tr class="best"><td>T=4 + 추측 검증</td><td class="n">665ms / 최대 4토큰</td><td class="n"><b>9.7s</b> (220문장, m16 22.7s)</td><td>초안 수락 28% (839/3001)<br>르엘 FP32와 토큰까지 같은 답 82/220 (m16 90)</td></tr>
+</tbody></table></div>
+<p><b>정확도가 1.3%p 낮은 이유</b>: TF 220에서 틀린 위치가 4행에 고르게 퍼져 있어(행별 오답 64/733, 73/735, 59/747, 64/734) 코드 버그가 아니라 T=4 NB의 양자화 수치 차이입니다. T=4 calib(96창)은 massive activation을 덜 담아 MLP 출력 범위가 좁았습니다(L20 −4..15 vs 1토큰 −27..27). 그래서 1토큰 calib2 범위를 역할별로 합쳐 다시 export했지만(<code>scripts/patch_pf_ranges.py</code>) 45문장 시점 누적이 0.897 → 0.884로 오히려 조금 낮아, 효과는 없었습니다(표의 91.2%는 패치본). 남은 후보는 어텐션 쪽 범위입니다(T=4 ATT 출력 o −6.9..5.0 vs 1토큰 −4.5..4.5).</p>
+<div class="easy"><b>정리</b> — 같은 답을 내는 속도는 약 2배 빨라졌고, 정확도(TF)는 1.3%p 낮습니다. 그래도 B1(MLP 일부 uint8, 89.3%)보다는 정확하고 훨씬 빠릅니다. 르엘 220 자유 생성에서도 문장당 22.7s → 9.7s(2.3배)이고, PC FP32와 토큰까지 같은 답은 90 → 82개입니다. ATT 출력 범위를 1토큰 NB와 맞춘 세트도 시험했지만 45문장 TF 0.893으로 차이가 잡음 수준이었습니다(MLP 패치만 0.884, 패치 전 0.897, m16 0.927). 정확도를 되찾는 다음 시도는 calib 창을 프롬프트 모든 위치로 늘리는 것입니다.</div>
+
+<h3>6.8 다른 모델: HyperCLOVA X SEED 0.5B를 SFT하면 규칙을 지킨다</h3>
+<p>후보 4종을 같은 르엘 220문장·같은 규칙 채점으로 비교한 결과(PC FP32), 시스템 프롬프트만으로 월패드 규칙(정보 질문은 지어내지 않기)을 지킨 것은 Kanana-2-o뿐이었습니다. 그래서 크기가 가장 작은 HCX SEED 0.5B를 SFT했습니다. NLU 발화에서 르엘과 비슷한 문장 10,545개를 빼고 Kanana가 답을 쓰게 한 뒤, 라벨과 안 맞는 답을 걸러 2,277개로 90초 학습했습니다.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>모델 (PC FP32, 르엘 220)</th><th class="n">정보 질문 지어내지 않음 (84)</th><th class="n">제어 처리 (40)</th><th class="n">상태 질문 확인 불가 (23)</th></tr></thead>
+<tbody>
+<tr><td>Kanana-2-o 1.3B + 시스템 프롬프트 v2</td><td class="n">99%</td><td class="n">80%</td><td class="n">78%</td></tr>
+<tr><td>HCX SEED 0.5B 원본</td><td class="n">13%</td><td class="n">38%</td><td class="n">4%</td></tr>
+<tr><td>HCX SEED 0.5B + SFT v2 (시스템 프롬프트 없음)</td><td class="n">94%</td><td class="n">92%</td><td class="n">96%</td></tr>
+<tr class="best"><td>HCX SEED 0.5B + SFT v4 (숫자 템플릿 1,200개 추가) + 숫자 복원 후처리</td><td class="n">93%</td><td class="n">90%</td><td class="n">96%</td></tr>
+</tbody></table></div>
+<p class="meta">채점 정규식이 학습 데이터 필터와 같아 SFT 쪽 점수는 다소 후하게 나옵니다. 숫자를 못 옮기는 문제("오전 7시부터" → "오전Intialized시부터")가 있었고, 학습 응답 2,277개 중 숫자가 든 것이 50개뿐이라서 생긴 것으로 봅니다. 숫자 템플릿 1,200개를 더해 학습한 v4는 깨진 토큰은 사라졌지만 "오후 4시"를 "오후 7시"로 바꾸는 식으로 숫자를 틀리게 옮겼습니다(숫자 답 7/11 일치). 그래서 호스트에서 발화의 숫자를 답에 순서대로 되돌려 넣는 후처리(<code>M6_candidates/scripts/num_fix.py</code>)를 붙였고, 11/11 일치가 됐습니다. 라이선스: HCX 파생 모델은 이름이 "HyperCLOVA X"로 시작해야 하고, Kanana 출력으로 학습했으므로 배포 시 Kanana 표기도 확인이 필요합니다.</p>
+<p><b>보드 속도 실측 (HCX 모양 한 층, 무작위 가중치)</b>: ATT uint8 3.1ms, ATT int16 16.6ms, MLP uint8 2.8ms, MLP int16 9.7ms (T=4도 거의 같음: 3.5 / 15.9 / 2.9 / 11.1ms). Kanana와 같은 혼합 정밀도(ATT uint8 + MLP int16)로 24층이면 4토큰 한 번 통과에 약 0.39초 — Kanana T=4(0.72초)의 약 1.85배 빠릅니다. NB는 약 0.69GB라 1토큰 세트와 4토큰 세트를 함께 올려도 1.38GB로 한계 안에 듭니다. 보드 이식은 다음 단계입니다.</p>
 </div></section>
 
 <section class="band" id="next"><div class="wrap">

@@ -224,3 +224,5 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - 오후: T=4 세트 + 실행기 T행 경로 + prompt-lookup 추측 검증 → 문장당 약 2배 빠름, TF 약 5%p 하락(원인 후보: ATT o uint8 범위)
 - HCX 0.5B SFT (르엘 근접 중복 제거한 NLU 발화 + Kanana 교사 + 라벨 필터): 규칙 준수 13→94%, 숫자 복사 실패 문제
 - HCX 한 층 보드 실측: 혼합 정밀도 T=4 24층 약 0.39초/패스, 1토큰+4토큰 두 세트 1.38GB
+- 르엘 220 T=4+추측: 9.7s/문장 (m16 22.7s), FP32 동일 82/220 (m16 90). TF 91.2% vs 92.5%
+- HCX SFT v4 + num_fix: 규칙 93/90/96%, 숫자 11/11

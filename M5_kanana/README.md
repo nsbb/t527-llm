@@ -283,3 +283,11 @@ host : y  = x1 + d
   - 전부 int16 MLP: 86.8%.
 - **보드 NB 메모리 한계 약 1.8GB.** 1.80GB는 불안정했고, 1.82GB·1.87GB는 로드 중 segfault.
 
+
+### 7.5 4토큰 일괄 NB(T=4) + 추측 검증 (2026-12-14 오후)
+- 빌드: `make_prefill_onnx.py --T 4 --layers a-b` → `pf_build_all.sh` (ATT uint8, L09/12/30/31 int16, MLP 32개 int16, 1.49GB) → `board/stage_pf.py 4 [tag]`
+- 실행기: NB 입력 크기로 T 자동 인식. 입력은 4토큰씩, 생성은 [마지막 토큰 + 초안 3개]를 한 번에 돌려 argmax가 맞는 만큼 받아들임. 초안: 생성문 2-gram → 교사 응답 corpus(`board/make_draft_corpus.py` → draft.bin, 르엘 제외) 3/2-gram → 1-gram. `KNOSPEC=1` 추측 끔, `KNOCORP=1` corpus 끔
+- 패스당 NPU 665ms (1토큰 NB 772ms보다 빠름). 르엘 앞 약 20문장: m16 22.4s → T=4 10.8s → +추측 8.8s. 초안 수락 약 30%
+- TF 220: **91.2% (86/220)** vs m16 92.5% (90/220). 오답이 4행에 고르게 분포 → 버그 아닌 양자화 차이
+- MLP 범위 패치(`patch_pf_ranges.py`, 1토큰 calib2 범위 합침): 효과 없음 (45문장 0.897 → 0.884). ATT o 범위 패치(`patch_pf_att_o.py`): 45문장 0.893 (잡음 수준, m16 0.927)
+- 르엘 220 (T=4 + 추측): 문장당 **9.7s** (m16 22.7s), FP32와 토큰까지 같은 답 82/220 (m16 90), 초안 수락 28%
