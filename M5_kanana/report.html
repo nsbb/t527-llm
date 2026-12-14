@@ -376,8 +376,8 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div class="kpis">
 <div class="kpi t"><b>45 → 90</b><span>220문장 중 PC 원본과 토큰까지 같은 답 (시스템 프롬프트 v2)</span></div>
 <div class="kpi t"><b>86.9% → 92.5%</b><span>원본 문장을 넣었을 때 다음 토큰 일치율</span></div>
-<div class="kpi c"><b>370 → 772ms</b><span>토큰당 NPU 시간 (대가)</span></div>
-<div class="kpi"><b>34ms</b><span>lm_head (어휘 128k) ARM 시간, int8 후보 추리기</span></div>
+<div class="kpi c"><b>2.43 → 1.23 tok/s</b><span>정확도 대가: 토큰당 NPU 370 → 772ms</span></div>
+<div class="kpi c"><b>1.23 tok/s</b><span>보드 답 생성 속도 (PC GPU 34.2, CPU 10.6)</span></div>
 </div>
 
 <h3>6.1 보드용 C 실행기 (<code>scripts/board/kanana_runner.c</code>)</h3>
@@ -441,7 +441,21 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div class="warn"><b>보드 NB 메모리 한계 약 1.8GB</b> — 한 프로세스가 올린 NB 총량이 1.80GB(폴백 28개)는 됐다가 한 번 실패, 1.82GB(전부 int16)·1.87GB(폴백 30개)는 로드 중 segfault. 구성: 예전 uint8 0.88GB, MLP int16 1.49GB, 전부 int16 1.82GB.</div>
 <div class="easy"><b>교훈</b> — STT(KoCitrinet)에서는 int16이 uint8보다 나빴지만, LLM은 반대입니다. 특정 토큰에서만 수십 배 커지는 값 때문에 uint8 하나의 눈금으로는 평범한 값과 튀는 값을 함께 담을 수 없습니다. 또 Acuity 양자화는 <code>--iterations</code>만큼만 calib을 쓰므로 샘플 수를 꼭 맞춰야 합니다.</div>
 
-<h3>6.5 다음: 정확도를 지키며 속도 되찾기</h3>
+<h3>6.5 속도: TPS (초당 토큰)</h3>
+<p>속도는 두 가지로 나눠 봐야 합니다. <b>입력 처리(prefill)</b>는 발화·템플릿을 읽는 속도이고, <b>답 생성(decode)</b>은 답을 한 토큰씩 만드는 속도입니다. PC는 입력을 한꺼번에 처리하지만, 지금 보드 실행기는 입력도 한 토큰씩 넣기 때문에 두 속도가 같습니다.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>환경 (Kanana-2-o-1.3B)</th><th class="n">답 생성 (decode)</th><th class="n">입력 처리 (prefill)</th><th class="n">"전체 조명 켜 줘" 전체</th><th>비고</th></tr></thead>
+<tbody>
+<tr><td>PC GPU RTX 4070 Ti SUPER, FP32</td><td class="n">34.2 tok/s</td><td class="n">3,348 tok/s</td><td class="n">0.21~0.26s</td><td>시스템 프롬프트 포함 125토큰 전부 매번 계산</td></tr>
+<tr><td>PC CPU i7-14700F 8스레드, FP32</td><td class="n">10.6 tok/s</td><td class="n">181 tok/s</td><td class="n">1.4~1.8s</td><td>같음</td></tr>
+<tr><td>T527 보드, 예전 uint8 (부정확)</td><td class="n">2.43 tok/s</td><td class="n">2.43 tok/s</td><td class="n">7.1s</td><td>단계 412ms = NPU 371 + lm_head 34 + 기타 7</td></tr>
+<tr><td>T527 보드, 폴백 (uint8 + 잘림 시 int16)</td><td class="n">1.98 tok/s</td><td class="n">1.98 tok/s</td><td class="n">—</td><td>단계 506ms</td></tr>
+<tr class="best"><td>T527 보드, MLP 전부 int16 (현재 최선)</td><td class="n">1.23 tok/s</td><td class="n">1.23 tok/s</td><td class="n">14.4s</td><td>단계 814ms = NPU 772 + lm_head 34 + 기타 8</td></tr>
+</tbody></table></div>
+<p class="meta">PC: 시스템 프롬프트 없는 발화 5개로 96토큰씩(480토큰) 생성한 decode 속도, v2 프롬프트(약 125토큰) 5개의 prefill 속도. 보드: 르엘 220문장 실행 로그의 단계당 평균. "전체 조명 켜 줘"는 미리 계산한 시스템 프롬프트 112토큰을 빼고 13토큰(발화 4 + 답 시작 템플릿 9)을 읽은 뒤 6토큰을 생성 = 18단계.</p>
+<div class="easy"><b>보드가 느린 이유 두 가지</b> — ① 토큰마다 가중치 약 1.5GB(int16 MLP 기준)를 메모리에서 읽어야 해서 단계당 0.8초. ② 입력을 한 토큰씩 처리해 짧은 명령도 입력 13단계가 붙음. ②는 입력 여러 토큰을 한 번에 넣는 NB로 줄일 수 있습니다(가중치를 한 번만 읽으므로). 다음 작업으로 진행합니다.</div>
+
+<h3>6.6 다음: 정확도를 지키며 속도 되찾기</h3>
 <p>int16 MLP는 가중치가 두 배라 층당 약 4ms → 17ms(메모리 대역폭). calib2로 만든 uint8은 값이 튀지 않는 층에서 예전보다 훨씬 정확합니다(' 수' 위치 L10 cos 0.72→0.97, L22 0.81→0.99). 그래서 13개 층은 calib2 uint8, 값이 튀거나 분포가 치우친 19개 층(1, 2, 8, 11–15, 18–20, 24–31)은 int16으로 섞어 보드에서 측정 중입니다(NB 1.22GB). 남는 메모리로 어텐션 일부를 int16으로 바꾸는 것도 시험합니다.</p>
 </div></section>
 

@@ -254,7 +254,21 @@ host : y  = x1 + d
 - 시스템 프롬프트 없음(예전 NB): 원본과 같은 답 0/220, "할 수⏎" 끊김 110/220.
 - 응답 유형은 `leel_report.py`의 `tag()` 기준. TF는 `results/leel` 대신 `work/board/fp32ref_sys2.json`(보드와 같은 프롬프트 ids로 만든 원본 정답 토큰)을 사용.
 
-### 7.3 원인: massive activation
+### 7.3 속도 (TPS)
+| 환경 | decode | prefill | "전체 조명 켜 줘" |
+|---|---|---|---|
+| PC GPU RTX 4070 Ti SUPER FP32 (`qwen35-env:gpu`) | 34.2 tok/s | 3,348 tok/s | 0.21~0.26s |
+| PC CPU i7-14700F 8스레드 FP32 | 10.6 tok/s | 181 tok/s | 1.4~1.8s |
+| 보드 예전 uint8 | 2.43 tok/s (412ms/단계) | 2.43 (한 토큰씩) | 7.1s |
+| 보드 폴백 | 1.98 tok/s (506ms) | 1.98 | — |
+| **보드 MLP int16** | **1.23 tok/s** (814ms) | 1.23 | 14.4s |
+
+- "전체 조명 켜 줘" 프롬프트는 125토큰입니다.
+  - 시스템 프롬프트 112토큰은 미리 계산해 둡니다(0초).
+  - 매번 계산하는 건 13토큰(발화 4 + 답 시작 템플릿 9)이고, 그 뒤 6토큰을 생성해 총 18단계입니다.
+- PC 측정은 `work/pc_tps.py`, `work/pc_time.py`. 보드는 르엘 실행 로그의 단계당 평균입니다.
+
+### 7.4 원인: massive activation
 - ' 수'(678) 토큰에서 MLP 출력이 L12 566, L13 595, L29 −542, L30 −648까지 튐. 예전 calib은 20샘플이었음.
   - `acuity.sh quantize`가 `--iterations ${ITER:-20}`이라 calib을 더 넣어도 20개만 쓰였음.
   - 그 20개에 이 토큰이 없어서 uint8 눈금이 ±10이 됐고, 값이 잘림.
