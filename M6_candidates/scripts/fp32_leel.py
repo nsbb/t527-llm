@@ -11,7 +11,8 @@ name = sys.argv[1]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 220
 VAR = sys.argv[3] if len(sys.argv) > 3 else ""   # "hcx": 공식 예시 형식(tool_list + '- ' 글머리 시스템 프롬프트)
 MAXNEW = 96
-path = f"/m6/work/models/{name}"
+import os
+path = f"/m6/work/{name}" if os.path.isdir(f"/m6/work/{name}") else f"/m6/work/models/{name}"
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 tok = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
 model = AutoModelForCausalLM.from_pretrained(path, trust_remote_code=True, dtype=torch.float32).to(dev).eval()
@@ -24,6 +25,8 @@ def prompt(utt):
     if BASE:
         s = SYS2 + "\n\n" + "".join(f"사용자: {u}\n비서: {a}\n\n" for u, a in FEW)
         return s + f"사용자: {utt}\n비서:"
+    if VAR == "nosys":   # SFT 모델: 시스템 프롬프트 없이 학습/평가
+        return f"<|im_start|>user\n{utt}<|im_end|>\n<|im_start|>assistant\n"
     if VAR == "hcx":
         sysb = "\n".join("- " + x.strip() + "." for x in SYS2.replace("너는", "AI 언어모델은").split(".") if x.strip())
         return (f"<|im_start|>tool_list\n<|im_end|>\n<|im_start|>system\n{sysb}<|im_end|>\n"

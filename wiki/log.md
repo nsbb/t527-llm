@@ -215,3 +215,9 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - calib2 288샘플 + MLP 전부 int16 → 90/220, TF 86.9 → 92.5%, NPU 772ms/tok
 - 효과 없음: uint8 재캘리브(63%), 잘림 폴백(86.3%). ATT까지 int16은 NB 1.82GB → 로드 실패 (한계 약 1.8GB)
 
+
+## 2026-12-14 — uint8 vs int16 / B1·B2 / 16토큰 NB / 후보 모델
+- 같은 질문 비교: uint8은 "현관문 열림을 처리했습니다", "경보를 울렸습니다"처럼 없는 동작을 지어냄, int16은 할 수 있는 명령을 거절하는 쪽으로 틀림
+- B1(MLP 13층 calib2 uint8) TF 89.3% 628ms/step, B2(+ATT 전부 int16) 93.4% 1115ms/step → m16(92.5%, 800ms) 유지
+- 16토큰 NB(L05): 1토큰×16 대비 4.9~6.4배. RAM 4GB에서 NB 상한 ~1.8GB라 1토큰·T토큰 세트 동시 상주 불가 → T=4 단일 세트 + 추측 검증 진행
+- 후보 모델 FP32 비교 → [models/korean-small-candidates.md](models/korean-small-candidates.md)

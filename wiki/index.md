@@ -18,6 +18,7 @@ Master navigation for T527 NPU LLM porting project.
 - [SmolLM2-135M-Instruct on T527](models/smollm2-135m.md) — 30-layer Llama, 10.9 tok/s uint8, FP32 baseline coherent
 - [Qwen2.5-0.5B-Instruct on T527](models/qwen25-05b.md) — 24-layer Qwen2 multilingual (한/영/중), 5 tok/s uint8
 - [Kanana-2-o-1.3B on T527](models/kanana-2-o-13b.md) — 보드 단독 실행, 르엘 220문장, massive activation → MLP int16 (PC 원본과 같은 답 90/220)
+- [한국어 소형 LLM 후보 비교](models/korean-small-candidates.md) — HCX 0.5B / kanana-2-1.3b / Tri / Polyglot: 프롬프트만으론 Kanana-2-o만 통과, HCX는 SFT 필요
 - [Qwen3.5-0.8B on T527](models/qwen35-08b.md) — 18 DeltaNet + 6 full attn, 블록 단위 보드 실측 (DeltaNet state는 host fp32 필수), 체인 미실측
 
 ## Hardware

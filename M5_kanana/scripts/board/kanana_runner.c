@@ -29,6 +29,7 @@ typedef struct {
 } blk_t;
 
 static int V, D, NL, CTX, PFX, HD, NKV, HALF;
+static int TT = 1;   // rows per NB call (1 = single-token NBs; >1 = T-token NBs, auto-detected from the ATT h input)
 static float EPS;
 static float *normw, *win, *wpost, *rcos, *rsin, *pfxK, *pfxV;
 static __fp16 *emb;
@@ -210,7 +211,7 @@ static void reset_state(void) {
     for (int L = 0; L < NL; L++) {
         blk_t *a = &B[2 * L];
         int ik = in_idx(a, R_PK), iv = in_idx(a, R_PV), im = in_idx(a, R_MASK);
-        size_t slot = HD, row = (size_t)(CTX - 1) * HD;
+        size_t slot = HD, row = (size_t)(CTX - TT) * HD;
         for (int h = 0; h < NKV; h++) {
             qfill(&a->ip[ik], a->inp[ik], h * row, 0.f, row);
             qfill(&a->ip[iv], a->inp[iv], h * row, 0.f, row);
@@ -219,6 +220,7 @@ static void reset_state(void) {
                 qstore(&a->ip[iv], a->inp[iv], h * row + s * slot, pfxV + (((size_t)L * NKV + h) * PFX + s) * HD, HD);
             }
         }
+        if (TT > 1) continue;   // T-token NBs: mask rebuilt per call in stepT
         qfill(&a->ip[im], a->inp[im], 0, -30.f, CTX);
         qfill(&a->ip[im], a->inp[im], 0, 0.f, PFX);
         qfill(&a->ip[im], a->inp[im], CTX - 1, 0.f, 1);
@@ -264,6 +266,80 @@ static void step(int tok, int t, float *x) {
         for (int i = 0; i < D; i++) x[i] += o[i];
     }
     t_host += (now() - th0) - (t_npu - npu0);
+}
+
+// n (<= TT) tokens at positions t0..t0+n-1 through 32 layers in ONE call per block (T-token NBs).
+// X: n rows of residual (fp32), in/out. Past k/v slots: absolute positions < CTX-TT; the NB's last TT mask
+// columns are the current rows (causal). Rows >= n are padding (zero input, outputs ignored).
+// Slots >= t0 written by an earlier, rejected draft are hidden by the mask and overwritten later.
+static float *bufO, *bufK;
+static void stepT(const int *toks, int t0, int n, float *X, int embed) {
+    float h[4096];
+    double th0 = now(), npu0 = t_npu;
+    int Lp = CTX - TT; size_t row = (size_t)Lp * HD;
+    if (embed) for (int r = 0; r < n; r++) for (int i = 0; i < D; i++) X[(size_t)r * D + i] = (float)emb[(size_t)toks[r] * D + i];
+    for (int L = 0; L < NL; L++) {
+        blk_t *a = &B[2 * L], *m = &B[2 * L + 1];
+        int ih = in_idx(a, R_H), ic = in_idx(a, R_COS), is = in_idx(a, R_SIN), im = in_idx(a, R_MASK);
+        for (int r = 0; r < TT; r++) {
+            if (r < n) {
+                rms(X + (size_t)r * D, win + (size_t)L * D, h);
+                qstore(&a->ip[ih], a->inp[ih], (size_t)r * D, h, D);
+                qstore(&a->ip[ic], a->inp[ic], (size_t)r * HALF, rcos + ((size_t)L * CTX + t0 + r) * HALF, HALF);
+                qstore(&a->ip[is], a->inp[is], (size_t)r * HALF, rsin + ((size_t)L * CTX + t0 + r) * HALF, HALF);
+            } else {
+                qfill(&a->ip[ih], a->inp[ih], (size_t)r * D, 0.f, D);
+                qfill(&a->ip[ic], a->inp[ic], (size_t)r * HALF, 1.f, HALF);
+                qfill(&a->ip[is], a->inp[is], (size_t)r * HALF, 0.f, HALF);
+            }
+            size_t mo = (size_t)r * CTX;
+            qfill(&a->ip[im], a->inp[im], mo, -30.f, CTX);
+            qfill(&a->ip[im], a->inp[im], mo, 0.f, t0);
+            qfill(&a->ip[im], a->inp[im], mo + Lp, 0.f, (r < n ? r : n - 1) + 1);
+        }
+        blk_run(a);
+        int oo = out_idx(a, O_MAIN), ok_ = out_idx(a, O_K), ov = out_idx(a, O_V);
+        dqload(&a->op[oo], a->outp[oo], bufO, (size_t)TT * D);
+        int ik = in_idx(a, R_PK), iv = in_idx(a, R_PV);
+        dqload(&a->op[ok_], a->outp[ok_], bufK, (size_t)NKV * TT * HD);
+        for (int hh = 0; hh < NKV; hh++) for (int r = 0; r < n && t0 + r < Lp; r++)
+            qstore(&a->ip[ik], a->inp[ik], hh * row + (size_t)(t0 + r) * HD, bufK + ((size_t)hh * TT + r) * HD, HD);
+        dqload(&a->op[ov], a->outp[ov], bufK, (size_t)NKV * TT * HD);
+        for (int hh = 0; hh < NKV; hh++) for (int r = 0; r < n && t0 + r < Lp; r++)
+            qstore(&a->ip[iv], a->inp[iv], hh * row + (size_t)(t0 + r) * HD, bufK + ((size_t)hh * TT + r) * HD, HD);
+        for (int r = 0; r < n; r++) for (int i = 0; i < D; i++) X[(size_t)r * D + i] += bufO[(size_t)r * D + i];
+        int im2 = in_idx(m, R_H), om = out_idx(m, O_MAIN);
+        for (int r = 0; r < TT; r++) {
+            if (r < n) { rms(X + (size_t)r * D, wpost + (size_t)L * D, h); qstore(&m->ip[im2], m->inp[im2], (size_t)r * D, h, D); }
+            else qfill(&m->ip[im2], m->inp[im2], (size_t)r * D, 0.f, D);
+        }
+        blk_run(m); n_mlp++;
+        dqload(&m->op[om], m->outp[om], bufO, (size_t)TT * D);
+        for (int r = 0; r < n; r++) for (int i = 0; i < D; i++) X[(size_t)r * D + i] += bufO[(size_t)r * D + i];
+    }
+    t_host += (now() - th0) - (t_npu - npu0);
+}
+
+// prompt-lookup draft: find the most recent earlier occurrence of the last 2 (else 1) tokens of seq[0..len)
+// and propose the tokens that followed it. returns number of draft tokens (<= maxd).
+static int32_t *dcorp; static int dclen;   // optional <dir>/draft.bin: int32 n + token ids of typical replies (not test data)
+static int draft_in(const int32_t *c, int clen, const int *seq, int len, int *d, int maxd, int g) {
+    for (int j = clen - 2; j >= g - 1; j--) {
+        int ok = 1;
+        for (int k = 0; k < g; k++) if (c[j - k] != seq[len - 1 - k]) { ok = 0; break; }
+        if (!ok) continue;
+        int nd = 0;
+        for (int k = j + 1; k < clen && nd < maxd; k++) d[nd++] = c[k];
+        if (nd) return nd;
+    }
+    return 0;
+}
+static int draft(const int *seq, int len, int *d, int maxd) {
+    int nd;
+    if ((nd = draft_in((const int32_t *)seq, len - 1, seq, len, d, maxd, 2))) return nd;            // echo of prompt / own reply
+    if (dcorp && len >= 3 && (nd = draft_in(dcorp, dclen, seq, len, d, maxd, 3))) return nd;      // typical reply phrasing
+    if (dcorp && (nd = draft_in(dcorp, dclen, seq, len, d, maxd, 2))) return nd;
+    return draft_in((const int32_t *)seq, len - 1, seq, len, d, maxd, 1);
 }
 
 int main(int argc, char **argv) {
@@ -323,7 +399,11 @@ int main(int argc, char **argv) {
         FBM[L] = b; blk_load(&FBM[L], full); has_fb[L] = 1; nfbl++;
     }
     fclose(bf);
-    printf("loaded %d NBs (+%d fallback) in %.1fs\n", 2 * NL, nfbl, now() - tl); fflush(stdout);
+    { int ih = in_idx(&B[0], R_H); TT = B[0].inbytes[ih] / esz(&B[0].ip[ih]) / D; }
+    snprintf(p, sizeof p, "%s/draft.bin", dir);
+    if (TT > 1 && !getenv("KNOCORP")) { FILE *df = fopen(p, "rb"); if (df) { fclose(df); size_t dn; int32_t *dd = read_all(p, &dn); dclen = dd[0]; dcorp = dd + 1; printf("draft corpus %d tokens\n", dclen); } }
+    bufO = malloc(sizeof(float) * TT * 4096); bufK = malloc(sizeof(float) * TT * 4096);
+    printf("loaded %d NBs (+%d fallback) in %.1fs, T=%d rows per call\n", 2 * NL, nfbl, now() - tl, TT); fflush(stdout);
     if (getenv("KDEBUG")) {
         int ids_[] = {0, 1, 6, 18};
         for (int z = 0; z < 4; z++) { blk_t *b = &B[ids_[z]];
@@ -335,7 +415,7 @@ int main(int argc, char **argv) {
     size_t pn; int32_t *pr = read_all(argv[2], &pn);
     int np = pr[0]; int32_t *q = pr + 1;
     FILE *out = fopen(argv[3], start ? "a" : "w");
-    float x[4096];
+    float x[4096]; float *XT = malloc(sizeof(float) * 16 * 4096);
     if (getenv("KTF")) {   // teacher forcing: file = count, {ntot, nprompt, ids[ntot]}; out line = idx nprompt board_argmax...
         int tot = 0, hit = 0;
         for (int pi = 0; pi < np; pi++) {
@@ -345,6 +425,13 @@ int main(int argc, char **argv) {
             reset_state();
             fprintf(out, "%d %d", pi, n0);
             int h1 = 0;
+            if (TT > 1) {
+                for (int t = PFX; t < n - 1 && t + TT <= CTX - TT; t += TT) {
+                    int k = n - 1 - t < TT ? n - 1 - t : TT;
+                    stepT(ids + t, t, k, XT, 1);
+                    for (int r = 0; r < k; r++) if (t + r >= n0 - 1) { int a = lm_argmax(XT + (size_t)r * D); fprintf(out, " %d", a); h1 += a == ids[t + r + 1]; }
+                }
+            } else
             for (int t = PFX; t < n - 1 && t < CTX; t++) {
                 step(ids[t], t, x);
                 if (t >= n0 - 1) { int a = lm_argmax(x); fprintf(out, " %d", a); h1 += a == ids[t + 1]; }
@@ -361,6 +448,38 @@ int main(int argc, char **argv) {
         double t0 = now(); t_npu = t_host = t_lm = 0; n_fb = n_mlp = 0;
         reset_state();
         int t, ngen = 0, tok = -1;
+        if (TT > 1) {   // batched prompt + prompt-lookup speculative decode (greedy-exact w.r.t. the T-token NBs)
+            static int seq[4096]; int len = 0, passes = 0, drafted = 0, accepted = 0, d[16];
+            for (int i = 0; i < n; i++) seq[len++] = ids[i];
+            for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
+            t = n;   // positions fed so far
+            fprintf(out, "%d", pi);
+            int nospec = getenv("KNOSPEC") != NULL;
+            while (1) {
+                fprintf(out, " %d", tok); ngen++; seq[len++] = tok;
+                if (tok == 128010 || tok == 128001 || ngen >= max_new || t + TT >= CTX - TT) break;
+                int row[16]; row[0] = tok;
+                int nd = nospec ? 0 : draft(seq, len, d, TT - 1);
+                for (int k = 0; k < nd; k++) row[1 + k] = d[k];
+                stepT(row, t, 1 + nd, XT, 1); passes++; drafted += nd;
+                int acc = 0, stop = 0;
+                for (int r = 0; r <= nd; r++) {
+                    int a = lm_argmax(XT + (size_t)r * D);
+                    if (r < nd && a == d[r]) {   // draft r confirmed: emit it and keep verifying
+                        acc++; fprintf(out, " %d", a); ngen++; seq[len++] = a;
+                        if (a == 128010 || a == 128001 || ngen >= max_new) { stop = 1; break; }
+                    } else { tok = a; break; }
+                }
+                accepted += acc; t += 1 + acc;
+                if (stop) break;
+            }
+            fprintf(out, "\n"); fflush(out);
+            double dt = now() - t0;
+            printf("[%d/%d] prompt %d tok, gen %d tok, %.1fs | passes %d (draft %d, accepted %d) | npu %.0fms/pass host %.0fms/pass lm %.0fms/tok\n",
+                   pi + 1, np, n, ngen, dt, passes, drafted, accepted, t_npu / passes * 1e3, t_host / passes * 1e3, t_lm / ngen * 1e3);
+            fflush(stdout);
+            continue;
+        }
         for (t = PFX; t < n; t++) step(ids[t], t, x);
         fprintf(out, "%d", pi);
         tok = lm_argmax(x);
