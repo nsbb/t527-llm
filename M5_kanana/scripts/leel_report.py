@@ -13,7 +13,8 @@ COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("
         ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2"),
         ("kanana_t527_sys2_m16", "Kanana · T527 NPU + v2 · MLP int16"),
         ("kanana_t527_sys2_pf4", "Kanana · T527 NPU + v2 · 4토큰 일괄 + 추측 검증 (최신, 빠름)"),
-        ("hcx_sft4_pc", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · PC FP32 (시스템 프롬프트 없음)")]
+        ("hcx_sft4_pc", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · PC FP32 (시스템 프롬프트 없음)"),
+        ("hcx_t527_board", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · T527 보드 (2.98s/문장)")]
 COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
 M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k, _ in COLS}
 HEAD = "T527 보드의 양자화 Kanana: MLP를 int16으로 바꾸자 220문장 중 90문장이 PC 원본과 토큰까지 같아졌다 (기존 45)"
@@ -91,7 +92,8 @@ for c, rs in cats.items():
 
 pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2"),
          ("kanana_t527_sys2_m16", "kanana_sys2", "시스템 프롬프트 v2 · MLP 전부 int16"),
-         ("kanana_t527_sys2_pf4", "kanana_sys2", "v2 · 4토큰 일괄 + 추측 검증 (최신)")]
+         ("kanana_t527_sys2_pf4", "kanana_sys2", "v2 · 4토큰 일괄 + 추측 검증"),
+         ("hcx_t527_board", "hcx_sft4_pc", "HCX SEED 0.5B SFT v4 (보드 vs PC)")]
 ag = [(lab,) + agree(a, b) for a, b, lab in pairs if a in M and b in M]
 AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 Kanana)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
          + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{pr:.1f}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")

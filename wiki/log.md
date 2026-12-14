@@ -226,3 +226,4 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - HCX 한 층 보드 실측: 혼합 정밀도 T=4 24층 약 0.39초/패스, 1토큰+4토큰 두 세트 1.38GB
 - 르엘 220 T=4+추측: 9.7s/문장 (m16 22.7s), FP32 동일 82/220 (m16 90). TF 91.2% vs 92.5%
 - HCX SFT v4 + num_fix: 규칙 93/90/96%, 숫자 11/11
+- 저녁: HCX 0.5B SFT v4 T527 보드 이식 — TF 99.3% (199/220), 생성 8.03 tok/s, 문장당 2.98s, NB 0.59GB, 규칙 93/90/96% (PC와 같음). 기록: WORKLOG_2026-12-14.md

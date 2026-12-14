@@ -190,6 +190,63 @@
   "chars": 29.9
  },
  {
+  "model": "HCX SEED 0.5B + SFT v4 + num_fix · PC FP32",
+  "n": 220,
+  "info": [
+   78,
+   84
+  ],
+  "ctrl": [
+   36,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.9
+ },
+ {
+  "model": "HCX SEED 0.5B + SFT v4 · T527 보드 (T=4+추측)",
+  "n": 220,
+  "info": [
+   78,
+   84
+  ],
+  "ctrl": [
+   36,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.9
+ },
+ {
+  "model": "HCX SEED 0.5B + SFT v4 + num_fix · T527 보드",
+  "n": 220,
+  "info": [
+   78,
+   84
+  ],
+  "ctrl": [
+   36,
+   40
+  ],
+  "state": [
+   22,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 29.9
+ },
+ {
   "model": "Tri-0.5B Base (few-shot) · PC FP32",
   "n": 220,
   "info": [

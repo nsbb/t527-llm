@@ -4,6 +4,17 @@ T527 NPU LLM 포팅 프로젝트. 날짜/버전별 진행 기록.
 
 ---
 
+## v0.20.0 — 2026-12-14 저녁 (HyperCLOVA X SEED 0.5B T527 보드 이식)
+
+**HCX 0.5B SFT v4를 보드에서 실행: TF 99.3% (199/220), 생성 8.03 tok/s, 르엘 문장당 2.98초 (Kanana m16 22.7초의 7.6배), NB 0.59GB.**
+
+- `scripts/hcx/make_hcx_board.py`: HF 모델 → 층별 T=4 ONNX (HF와 cos 1.000000) + 모든 위치를 덮는 calib 183창 + host.bin + 르엘 프롬프트/TF 정답 + 초안 corpus
+- NB 48개 (ATT uint8 + MLP int16), 8병렬 약 8분. 실행기는 EOS를 host.bin hdr[9..12]에서 읽도록 일반화 (`kanana_runner6`, Kanana 출력 동일 확인)
+- 르엘 220 (보드): HCX FP32와 같은 답 194/220, 규칙 점수 93/90/96% (PC와 같음), 초안 수락 52%, 입력 13.4 tok/s. 추측 없으면 생성 3.88 tok/s
+- 하루 전체 기록: `WORKLOG_2026-12-14.md`
+
+---
+
 ## v0.19.0 — 2026-12-14 오후 (4토큰 일괄 + 추측 검증, 후보 모델, HCX 0.5B SFT)
 
 **Kanana 보드: 4토큰 일괄 NB 세트 + 추측 검증으로 문장당 시간 약 2배 단축 (정확도 소폭 하락). HCX SEED 0.5B는 SFT로 월패드 규칙을 지키게 됨.**

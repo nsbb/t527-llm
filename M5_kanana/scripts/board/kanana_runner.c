@@ -31,6 +31,8 @@ typedef struct {
 static int V, D, NL, CTX, PFX, HD, NKV, HALF;
 static int TT = 1;   // rows per NB call (1 = single-token NBs; >1 = T-token NBs, auto-detected from the ATT h input)
 static float EPS;
+static int EOS[4] = {128010, 128001, -1, -1};   // host.bin hdr[9..12] (0 = Kanana 기본값)
+static int is_eos(int t) { for (int i = 0; i < 4; i++) if (EOS[i] >= 0 && t == EOS[i]) return 1; return 0; }
 static float *normw, *win, *wpost, *rcos, *rsin, *pfxK, *pfxV;
 static __fp16 *emb;
 static blk_t B[64];
@@ -350,6 +352,7 @@ int main(int argc, char **argv) {
     snprintf(p, sizeof p, "%s/host.bin", dir);
     size_t hn; int32_t *hd = read_all(p, &hn);
     V = hd[1]; D = hd[2]; NL = hd[3]; CTX = hd[4]; PFX = hd[5]; HD = hd[6]; NKV = hd[7]; memcpy(&EPS, &hd[8], 4); HALF = HD / 2;
+    if (hd[9]) for (int i = 0; i < 4; i++) EOS[i] = hd[9 + i] ? hd[9 + i] : -1;
     float *f = (float *)(hd + 16);
     normw = f; f += D; win = f; f += (size_t)NL * D; wpost = f; f += (size_t)NL * D;
     rcos = f; f += (size_t)NL * CTX * HALF; rsin = f; f += (size_t)NL * CTX * HALF;
@@ -457,7 +460,7 @@ int main(int argc, char **argv) {
             int nospec = getenv("KNOSPEC") != NULL;
             while (1) {
                 fprintf(out, " %d", tok); ngen++; seq[len++] = tok;
-                if (tok == 128010 || tok == 128001 || ngen >= max_new || t + TT >= CTX - TT) break;
+                if (is_eos(tok) || ngen >= max_new || t + TT >= CTX - TT) break;
                 int row[16]; row[0] = tok;
                 int nd = nospec ? 0 : draft(seq, len, d, TT - 1);
                 for (int k = 0; k < nd; k++) row[1 + k] = d[k];
@@ -467,7 +470,7 @@ int main(int argc, char **argv) {
                     int a = lm_argmax(XT + (size_t)r * D);
                     if (r < nd && a == d[r]) {   // draft r confirmed: emit it and keep verifying
                         acc++; fprintf(out, " %d", a); ngen++; seq[len++] = a;
-                        if (a == 128010 || a == 128001 || ngen >= max_new) { stop = 1; break; }
+                        if (is_eos(a) || ngen >= max_new) { stop = 1; break; }
                     } else { tok = a; break; }
                 }
                 accepted += acc; t += 1 + acc;
@@ -485,7 +488,7 @@ int main(int argc, char **argv) {
         tok = lm_argmax(x);
         while (1) {
             fprintf(out, " %d", tok); ngen++;
-            if (tok == 128010 || tok == 128001 || ngen >= max_new || t >= CTX) break;
+            if (is_eos(tok) || ngen >= max_new || t >= CTX) break;
             step(tok, t, x); t++;
             tok = lm_argmax(x);
         }
