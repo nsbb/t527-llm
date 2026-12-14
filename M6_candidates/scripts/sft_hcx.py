@@ -8,7 +8,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 EP = float(sys.argv[1]) if len(sys.argv) > 1 else 2
 LR = float(sys.argv[2]) if len(sys.argv) > 2 else 1e-5
 SRC = "/m6/work/models/HyperCLOVAX-SEED-Text-Instruct-0.5B"
-OUT = "/m6/work/hcx_sft"
+import os
+OUT = os.environ.get("SFT_OUT", "/m6/work/hcx_sft")
 tok = AutoTokenizer.from_pretrained(SRC)
 model = AutoModelForCausalLM.from_pretrained(SRC, dtype=torch.float32).cuda()
 model.gradient_checkpointing_enable()

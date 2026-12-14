@@ -88,20 +88,28 @@ def window_feeds(P, x, L, start, n, T, ctx):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--layer", type=int, required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--layer", type=int, default=-1)
+    ap.add_argument("--layers", default="", help="a-b: 연속 층을 한 프로세스에서 (은닉 상태 재사용)")
     ap.add_argument("--T", type=int, default=16); ap.add_argument("--ctx", type=int, default=256); ap.add_argument("--nseq", type=int, default=48)
-    a = ap.parse_args(); L, T, ctx = a.layer, a.T, a.ctx
+    a = ap.parse_args(); T, ctx = a.T, a.ctx
+    Ls = list(range(int(a.layers.split("-")[0]), int(a.layers.split("-")[1]) + 1)) if a.layers else [a.layer]
+    z = np.load(SEQS, allow_pickle=True); seqs, pfx = list(z["seqs"]), list(z["pfx"])
+    emb = R.W("model.language_model.embed_tokens.weight")
+    xs = [emb[s].astype(np.float32) for s in seqs[: a.nseq]]
+    for l in range(Ls[0]):
+        pl = R.load_layer(l)
+        xs = [R.run_layer(l, pl, x)[0] for x in xs]
+    for L in Ls:
+        one_layer(a, L, T, ctx, xs, pfx)
+        P = R.load_layer(L)
+        xs = [R.run_layer(L, P, x)[0] for x in xs]
+
+
+def one_layer(a, L, T, ctx, xs, pfx):
     P = R.load_layer(L)
     root = Path(os.environ.get("ONNXROOT", f"/m5/work/chain/onnx_pf{T}"))
     da, dm = root / f"L{L:02d}a", root / f"L{L:02d}m"
     sa, sm = save(*build_att_T(P, ctx, T), da, f"kanana_L{L}_attT{T}"), save(*build_mlp_T(P, T), dm, f"kanana_L{L}_mlpT{T}")
-    z = np.load(SEQS, allow_pickle=True); seqs, pfx = list(z["seqs"]), list(z["pfx"])
-    emb = R.W("model.language_model.embed_tokens.weight")
-    # hidden at layer L input for every sequence (numpy ref, sequential over layers)
-    xs = [emb[s].astype(np.float32) for s in seqs[: a.nseq]]
-    for l in range(L):
-        pl = R.load_layer(l)
-        xs = [R.run_layer(l, pl, x)[0] for x in xs]
     # --- check the T graph against the validated 1-token graph, row by row (one window) ---
     s1 = save(*build_att(P, ctx), Path("/tmp/att1"), "att1")
     x = xs[1]; st = pfx[1]; n = min(T, len(x) - st)

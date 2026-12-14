@@ -16,7 +16,8 @@ for i, r in enumerate(U):
     ids = tok(t, return_tensors="pt", add_special_tokens=False).input_ids.cuda()
     new = kgen.generate(m, ids, 64)
     out.append(dict(r, answer=tok.decode(new, skip_special_tokens=True).strip(), n_new=len(new)))
-    if i % 200 == 0:
+    if i % 100 == 0:
         print(part, i, len(U), r["utt"], "→", out[-1]["answer"], flush=True)
+        json.dump(out, open(f"/m6/work/sft/teacher_{part}.json", "w"), ensure_ascii=False, indent=0)   # 중간 저장
 json.dump(out, open(f"/m6/work/sft/teacher_{part}.json", "w"), ensure_ascii=False, indent=0)
 print("done", part, len(out))

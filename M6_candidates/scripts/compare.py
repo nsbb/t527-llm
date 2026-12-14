@@ -15,6 +15,7 @@ MODELS = [("Kanana-2-o 1.3B · PC FP32", L / "kanana_sys2.json"),
           ("HCX SEED 0.5B · PC FP32", H / "results/HyperCLOVAX-SEED-Text-Instruct-0.5B_sys2.json"),
           ("HCX SEED 0.5B (공식 형식) · PC FP32", H / "results/HyperCLOVAX-SEED-Text-Instruct-0.5B_sys2_hcx.json"),
           ("HCX SEED 0.5B + SFT (시스템 프롬프트 없음) · PC FP32", H / "results/hcx_sft_sys2_nosys.json"),
+          ("HCX SEED 0.5B + SFT v2 (3ep, lr 2e-5) · PC FP32", H / "results/hcx_sft2_sys2_nosys.json"),
           ("Tri-0.5B Base (few-shot) · PC FP32", H / "results/Tri-0.5B-Base_sys2.json"),
           ("Polyglot-Ko 1.3B Base (few-shot) · PC FP32", H / "results/polyglot-ko-1.3b_sys2.json")]
 REFUSE = re.compile(r"(수 없|어렵|불가|확인이 어|제공하지 않|지원하지 않|직접 .{0,6}(제어|조작|확인)|실시간 .{0,10}(어렵|없|불가)|권한이 없|접근할 수|알 수 없|못했|못합니다)")

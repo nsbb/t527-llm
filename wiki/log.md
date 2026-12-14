@@ -221,3 +221,6 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - B1(MLP 13층 calib2 uint8) TF 89.3% 628ms/step, B2(+ATT 전부 int16) 93.4% 1115ms/step → m16(92.5%, 800ms) 유지
 - 16토큰 NB(L05): 1토큰×16 대비 4.9~6.4배. RAM 4GB에서 NB 상한 ~1.8GB라 1토큰·T토큰 세트 동시 상주 불가 → T=4 단일 세트 + 추측 검증 진행
 - 후보 모델 FP32 비교 → [models/korean-small-candidates.md](models/korean-small-candidates.md)
+- 오후: T=4 세트 + 실행기 T행 경로 + prompt-lookup 추측 검증 → 문장당 약 2배 빠름, TF 약 5%p 하락(원인 후보: ATT o uint8 범위)
+- HCX 0.5B SFT (르엘 근접 중복 제거한 NLU 발화 + Kanana 교사 + 라벨 필터): 규칙 준수 13→94%, 숫자 복사 실패 문제
+- HCX 한 층 보드 실측: 혼합 정밀도 T=4 24층 약 0.39초/패스, 1토큰+4토큰 두 세트 1.38GB

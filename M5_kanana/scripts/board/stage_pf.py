@@ -19,4 +19,4 @@ for L in range(32):
         lines.append(f"L{L:02d}{k} nb/{name} {len(ins)} {' '.join(map(str, ins))} {len(outs)} {' '.join(map(str, outs))}")
 (OUT / "blocks.txt").write_text("\n".join(lines) + "\n")
 print("NB total %.2f GB" % (tot / 1e9))
-subprocess.run(f"{ADB} shell 'rm -rf {DEV}; mkdir -p {DEV} && ln -s /data/local/tmp/kanana_fb_sys2/host.bin {DEV}/host.bin' && cd {OUT} && {ADB} push nb blocks.txt {DEV}/", shell=True, check=True)
+subprocess.run(f"{ADB} shell 'rm -rf {DEV}; mkdir -p {DEV} && ln -s /data/local/tmp/kanana_fb_sys2/host.bin {DEV}/host.bin' && cd {OUT} && {ADB} push nb blocks.txt {DEV}/ && {ADB} push {M5}/work/board/draft.bin {DEV}/", shell=True, check=True)
