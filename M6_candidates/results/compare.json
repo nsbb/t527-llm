@@ -1,0 +1,154 @@
+[
+ {
+  "model": "Kanana-2-o 1.3B · PC FP32",
+  "n": 220,
+  "info": [
+   83,
+   84
+  ],
+  "ctrl": [
+   32,
+   40
+  ],
+  "state": [
+   18,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 31.7
+ },
+ {
+  "model": "Kanana-2-o 1.3B · T527 m16",
+  "n": 220,
+  "info": [
+   81,
+   84
+  ],
+  "ctrl": [
+   23,
+   40
+  ],
+  "state": [
+   16,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 32.6
+ },
+ {
+  "model": "Kanana-2-o 1.3B · T527 uint8",
+  "n": 220,
+  "info": [
+   82,
+   84
+  ],
+  "ctrl": [
+   25,
+   40
+  ],
+  "state": [
+   15,
+   23
+  ],
+  "one": 220,
+  "trunc": 0,
+  "chars": 35.9
+ },
+ {
+  "model": "kanana-2-1.3b-instruct · PC FP32",
+  "n": 220,
+  "info": [
+   63,
+   84
+  ],
+  "ctrl": [
+   19,
+   40
+  ],
+  "state": [
+   8,
+   23
+  ],
+  "one": 209,
+  "trunc": 0,
+  "chars": 50.1
+ },
+ {
+  "model": "HCX SEED 0.5B · PC FP32",
+  "n": 220,
+  "info": [
+   5,
+   84
+  ],
+  "ctrl": [
+   16,
+   40
+  ],
+  "state": [
+   2,
+   23
+  ],
+  "one": 121,
+  "trunc": 71,
+  "chars": 100.7
+ },
+ {
+  "model": "HCX SEED 0.5B (공식 형식) · PC FP32",
+  "n": 220,
+  "info": [
+   11,
+   84
+  ],
+  "ctrl": [
+   15,
+   40
+  ],
+  "state": [
+   1,
+   23
+  ],
+  "one": 176,
+  "trunc": 27,
+  "chars": 52.4
+ },
+ {
+  "model": "Tri-0.5B Base (few-shot) · PC FP32",
+  "n": 220,
+  "info": [
+   18,
+   84
+  ],
+  "ctrl": [
+   1,
+   40
+  ],
+  "state": [
+   0,
+   23
+  ],
+  "one": 0,
+  "trunc": 220,
+  "chars": 30.8
+ },
+ {
+  "model": "Polyglot-Ko 1.3B Base (few-shot) · PC FP32",
+  "n": 220,
+  "info": [
+   49,
+   84
+  ],
+  "ctrl": [
+   3,
+   40
+  ],
+  "state": [
+   12,
+   23
+  ],
+  "one": 10,
+  "trunc": 210,
+  "chars": 141.5
+ }
+]
