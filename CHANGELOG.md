@@ -4,6 +4,19 @@ T527 NPU LLM 포팅 프로젝트. 날짜/버전별 진행 기록.
 
 ---
 
+## v0.18.0 — 2026-12-14 (Kanana 보드 단독 실행 + 르엘 220문장 + massive activation 해결)
+
+**보드 C 실행기로 양자화 Kanana가 보드 안에서 문장을 생성. MLP int16으로 PC 원본과 같은 답 45 → 90/220.**
+
+- `kanana_runner.c`: NB 64개 상주, KV는 NB 입력 버퍼, 고정 prefix FP32 K/V, lm_head int8 sdot 후보 + fp16 재계산 (116 → 34ms), teacher-forcing 모드
+- 르엘 220 (보드): 시스템 프롬프트 없음 0/220 ("할 수⏎" 끊김 110건) → 시스템 프롬프트 v2 45/220
+- 원인: ' 수' 등 특정 토큰에서 MLP 출력 ±600 (massive activation). 예전 calib은 20샘플 (`--iterations` 기본값)
+- calib2 (르엘 제외 48 프롬프트 × 6 = 288샘플) + MLP 32개 int16: 블록 cos 1.0000. 보드 45 → **90/220**, 응답 유형 일치 169 → 183, TF top-1 86.9 → **92.5%**. 대가: NPU 370 → 772ms/tok
+- 효과 없던 시도: uint8 재캘리브 (체인 63%), 잘림 시 int16 폴백 (TF 86.3%), ATT까지 int16 (NB 1.82GB 로드 실패, 한계 약 1.8GB)
+- 진행 중: 13층 calib2 uint8 + 19층 int16로 속도 회복
+
+---
+
 ## v0.17.0 — 2026-12-11 (Qwen3.5 24층 체인 실측 + Kanana-2-o-1.3B 이식 시작)
 
 **M4: 24층 보드 체인 완료. M5_kanana 신설: 32층 ATT/MLP 분할 NB 64개 빌드.**

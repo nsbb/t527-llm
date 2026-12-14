@@ -205,12 +205,13 @@ host : y  = x1 + d
 ---
 
 ## 5. 다음 단계
-1. **32층 체인 실측** (`chain_run_k.py`, uint8 분할 + prefix cache): KL, top-1, top-5, 층별 cos, 실측 NPU ms.
-2. 약한 층이 보이면 그 층만 int16이나 pcq로 바꾸는 혼합 구성(`CHAIN_QT=full_att=int16` 등).
-3. 자유 생성: 한국어 자연스러움 판정 (사용자 기준).
-4. w4a16 dequant vs 원본 비교 (§4.2), text-only instruct 모델 FP32 테스트.
-5. 보드 C 러너: NB를 한 번만 로드하고 host 연산과 lm_head를 ARM에서 처리. 지금 adb 루프는 약 35초/토큰이라 실제 속도 측정이 불가함.
-   - lm_head: 128k × 1280 = 1.64억 MAC/토큰을 ARM에서 처리. **(미측정)**
+1. ~~32층 체인 실측~~ 완료 (uint8 70.8% → 3개 층 int16 77.5%).
+2. ~~보드 C 실행기~~ 완료 → §7.
+3. ~~르엘 220문장 보드 실행, massive activation 해결~~ 완료 → §7 (MLP int16, 45 → 90/220).
+4. **속도 회복**: 13층 calib2 uint8 + 19층 int16 MLP (측정 중).
+5. 남는 메모리(한계 약 1.8GB)로 어텐션 일부 int16.
+6. 최종 구성으로 르엘 220 재실행 (시스템 프롬프트 없음 포함).
+7. 보류: w4a16 보드 비교, QAT, int4 (Acuity 6.21).
 
 ## 6. 파일
 
@@ -227,3 +228,44 @@ host : y  = x1 + d
 | `scripts/chain_run_k.py` | 32층 보드 체인 (미실행) |
 | `results/fp32_korean.{md,json}` | FP32 한국어 결과 |
 | `work/chain/onnx/LNN{a,m}/` | 분할 ONNX, calib, NB (git 제외) |
+
+## 7. 보드 실행과 르엘 220문장 (2026-12-11 ~ 12-14)
+
+### 7.1 C 실행기 `scripts/board/kanana_runner.c`
+- 사용법: `kanana_runner <dir> <prompts.bin> <out.txt> [start] [max_new]`.
+  - `<dir>`에 `blocks.txt`, `host.bin`, `nb/` 필요. 만드는 스크립트는 `scripts/board/prep_board.py` (env `BOARD_OUT/ATT_ROOT/MLP_ROOT/CTX/PFX_NPZ/IDS/FB`).
+- NB 64개를 한 번 로드(4~9s). KV는 ATT NB 입력 버퍼에 보관. 고정 prefix(시스템 프롬프트 v2 = 112토큰)는 FP32 K/V를 host.bin에 넣음.
+- lm_head: int8 sdot으로 후보 8개 → fp16 재계산, 116 → 34ms. fp16 argmax 포함률 100% (438 위치).
+- 빌드: NDK clang `--target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -lVIPlite -lVIPuser`.
+- VIPLite `quant_data` union 버그: scale과 fl을 로컬 변수로 따로 조회해야 함.
+- env 옵션:
+  - `KTF=1`: teacher forcing. 입력 파일 형식 count, {ntot, nprompt, ids}이고 만드는 도구는 `tf_tool.py make`.
+  - `KFB_MIN`: int16 폴백 발동 기준.
+  - `KLMBENCH`: lm_head 벤치.
+
+### 7.2 결과 (보드, 시스템 프롬프트 v2, 220문장)
+| 구성 | 원본과 같은 답 | 응답 유형 일치 | TF top-1 | NPU/토큰 | 문장당 | NB 총량 |
+|---|---|---|---|---|---|---|
+| uint8 + 9·12·31층 int16 (예전 calib 20샘플) | 45 | 169 | 86.9% | ≈370ms | ≈9s (TF 11.2s) | 0.88GB |
+| 위 + 잘림 시 int16 폴백 28층 | 43 | 170 | 86.3% | 464ms | 14.4s | 1.80GB |
+| **MLP 전부 int16 (calib2)** | **90** | **183** | **92.5%** | 772ms | 22.7s | 1.49GB |
+| 13층 calib2 uint8 + 19층 int16 | — | — | 측정 중 | — | — | 1.22GB |
+
+- 시스템 프롬프트 없음(예전 NB): 원본과 같은 답 0/220, "할 수⏎" 끊김 110/220.
+- 응답 유형은 `leel_report.py`의 `tag()` 기준. TF는 `results/leel` 대신 `work/board/fp32ref_sys2.json`(보드와 같은 프롬프트 ids로 만든 원본 정답 토큰)을 사용.
+
+### 7.3 원인: massive activation
+- ' 수'(678) 토큰에서 MLP 출력이 L12 566, L13 595, L29 −542, L30 −648까지 튐. 예전 calib은 20샘플이었음.
+  - `acuity.sh quantize`가 `--iterations ${ITER:-20}`이라 calib을 더 넣어도 20개만 쓰였음.
+  - 그 20개에 이 토큰이 없어서 uint8 눈금이 ±10이 됐고, 값이 잘림.
+- 블록 단위 측정(`scripts/diag/mlp_ref_at.py` + `mlp_dev_test.py`):
+  - 예전 uint8: L12 566 → 18 (cos 0.667).
+  - calib2 int16: 32층 모두 cos 1.0000.
+- calib2: 르엘 제외 프롬프트 48개 × 6위치 = 288샘플 (`scripts/calib2/make_calib2.py`). `ITER=288 scripts/requant.sh LxxM int16`.
+- 효과 없던 시도 (체인 e0–e7, `chain_run_k.py`):
+  - uint8을 calib2로 다시 양자화: 63.2% (눈금 폭발).
+  - 17층만 int16: 80.6%.
+  - 폴백: 81.9% (보드 TF 86.3%).
+  - 전부 int16 MLP: 86.8%.
+- **보드 NB 메모리 한계 약 1.8GB.** 1.80GB는 불안정했고, 1.82GB·1.87GB는 로드 중 segfault.
+

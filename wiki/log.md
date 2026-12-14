@@ -207,3 +207,11 @@ Format: `YYYY-MM-DD HH:MM — <what happened> [commit-hash]`
 - Kanana L03 uint8 Δcos 0.940 → 원인 residual outlier(±47) → ATT/MLP 분할 + host residual로 0.991
 - 32층 64 NB 빌드 완료(779MB). int4는 Acuity 6.12 버그로 실패
 - 상세: M5_kanana/README.md, report.html
+
+## 2026-12-11 ~ 12-14 — Kanana 보드 실행 / 르엘 220 / massive activation
+- 보드 C 실행기 (NB 64 상주, lm_head int8 후보 + fp16 재계산 34ms, KTF teacher forcing)
+- 르엘 220 보드: 시스템 프롬프트 없음 0/220 ("할 수⏎" 110건) → v2 45/220
+- 원인: ' 수' 등에서 MLP 출력 ±600, 예전 calib 20샘플 (acuity.sh --iterations 기본값)
+- calib2 288샘플 + MLP 전부 int16 → 90/220, TF 86.9 → 92.5%, NPU 772ms/tok
+- 효과 없음: uint8 재캘리브(63%), 잘림 폴백(86.3%). ATT까지 int16은 NB 1.82GB → 로드 실패 (한계 약 1.8GB)
+

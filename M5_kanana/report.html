@@ -89,7 +89,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <body>
 
 <header class="band"><div class="wrap">
-<p class="meta">T527 한국어 LLM · 2026-12-11 작업 보고 · 보드 T527 데브킷, Acuity 6.12</p>
+<p class="meta">T527 한국어 LLM · 2026-12-11 작업 보고, 12-14 보강 (6장: 보드 실행·르엘 220문장) · 보드 T527 데브킷, Acuity 6.12</p>
 <h1>Kanana-2-o-1.3B를 T527 NPU에 올리는 중: 층을 둘로 쪼개고 덧셈만 CPU에 맡기니 정확도가 int16 수준까지 올라왔다</h1>
 <p class="lead">오늘 한 일은 두 가지입니다. 먼저 Qwen3.5-0.8B 24층을 보드에서 끝까지 돌려 문제(맨 앞 토큰의 이상값)를 찾아 고쳤고, 한국어 품질이 더 좋은 카카오 Kanana-2-o-1.3B로 갈아타서 32층 전체를 NB 64개로 빌드했습니다. 32층을 이어 붙여 보드에서 측정한 결과, 3개 층만 int16으로 바꾼 구성에서 다음 토큰 top-1 77.5%, top-5 98.3%, 토큰당 NPU 315ms가 나왔습니다.</p>
 <div class="kpis">
@@ -97,11 +97,12 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div class="kpi"><b>64개 · 779MB</b><span>32층 NB 빌드 완료 (개당 9~16MB)</span></div>
 <div class="kpi t"><b>69% → 83%</b><span>Qwen3.5 체인 top-1 일치율, 개선 후</span></div>
 <div class="kpi t"><b>77.5% · 315ms</b><span>Kanana 32층 체인 top-1 / 토큰당 NPU (3개 층 int16)</span></div>
+<div class="kpi t"><b>90 / 220</b><span>보드 르엘 응답이 PC 원본과 토큰까지 동일 (MLP int16, 6장)</span></div>
 </div>
 </div></header>
 
 <nav class="scroll" aria-label="목차">
-<a href="#core">핵심 도식</a><a href="#basics">기초 개념</a><a href="#qwen">1. Qwen3.5 체인</a><a href="#kanana">2. Kanana 모델</a><a href="#convert">3. T527 변환</a><a href="#int4">4. int4와 QAT</a><a href="#next">5. 다음 단계</a><a href="#files">파일</a><a href="#gloss">용어</a>
+<a href="#core">핵심 도식</a><a href="#basics">기초 개념</a><a href="#qwen">1. Qwen3.5 체인</a><a href="#kanana">2. Kanana 모델</a><a href="#convert">3. T527 변환</a><a href="#int4">4. int4와 QAT</a><a href="#board">6. 보드 실행·르엘</a><a href="#next">다음 단계</a><a href="#files">파일</a><a href="#gloss">용어</a>
 </nav>
 
 <section class="band" id="core"><div class="wrap">
@@ -369,17 +370,94 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <p>우리에게 효과 있을 QAT는 int4 학습이 아니라, <b>Acuity의 uint8 양자화를 흉내 내면서 카카오식 offKD(교사 = BF16 Kanana)로 학습</b>하는 방식입니다. STT에서 QAT로 CER 8.86%를 얻었던 것과 같은 접근이고, 체인 결과를 보고 필요하면 진행합니다.</p>
 </div></section>
 
+<section class="band" id="board" style="background:var(--card)"><div class="wrap">
+<h2>6. 보드에서 직접 돌리기: 르엘 220문장, 그리고 ' 수'에서 터지는 값</h2>
+<p class="lead">체인 측정(5장 이전)은 PC가 adb로 블록을 하나씩 돌리는 방식이라 토큰당 35초였습니다. 그래서 보드 안에서 혼자 문장을 생성하는 C 실행기를 만들고, 엑셀 르엘 시나리오의 사용자 발화 220개를 <b>보드에서 양자화 모델로</b> 직접 돌렸습니다. 처음엔 PC 원본과 같은 답이 45개였고, 원인(특정 토큰에서 MLP 출력이 ±600까지 튐)을 찾아 MLP를 int16으로 바꾸자 90개가 됐습니다.</p>
+<div class="kpis">
+<div class="kpi t"><b>45 → 90</b><span>220문장 중 PC 원본과 토큰까지 같은 답 (시스템 프롬프트 v2)</span></div>
+<div class="kpi t"><b>86.9% → 92.5%</b><span>원본 문장을 넣었을 때 다음 토큰 일치율</span></div>
+<div class="kpi c"><b>370 → 772ms</b><span>토큰당 NPU 시간 (대가)</span></div>
+<div class="kpi"><b>34ms</b><span>lm_head (어휘 128k) ARM 시간, int8 후보 추리기</span></div>
+</div>
+
+<h3>6.1 보드용 C 실행기 (<code>scripts/board/kanana_runner.c</code>)</h3>
+<div class="flow"><span class="chip">토큰 → 임베딩 (fp16)</span><span class="arr">→</span><span class="chip">RMSNorm (ARM)</span><span class="arr">→</span><span class="chip n">ATT NB</span><span class="arr">→</span><span class="chip">+ residual (ARM fp32)</span><span class="arr">→</span><span class="chip n">MLP NB</span><span class="arr">→</span><span class="chip">+ residual</span><span class="arr">→</span><span class="chip">× 32층</span><span class="arr">→</span><span class="chip c">lm_head + argmax (ARM)</span></div>
+<ul>
+<li>NB 64개(층마다 ATT·MLP)를 시작할 때 한 번만 올림: 4~9초. KV cache는 각 ATT NB의 입력 버퍼 안에 양자화된 채로 둠(복사 없음).</li>
+<li>시스템 프롬프트처럼 매번 같은 앞부분(v2는 112토큰)은 PC에서 FP32로 계산한 K/V를 <code>host.bin</code>에 넣어 둠 → 사용자 발화 부분만 보드에서 계산.</li>
+<li>lm_head(1280 × 128,263): fp16 전체 곱 79~116ms → <b>int8 내적(NEON sdot)으로 후보 8개를 고르고 그 후보만 fp16으로 다시 계산</b>해 34ms. 438개 위치에서 정답(fp16 argmax)을 100% 포함.</li>
+<li>VIPLite 함정: 양자화 정보 조회 시 <code>quant_data</code>가 union이라 scale과 fixed-point 위치가 서로 덮어씀 → 따로 받아서 넣도록 수정.</li>
+<li><code>KTF=1</code> 모드: 원본이 만든 토큰을 강제로 넣으며 위치마다 보드의 1순위 토큰을 기록(teacher forcing). 자유 생성은 한 토큰만 갈려도 이후 문장이 통째로 달라져 비교가 거칠기 때문에 추가.</li>
+</ul>
+
+<h3>6.2 르엘 220문장 결과 흐름</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>구성 (보드 T527)</th><th class="n">원본과 같은 답</th><th class="n">응답 유형 일치</th><th class="n">다음 토큰 일치 (TF)</th><th class="n">NPU / 토큰</th><th class="n">문장당</th><th>비고</th></tr></thead>
+<tbody>
+<tr><td>시스템 프롬프트 없음, uint8 + 9·12·31층 int16</td><td class="n">0 / 220</td><td class="n">—</td><td class="n">—</td><td class="n">≈370ms</td><td class="n">≈40s</td><td>"할 수⏎" 끊김 110건 (원본 0)</td></tr>
+<tr><td>시스템 프롬프트 v2, 같은 NB</td><td class="n">45 / 220</td><td class="n">169</td><td class="n">86.9%</td><td class="n">≈370ms</td><td class="n">≈9s</td><td>끊김 0, "주방 불 켜져있어?" → "제어해 드렸습니다" 같은 오류</td></tr>
+<tr class="best"><td>v2 + <b>MLP 전부 int16</b> (calib2)</td><td class="n">90 / 220</td><td class="n">183</td><td class="n">92.5%</td><td class="n">772ms</td><td class="n">22.7s</td><td>현재 최선</td></tr>
+<tr id="b1row"><td>v2 + MLP 19층 int16 / 13층 uint8(calib2)</td><td class="n">—</td><td class="n">—</td><td class="n">측정 중</td><td class="n">—</td><td class="n">—</td><td>속도 회복 시도 (6.5)</td></tr>
+</tbody></table></div>
+<p class="meta">응답 유형 = 수행형 / 못 한다·안내 / 일반 답변으로 나눴을 때 원본과 같은 문장 수. 문장당 시간은 프롬프트(사용자 발화) 계산 + 생성 평균 13.6토큰.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>발화</th><th>PC 원본 (FP32)</th><th>보드 이전 (uint8)</th><th>보드 MLP int16</th></tr></thead>
+<tbody>
+<tr><td>주방 불 켜져있어?</td><td>주방 조명이 켜져 있는지 확인하지 못했습니다.</td><td>주방 조명에 요청하신 대로 제어해 드렸습니다.</td><td>주방 조명 상태는 현재 확인할 수 없습니다.</td></tr>
+<tr><td>난방 예약을 모두 취소해 줘</td><td>난방 예약 취소는 월패드에서 직접 처리해 주시기 바랍니다.</td><td>난방 예약 요청을 모두 취소해 드렸습니다.</td><td>난방 예약 취소는 월패드에서 직접 진행해 주시기 바랍니다.</td></tr>
+<tr><td>창문 열어도 괜찮아?</td><td>창문 열어도 되는지 여부는 현재 확인할 수 없습니다.</td><td>창문은 현재 열 수 없습니다.</td><td>창문 열어도 되는지 여부는 지금은 확인할 수 없습니다.</td></tr>
+<tr><td>가스 사용량 목표를 10으로 설정해 줘</td><td>가스 사용량 목표 설정은 월패드에서 직접 설정할 수 없습니다.</td><td>… 직접 할 수 없습니다. 입주민 앱이나 관리사무소에 문의해 주세요.</td><td>(원본과 동일)</td></tr>
+</tbody></table></div>
+
+<h3>6.3 원인: 특정 토큰에서 MLP 출력이 ±600까지 튄다 (massive activation)</h3>
+<p>시스템 프롬프트 없이 돌렸을 때 보드는 "할 수" 다음에 거의 항상 줄바꿈을 골랐습니다(원본은 " 없습니다"를 41~93%로 선택). C 실행기 대신 vpm_run으로 블록을 따로 돌려도 똑같이 재현되어 실행기 버그가 아닌 <b>양자화 오차</b>로 확정했고, ' 수' 위치의 층별 hidden을 원본과 비교해 추적했습니다.</p>
+<ul>
+<li>' 수' 토큰에서는 12·13·29·30층 MLP 출력이 566 / 595 / −542 / −648까지 커지고(30층은 앞에서 커진 값을 되돌려 상쇄), 평소 출력은 ±10~20.</li>
+<li>예전 calib은 <b>20샘플</b>(acuity.sh의 <code>--iterations 20</code> 기본값 때문에 그 이상 넣어도 20개만 쓰임)이었고 이 토큰이 없어서 uint8 눈금이 ±10 근처 → 값이 잘림.</li>
+<li>훑어보니 <code>&lt;|im_start|&gt;</code>(2,260), 공백, 마침표, 숫자, '+', '=', 줄바꿈 토큰도 같은 현상 (<code>results/massive_scan.json</code>).</li>
+</ul>
+<div class="scroll"><table class="stack">
+<thead><tr><th>' 수' 위치 MLP 블록 (원본 입력을 그대로 넣음)</th><th class="n">원본 최대 출력</th><th class="n">uint8 (예전 calib)</th><th class="n">int16 (calib2)</th></tr></thead>
+<tbody>
+<tr><td>L01</td><td class="n">54</td><td class="n">17 (cos 0.896)</td><td class="n">54 (cos 1.0000)</td></tr>
+<tr class="bad"><td>L12</td><td class="n">566</td><td class="n hl">18 (cos 0.667)</td><td class="n">566 (cos 1.0000)</td></tr>
+<tr class="bad"><td>L13</td><td class="n">595</td><td class="n hl">11 (cos 0.742)</td><td class="n">595 (cos 1.0000)</td></tr>
+<tr class="bad"><td>L29</td><td class="n">−542</td><td class="n hl">−19 (cos 0.686)</td><td class="n">−542 (cos 1.0000)</td></tr>
+<tr class="bad"><td>L30</td><td class="n">−648</td><td class="n hl">−17 (cos 0.518)</td><td class="n">−648 (cos 1.0000)</td></tr>
+</tbody></table></div>
+<p class="meta">int16은 32층 전부 cos 1.0000. 측정: <code>scripts/diag/mlp_ref_at.py</code>(원본 입력·출력 추출) + <code>scripts/diag/mlp_dev_test.py</code>(보드 실행).</p>
+
+<h3>6.4 고친 방법과 효과 없던 시도</h3>
+<p><b>calib2</b>: 르엘 문장을 뺀 프롬프트 48개(절반은 시스템 프롬프트 포함)를 원본으로 40토큰씩 생성하고 6개 위치씩 = 층마다 288샘플(<code>scripts/calib2/make_calib2.py</code>). 이 중 6개가 ' 수' 위치. 이걸로 int16 MLP 32개를 다시 만들었습니다(<code>ITER=288 scripts/requant.sh</code>).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>시도</th><th class="n">체인 top-1 (8개 평가, ' 수' 3개 포함)</th><th class="n">KL</th><th class="n">NPU / 토큰</th><th>결과</th></tr></thead>
+<tbody>
+<tr class="bad"><td>uint8을 calib2(이상치 포함)로 다시 양자화</td><td class="n hl">63.2%</td><td class="n">0.76</td><td class="n">358ms</td><td>눈금이 ±600으로 넓어져 평범한 값 해상도 붕괴 (L30 출력 눈금 0.13 → 3.6)</td></tr>
+<tr><td>값이 튀는 17개 층 MLP만 int16</td><td class="n">80.6%</td><td class="n">0.42</td><td class="n">539ms</td><td>나머지 예전 uint8이 여전히 오차</td></tr>
+<tr><td>평소 uint8, 잘림이 생긴 층만 int16으로 재계산(폴백)</td><td class="n">81.9%</td><td class="n">0.30</td><td class="n">465ms</td><td>보드 TF 86.3% — 예전과 같음. MLP 실행의 약 18%에서 발동</td></tr>
+<tr class="best"><td>MLP 전부 int16</td><td class="n">86.8%</td><td class="n">0.19</td><td class="n">749ms</td><td>채택 (보드 TF 92.5%)</td></tr>
+<tr class="bad"><td>ATT까지 전부 int16</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td>NB 총 1.82GB → 보드 로드 중 segfault</td></tr>
+</tbody></table></div>
+<div class="warn"><b>보드 NB 메모리 한계 약 1.8GB</b> — 한 프로세스가 올린 NB 총량이 1.80GB(폴백 28개)는 됐다가 한 번 실패, 1.82GB(전부 int16)·1.87GB(폴백 30개)는 로드 중 segfault. 구성: 예전 uint8 0.88GB, MLP int16 1.49GB, 전부 int16 1.82GB.</div>
+<div class="easy"><b>교훈</b> — STT(KoCitrinet)에서는 int16이 uint8보다 나빴지만, LLM은 반대입니다. 특정 토큰에서만 수십 배 커지는 값 때문에 uint8 하나의 눈금으로는 평범한 값과 튀는 값을 함께 담을 수 없습니다. 또 Acuity 양자화는 <code>--iterations</code>만큼만 calib을 쓰므로 샘플 수를 꼭 맞춰야 합니다.</div>
+
+<h3>6.5 다음: 정확도를 지키며 속도 되찾기</h3>
+<p>int16 MLP는 가중치가 두 배라 층당 약 4ms → 17ms(메모리 대역폭). calib2로 만든 uint8은 값이 튀지 않는 층에서 예전보다 훨씬 정확합니다(' 수' 위치 L10 cos 0.72→0.97, L22 0.81→0.99). 그래서 13개 층은 calib2 uint8, 값이 튀거나 분포가 치우친 19개 층(1, 2, 8, 11–15, 18–20, 24–31)은 int16으로 섞어 보드에서 측정 중입니다(NB 1.22GB). 남는 메모리로 어텐션 일부를 int16으로 바꾸는 것도 시험합니다.</p>
+</div></section>
+
 <section class="band" id="next"><div class="wrap">
 <h2>5. 다음 단계</h2>
 <table class="stack">
 <thead><tr><th>순서</th><th>할 일</th><th>상태</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>Kanana 32층 체인 실측: uint8 70.8% → 3개 층 int16 77.5%</td><td><span class="pill ok">완료</span></td></tr>
-<tr><td>2</td><td>혼합 구성 다듬기: ATT/MLP 중 어느 쪽만 int16이면 되는지, 추가로 약한 층 찾기</td><td>진행</td></tr>
-<tr><td>3</td><td>보드에서 실제 문장 생성 → 한국어 자연스러움 판정</td><td>예정</td></tr>
-<tr><td>4</td><td>w4a16: FP32 품질 확인 완료(BF16과 90% 일치). 보드에서 w4 NB vs 원본 NB 비교, 텍스트 전용 instruct 모델 테스트</td><td>일부 완료</td></tr>
-<tr><td>5</td><td>보드용 C 실행기: NB를 한 번만 올리고 host 계산·lm_head를 ARM에서 처리 (지금 adb 루프는 토큰당 약 35초라 실제 속도 측정 불가). lm_head = 128k × 1280 = 토큰당 1.64억 곱셈, ARM 시간 미측정</td><td>예정</td></tr>
-<tr><td>6</td><td>int4: 행렬곱 하나짜리 최소 그래프로 시험, 또는 Acuity 6.21로 재시도</td><td>보류</td></tr>
+<tr><td>2</td><td>보드용 C 실행기 (NB 상주, lm_head int8 34ms, teacher-forcing 모드)</td><td><span class="pill ok">완료</span></td></tr>
+<tr><td>3</td><td>르엘 220문장 보드 실행 → massive activation 진단 → MLP int16 (45 → 90 / 220)</td><td><span class="pill ok">완료</span></td></tr>
+<tr><td>4</td><td>속도 회복: MLP 일부를 calib2 uint8로 (13층 uint8 / 19층 int16)</td><td>진행</td></tr>
+<tr><td>5</td><td>남는 메모리로 어텐션 일부 int16 → 남은 오차 줄이기</td><td>예정</td></tr>
+<tr><td>6</td><td>최종 구성으로 르엘 220 (시스템 프롬프트 없음 포함) 재실행</td><td>예정</td></tr>
+<tr><td>7</td><td>w4a16 보드 비교, QAT(Acuity uint8 흉내 + offKD)</td><td>보류</td></tr>
+<tr><td>8</td><td>int4: Acuity 6.21로 재시도</td><td>보류</td></tr>
 </tbody></table>
 </div></section>
 
@@ -397,6 +475,10 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <tr><td><code>scripts/acuity.sh</code>, <code>build_block.sh</code></td><td>Acuity 6.12 import → quantize → export</td></tr>
 <tr><td><code>scripts/w4_dequant.py</code>, <code>w4_fp32_eval.py</code></td><td>w4a16 4비트 가중치 풀기 / 모델 전체 FP32 평가</td></tr>
 <tr><td><code>scripts/device_run.py</code>, <code>chain_run_k.py</code></td><td>블록 하나 보드 실행 / 32층 체인 실행</td></tr>
+<tr><td><code>scripts/board/kanana_runner.c</code>, <code>prep_board.py</code></td><td>보드 C 실행기 / 보드 패키지(NB, blocks.txt, host.bin, 프롬프트) 만들기</td></tr>
+<tr><td><code>scripts/board/decode_board.py</code>, <code>fp32_ref_ids.py</code>, <code>tf_tool.py</code></td><td>보드 출력 → 문장 / 원본 정답 토큰 / teacher-forcing 채점</td></tr>
+<tr><td><code>scripts/calib2/</code>, <code>scripts/diag/</code>, <code>scripts/requant.sh</code></td><td>calib2 생성·massive 스캔 / 블록 단위 진단 / 재양자화</td></tr>
+<tr><td><code>scripts/leel_report.py</code>, <code>results/leel/</code></td><td>르엘 220문장 비교표와 원본·보드 응답 JSON</td></tr>
 <tr><td><code>work/chain/onnx/LNNa, LNNm/</code></td><td>층별 ONNX, calib, NB</td></tr>
 <tr><td><code>results/fp32_korean.md</code>, <code>README.md</code></td><td>FP32 결과 전문 / 이 보고서의 텍스트판</td></tr>
 </tbody></table></div>
@@ -415,6 +497,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div><dt>prefix cache</dt><dd>항상 같은 앞부분 토큰의 결과를 미리 FP32로 계산해 저장해 두는 것.</dd></div>
 <div><dt>teacher-forced 체인</dt><dd>정답 문장을 넣고 각 위치의 다음 토큰 예측을 원본과 비교하는 측정. 한 토큰씩 생성하는 것과 계산은 같지만 빠름.</dd></div>
 <div><dt>YaRN</dt><dd>긴 문맥용 위치 인코딩 변형. Kanana의 full attention 8층에서 cos/sin을 1.369배 키워 씁니다.</dd></div>
+<div><dt>massive activation</dt><dd>특정 토큰에서 일부 층의 출력이 평소의 수십 배(±600)로 튀는 현상. uint8 눈금으로는 담지 못해 잘립니다.</dd></div>
+<div><dt>teacher forcing (TF)</dt><dd>원본이 만든 문장을 그대로 넣고 위치마다 보드의 1순위 토큰이 원본과 같은지 세는 측정.</dd></div>
+<div><dt>lm_head</dt><dd>마지막 hidden을 어휘 128,263개 점수로 바꾸는 행렬곱. 보드에서는 ARM CPU가 계산합니다.</dd></div>
 <div><dt>QAT</dt><dd>양자화된 상태로 추가 학습해 오차에 적응시키는 방법.</dd></div>
 <div><dt>offKD</dt><dd>원본(교사)의 다음 토큰 분포를 양자화 모델(학생)이 따라가게 하는 지식 증류.</dd></div>
 </dl>

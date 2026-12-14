@@ -5,6 +5,11 @@
 **Severity**: blocks coherent text generation on any quantized NB
 **Related**: [[../techniques/smoothquant]], [[../decisions/uint8-vs-int16]], [[host-vs-device-drift]]
 
+## Update 2026-12-14 (Kanana, split ATT/MLP NB)
+- Cause: massive activations (±600) at specific tokens in MLP outputs.
+- Fix: calib2 with 288 samples that include those tokens, plus **every MLP in int16**. Per-block cos 1.0000; on the board, identical answers to FP32 rose 45 → 90/220.
+- Cost: NPU time per token roughly doubles. See [[../models/kanana-2-o-13b]].
+
 ## Summary
 
 Transformer activations (especially at attention softmax input and FFN gate output) contain outlier channels 5–50× larger than median values. Per-tensor uint8/int16 quantization sees these outliers as the max_value; the resulting scale forces all normal values into just a few bins, destroying rank order at the output logits.
