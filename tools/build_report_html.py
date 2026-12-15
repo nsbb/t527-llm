@@ -1,4 +1,4 @@
-"""EXPERIMENT_REPORT.md → EXPERIMENT_REPORT.html (표지 그래픽 + 본문 변환). 사용: python3 tools/build_report_html.py"""
+"""md 문서 → HTML (표지 그래픽 + 본문 변환). 사용: python3 tools/build_report_html.py [report|worklog]"""
 import html
 import re
 from pathlib import Path
@@ -6,7 +6,45 @@ from pathlib import Path
 import markdown
 
 ROOT = Path(__file__).resolve().parent.parent
-md = (ROOT / "EXPERIMENT_REPORT.md").read_text()
+import sys
+
+CFG = {
+    "report": dict(
+        md="EXPERIMENT_REPORT.md", out="EXPERIMENT_REPORT.html", title="T527 LLM 실험 보고서",
+        search="Allwinner T527 NPU에 한국어 소형 LLM을 올린 실험 보고서입니다. 실험 설계, 모델 선정, 19개 실험의 가설·방법·결과·논의·결정, 종합 결과와 한계를 담았습니다. 맨 위에 구성별 문장당 시간 막대와 진행 단계가 있고, 아래는 표가 많은 긴 문서입니다. 연구 보고서, 실험 노트, 엔지니어링 리포트.",
+        meta="실험 보고서 · 2026-07-15 ~ 2026-12-15 · T527 데브킷 실측",
+        h1="T527 NPU에서 한국어 LLM이 문장당 2.98초에 답한다: 0.5B 모델을 월패드 데이터로 미세조정한 구성",
+        lede="모델 전체를 NB 하나로 만드는 방식은 오차가 쌓여 실패했습니다. 층 단위 분할, 부분 int16, 다토큰 일괄 처리와 추측 검증, 그리고 작은 모델 SFT까지 열아홉 번의 실험 끝에 나온 결론입니다.",
+        hero="르엘 220문장, 보드 실측 문장당 시간",
+        bars=[("Kanana uint8, 시스템 프롬프트 없음", 39.3, "FP32와 같은 답 0/220"),
+              ("Kanana m16 (MLP int16)", 22.7, "같은 답 90/220 · TF 92.5%"),
+              ("Kanana uint8 + 시스템 프롬프트 v2", 11.8, "같은 답 45/220 · TF 86.9%"),
+              ("Kanana 4토큰 + 추측 검증", 9.7, "같은 답 82/220 · TF 91.2%"),
+              ("HCX 0.5B SFT, 4토큰 + 추측 검증", 2.98, "같은 답 194/220 · TF 99.3%")],
+        steps=[("7/15", "조사·계획", "공개 사례 0건, 검증 사다리"), ("7/16", "SmolLM2", "Acuity 축 버그 → FP32 32/32"),
+               ("7/20–8/11", "Qwen2.5 통 NB", "INT8 전용 확인, 오차 누적으로 한계"),
+               ("12/11", "Qwen3.5 → Kanana", "층 단위 분할 + host fp32"),
+               ("12/12–14", "Kanana 보드", "MLP int16, 4토큰 + 추측 검증"),
+               ("12/14", "HCX 0.5B + SFT", "문장당 2.98초, TF 99.3%")]),
+    "worklog": dict(
+        md="WORKLOG_2026-12-14.md", out="WORKLOG_2026-12-14.html", title="작업 기록 12월 14일",
+        search="2026년 12월 14일 하루 동안 T527 보드에서 Kanana 속도를 올리고, 후보 모델을 비교하고, HyperCLOVA X SEED 0.5B를 미세조정해 보드에 올린 작업 기록입니다. 결과표, 시간순 진행, 실패한 시도, 실수와 교훈, 갈림길마다의 판단 과정, 재현 명령을 담았습니다. 작업 일지, 엔지니어링 로그.",
+        meta="작업 기록 · 2026-12-14 · T527 데브킷 실측",
+        h1="하루 만에 문장당 22.7초에서 2.98초로: Kanana를 다듬다가 작은 HCX를 길들이는 쪽으로 방향을 바꾼 날",
+        lede="오전에는 Kanana 1.3B의 정밀도와 호출 방식을 바꿔 9.7초까지 줄였고, 오후에는 후보 모델을 비교한 뒤 HCX 0.5B를 미세조정해 보드에 올렸습니다. 무엇을 왜 골랐는지, 무엇이 안 됐는지, 어디서 실수했는지까지 적었습니다.",
+        hero="르엘 220문장, 보드 실측 문장당 시간 (이날 측정)",
+        bars=[("Kanana m16 (아침 기준)", 22.7, "TF 92.5% · 생성 1.23 tok/s"),
+              ("Kanana 4토큰 + 추측 검증", 9.7, "TF 91.2% · 생성 1.96 tok/s"),
+              ("HCX 0.5B SFT, 4토큰, 추측 없음", 4.82, "앞 40문장 · 생성 3.88 tok/s"),
+              ("HCX 0.5B SFT, 4토큰 + 추측 검증", 2.98, "TF 99.3% · 생성 8.03 tok/s")],
+        steps=[("오전", "uint8 vs int16, B1·B2", "m16 유지 결정"), ("오전", "16토큰 NB, 후보 5종", "호출 비용이 핵심, 작은 모델 탐색"),
+               ("14:31", "네 가지 동시 진행 지시", "17:00 마감, CPU·GPU·보드 병렬"),
+               ("14:40–15:40", "T=4 NB·실행기, HCX SFT v1·v2", "9.7초, 규칙 13→94%"),
+               ("15:40–16:45", "범위 패치, SFT v3·v4", "패치 실패, 숫자는 num_fix"),
+               ("17:00 이후", "HCX 보드 이식", "2.98초, TF 99.3%")]),
+}
+C = CFG[sys.argv[1] if len(sys.argv) > 1 else "report"]
+md = (ROOT / C["md"]).read_text()
 # 맨 위 제목과 메타 줄은 표지로 따로 그림
 body_md = md.split("\n---\n", 1)[1]
 body = markdown.markdown(body_md, extensions=["tables", "toc", "sane_lists"])
@@ -15,29 +53,20 @@ secs = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)
 NUM = re.compile(r"^[0-9]+\. ")
 nav = "".join('<a href="#%s">%s</a>' % (i, html.escape(NUM.sub("", t))) for i, t in secs)
 
-# 보드 실측 문장당 시간 (5장 종합 결과 표와 같은 값, 실행기 로그 220문장 평균)
-bars = [("Kanana uint8, 시스템 프롬프트 없음", 39.3, "FP32와 같은 답 0/220"),
-        ("Kanana m16 (MLP int16)", 22.7, "같은 답 90/220 · TF 92.5%"),
-        ("Kanana uint8 + 시스템 프롬프트 v2", 11.8, "같은 답 45/220 · TF 86.9%"),
-        ("Kanana 4토큰 + 추측 검증", 9.7, "같은 답 82/220 · TF 91.2%"),
-        ("HCX 0.5B SFT, 4토큰 + 추측 검증", 2.98, "같은 답 194/220 · TF 99.3%")]
+bars = C["bars"]
 mx = max(b[1] for b in bars)
 barh = "".join(
     f'<div class="br{" win" if i == len(bars) - 1 else ""}"><span class="bl">{n}</span>'
     f'<span class="bt"><span class="bf" style="width:{v / mx * 100:.1f}%"></span></span>'
     f'<span class="bv">{v:g}초</span><span class="bn">{note}</span></div>' for i, (n, v, note) in enumerate(bars))
 
-steps = [("7/15", "조사·계획", "공개 사례 0건, 검증 사다리"), ("7/16", "SmolLM2", "Acuity 축 버그 → FP32 32/32"),
-         ("7/20–8/11", "Qwen2.5 통 NB", "INT8 전용 확인, 오차 누적으로 한계"),
-         ("12/11", "Qwen3.5 → Kanana", "층 단위 분할 + host fp32"),
-         ("12/12–14", "Kanana 보드", "MLP int16, 4토큰 + 추측 검증"),
-         ("12/14", "HCX 0.5B + SFT", "문장당 2.98초, TF 99.3%")]
+steps = C["steps"]
 steph = "".join(f'<li><b>{d}</b><span class="sn">{n}</span><span class="sd">{t}</span></li>' for d, n, t in steps)
 
 page = f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>T527 LLM 실험 보고서</title>
-<meta name="claude:search" content="Allwinner T527 NPU에 한국어 소형 LLM을 올린 실험 보고서입니다. 실험 설계, 모델 선정, 19개 실험의 가설·방법·결과·논의·결정, 종합 결과와 한계를 담았습니다. 맨 위에 구성별 문장당 시간 막대와 진행 단계가 있고, 아래는 표가 많은 긴 문서입니다. 연구 보고서, 실험 노트, 엔지니어링 리포트.">
+<title>{C["title"]}</title>
+<meta name="claude:search" content="{C["search"]}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -94,12 +123,12 @@ footer{{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}}
 @media(max-width:600px){{table{{font-size:13px}}}}
 </style></head><body>
 <header class="band"><div class="w">
-<p class="meta">실험 보고서 · 2026-07-15 ~ 2026-12-15 · T527 데브킷 실측</p>
-<h1>T527 NPU에서 한국어 LLM이 문장당 2.98초에 답한다: 0.5B 모델을 월패드 데이터로 미세조정한 구성</h1>
-<p class="lede">모델 전체를 NB 하나로 만드는 방식은 오차가 쌓여 실패했습니다. 층 단위 분할, 부분 int16, 다토큰 일괄 처리와 추측 검증, 그리고 작은 모델 SFT까지 열아홉 번의 실험 끝에 나온 결론입니다.</p>
+<p class="meta">{C["meta"]}</p>
+<h1>{C["h1"]}</h1>
+<p class="lede">{C["lede"]}</p>
 </div></header>
 <section class="band hero"><div class="w">
-<h2>르엘 220문장, 보드 실측 문장당 시간</h2>
+<h2>{C["hero"]}</h2>
 <p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
 {barh}
 <div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
@@ -111,7 +140,7 @@ footer{{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}}
 <main class="band" style="padding-top:8px"><div class="w"><article>
 {body}
 </article></div></main>
-<footer class="band"><div class="w">원문: t527-llm/EXPERIMENT_REPORT.md · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
+<footer class="band"><div class="w">원문: t527-llm/{C["md"]} · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
 </body></html>"""
-(ROOT / "EXPERIMENT_REPORT.html").write_text(page)
-print("wrote", ROOT / "EXPERIMENT_REPORT.html", len(page), "bytes", len(secs), "sections")
+(ROOT / C["out"]).write_text(page)
+print("wrote", ROOT / C["out"], len(page), "bytes", len(secs), "sections")

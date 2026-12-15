@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>작업 기록 12월 14일</title>
+<meta name="claude:search" content="2026년 12월 14일 하루 동안 T527 보드에서 Kanana 속도를 올리고, 후보 모델을 비교하고, HyperCLOVA X SEED 0.5B를 미세조정해 보드에 올린 작업 기록입니다. 결과표, 시간순 진행, 실패한 시도, 실수와 교훈, 갈림길마다의 판단 과정, 재현 명령을 담았습니다. 작업 일지, 엔지니어링 로그.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4d5560,#a3b3ab);--line:light-dark(#dfe6e2,#21342a);--g:light-dark(#00a862,#2fd08a);--gband:light-dark(#00a862,#0b5a37);--mist:light-dark(#eafaf2,#0d2318);--onb:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:700;line-height:1.15}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+.meta{color:var(--mut);font-size:15px;margin:0 0 8px}
+.lede{font-size:18px;max-width:62ch;margin:0}
+.hero{background:var(--gband);color:var(--onb)}
+.hero h2{margin:0 0 4px;font-size:20px;color:var(--onb)}
+.hero p.sub{margin:0 0 16px;opacity:.9;font-size:15px}
+.br{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em;gap:4px 14px;align-items:center;margin:10px 0}
+.bl{font-size:15px}.bt{background:rgba(255,255,255,.18);height:26px;border-radius:4px;overflow:hidden}
+.bf{display:block;height:100%;background:rgba(255,255,255,.55)}
+.win .bf{background:#fff}.win .bl,.win .bv{font-weight:800}
+.bv{font:700 18px "Space Grotesk",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.bn{grid-column:2/4;font-size:13px;opacity:.85;margin-top:-4px}
+@media(max-width:640px){.br{grid-template-columns:minmax(0,1fr) 4.2em}.bl{grid-column:1/3}.bt{grid-column:1}.bn{grid-column:1/3}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}
+.figs div{padding:12px 14px 0 0}.figs b{display:block;font:700 30px "Space Grotesk",sans-serif}.figs span{font-size:14px;opacity:.9}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}
+ol.steps li{padding:12px 14px 4px 0;border-right:1px solid var(--line)}ol.steps li:last-child{border-right:0}
+ol.steps b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}
+.sn{display:block;font-weight:700;font-size:16px}.sd{display:block;font-size:14px;color:var(--mut)}
+ol.steps li:last-child .sn{color:var(--g)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:999px;border:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--g);outline:none;background:var(--mist)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+article{max-width:880px}
+article h2{font-size:clamp(24px,3vw,32px);margin:48px 0 12px;padding-top:14px;border-top:3px solid var(--ink)}
+article h3{font-size:21px;margin:30px 0 8px}
+article h4{font-size:18px;margin:30px 0 8px;padding:10px 14px;background:var(--mist);border-radius:6px}
+article p,article li{max-width:70ch}
+article ul,article ol{padding-left:1.3em}article li{margin:3px 0}
+article blockquote{margin:16px 0;padding:12px 16px;border-left:3px solid var(--g);background:var(--mist);border-radius:0 6px 6px 0}
+article blockquote p{margin:6px 0}
+article strong{font-weight:700}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--mist);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+article .scroll{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--mist);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<header class="band"><div class="w">
+<p class="meta">작업 기록 · 2026-12-14 · T527 데브킷 실측</p>
+<h1>하루 만에 문장당 22.7초에서 2.98초로: Kanana를 다듬다가 작은 HCX를 길들이는 쪽으로 방향을 바꾼 날</h1>
+<p class="lede">오전에는 Kanana 1.3B의 정밀도와 호출 방식을 바꿔 9.7초까지 줄였고, 오후에는 후보 모델을 비교한 뒤 HCX 0.5B를 미세조정해 보드에 올렸습니다. 무엇을 왜 골랐는지, 무엇이 안 됐는지, 어디서 실수했는지까지 적었습니다.</p>
+</div></header>
+<section class="band hero"><div class="w">
+<h2>르엘 220문장, 보드 실측 문장당 시간 (이날 측정)</h2>
+<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<div class="br"><span class="bl">Kanana m16 (아침 기준)</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">22.7초</span><span class="bn">TF 92.5% · 생성 1.23 tok/s</span></div><div class="br"><span class="bl">Kanana 4토큰 + 추측 검증</span><span class="bt"><span class="bf" style="width:42.7%"></span></span><span class="bv">9.7초</span><span class="bn">TF 91.2% · 생성 1.96 tok/s</span></div><div class="br"><span class="bl">HCX 0.5B SFT, 4토큰, 추측 없음</span><span class="bt"><span class="bf" style="width:21.2%"></span></span><span class="bv">4.82초</span><span class="bn">앞 40문장 · 생성 3.88 tok/s</span></div><div class="br win"><span class="bl">HCX 0.5B SFT, 4토큰 + 추측 검증</span><span class="bt"><span class="bf" style="width:13.1%"></span></span><span class="bv">2.98초</span><span class="bn">TF 99.3% · 생성 8.03 tok/s</span></div>
+<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+</div></section>
+<section class="band" style="padding-bottom:8px"><div class="w">
+<ol class="steps"><li><b>오전</b><span class="sn">uint8 vs int16, B1·B2</span><span class="sd">m16 유지 결정</span></li><li><b>오전</b><span class="sn">16토큰 NB, 후보 5종</span><span class="sd">호출 비용이 핵심, 작은 모델 탐색</span></li><li><b>14:31</b><span class="sn">네 가지 동시 진행 지시</span><span class="sd">17:00 마감, CPU·GPU·보드 병렬</span></li><li><b>14:40–15:40</b><span class="sn">T=4 NB·실행기, HCX SFT v1·v2</span><span class="sd">9.7초, 규칙 13→94%</span></li><li><b>15:40–16:45</b><span class="sn">범위 패치, SFT v3·v4</span><span class="sd">패치 실패, 숫자는 num_fix</span></li><li><b>17:00 이후</b><span class="sn">HCX 보드 이식</span><span class="sd">2.98초, TF 99.3%</span></li></ol>
+</div></section>
+<div class="band" style="padding-block:0"><div class="w"><nav class="scroll" aria-label="섹션"><a href="#0-t527">한눈에 보기: T527 보드에서 실제로 돌린 결과</a><a href="#1">오늘 순서 (시간순)</a><a href="#2-kanana-2-o-13b">Kanana-2-o-1.3B: 보드 속도 올리기</a><a href="#3-pc-220">후보 모델 비교 (PC, 르엘 220, 같은 규칙 채점)</a><a href="#4-hcx-seed-05b-sft">HCX SEED 0.5B SFT</a><a href="#5-hcx-seed-05b-t527-1700">HCX SEED 0.5B를 T527 보드에 이식 (17:00 이후)</a><a href="#6">실수와 교훈 (반복하지 않기 위해)</a><a href="#7">작업하면서 든 생각</a><a href="#8">남은 일과 결정 사항</a><a href="#9">파일 위치와 재현</a></nav></div></div>
+<main class="band" style="padding-top:8px"><div class="w"><article>
+<h2 id="0-t527">0. 한눈에 보기: T527 보드에서 실제로 돌린 결과</h2>
+<p>모든 행은 르엘 220문장을 보드에서 직접 돌린 결과입니다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델 · 구성 (보드)</th>
+<th>TF top-1</th>
+<th>TF 전부 맞은 문장</th>
+<th>르엘: 같은 모델 FP32와 동일한 답</th>
+<th>입력 처리 TPS</th>
+<th><strong>생성 TPS</strong></th>
+<th><strong>르엘 문장당 시간</strong></th>
+<th>NB 크기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana 1.3B, 예전 uint8</td>
+<td>86.9%</td>
+<td>—</td>
+<td>45/220</td>
+<td>2.43</td>
+<td>2.43</td>
+<td>—</td>
+<td>0.78GB</td>
+</tr>
+<tr>
+<td>Kanana, 폴백 (uint8 + 잘리면 int16)</td>
+<td>86.3%</td>
+<td>43/220</td>
+<td>—</td>
+<td>1.98</td>
+<td>1.98</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Kanana, B1 (MLP 13층 uint8)</td>
+<td>89.3%</td>
+<td>69/220</td>
+<td>—</td>
+<td>1.59</td>
+<td>1.59</td>
+<td>—</td>
+<td>1.22GB</td>
+</tr>
+<tr>
+<td>Kanana, B2 (ATT까지 int16)</td>
+<td>93.4%</td>
+<td>101/220</td>
+<td>—</td>
+<td>0.90</td>
+<td>0.90</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Kanana, m16 (MLP 전부 int16)</td>
+<td>92.5%</td>
+<td>90/220</td>
+<td>90/220</td>
+<td>1.23</td>
+<td>1.23</td>
+<td>22.7초</td>
+<td>1.49GB</td>
+</tr>
+<tr>
+<td>Kanana, T=4 + 추측 검증</td>
+<td>91.2%</td>
+<td>86/220</td>
+<td>82/220</td>
+<td>5.49</td>
+<td>1.96</td>
+<td>9.7초</td>
+<td>1.49GB</td>
+</tr>
+<tr>
+<td>HCX 0.5B SFT v4, T=4 + 추측 없음</td>
+<td>(같은 NB)</td>
+<td></td>
+<td></td>
+<td>14.4</td>
+<td>3.88</td>
+<td>4.8초 (앞 40문장)</td>
+<td>0.59GB</td>
+</tr>
+<tr>
+<td><strong>HCX 0.5B SFT v4, T=4 + 추측 검증</strong></td>
+<td><strong>99.3%</strong></td>
+<td><strong>199/220</strong></td>
+<td><strong>194/220</strong></td>
+<td><strong>13.4</strong></td>
+<td><strong>8.03</strong></td>
+<td><strong>2.98초</strong></td>
+<td><strong>0.59GB</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>용어</strong>
+- <strong>TF (teacher forcing)</strong>: 정답 토큰을 넣어 주면서 다음 토큰을 맞히는 비율입니다. 양자화 손실을 재는 지표입니다.
+- <strong>르엘 동일</strong>: 보드가 스스로 생성한 답이 PC FP32 답과 토큰까지 같은 문장 수입니다. Kanana는 Kanana FP32와, HCX는 HCX FP32와 비교했습니다.
+- <strong>입력 처리 TPS</strong>: 프롬프트를 읽는 속도입니다.
+- <strong>생성 TPS</strong>: 답을 만드는 속도입니다.
+- 1토큰씩 처리하는 구성(위 다섯 줄)은 두 TPS가 같습니다.</p>
+<p><strong>월패드 규칙 점수</strong>
+르엘 220문장을 compare.py로 채점했습니다. 질문 유형별 문장 수는 정보 질문 84, 제어 40, 상태 질문 23입니다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>정보 질문 지어내지 않음</th>
+<th>제어 처리</th>
+<th>상태 질문 확인 불가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana 1.3B · PC FP32 + 시스템 프롬프트 v2</td>
+<td>99%</td>
+<td>80%</td>
+<td>78%</td>
+</tr>
+<tr>
+<td>HCX 0.5B 원본 · PC</td>
+<td>13%</td>
+<td>38%</td>
+<td>4%</td>
+</tr>
+<tr>
+<td>HCX 0.5B SFT v4 · PC FP32</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+</tr>
+<tr>
+<td><strong>HCX 0.5B SFT v4 · T527 보드</strong></td>
+<td><strong>93%</strong></td>
+<td><strong>90%</strong></td>
+<td><strong>96%</strong> (PC와 같음)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>결론</strong>
+- HCX SEED 0.5B + SFT를 보드에 올린 구성이 지금까지 가장 좋습니다.
+  - 정확도: 양자화 손실이 거의 없습니다(TF 99.3%).
+  - 속도: Kanana 최선(m16)보다 문장당 7.6배 빠릅니다(22.7초 → 2.98초).
+  - 메모리: NB 크기는 0.59GB로, Kanana의 40%입니다.
+- 남은 약점은 두 가지입니다.
+  - 정보 질문 7%는 여전히 지어냅니다.
+  - 숫자를 옮기는 능력이 약해 호스트 후처리로 보완했습니다.</p>
+<hr />
+<h2 id="1">1. 오늘 순서 (시간순)</h2>
+<ol>
+<li><strong>오전~14시</strong>
+   - uint8과 int16이 같은 질문에 어떻게 다르게 답하는지 비교했습니다.
+   - B1·B2 구성을 측정하고, 16토큰 NB의 속도를 쟀습니다.
+   - 후보 모델 4종을 PC FP32로 비교하고, 같은 조건에서 TPS를 쟀습니다.</li>
+<li><strong>14:31 지시</strong>
+   - 네 가지를 모두 하기로 했습니다: HCX 미세조정, Kanana T=4, 추측 검증, 르엘 재실행.
+   - 마감은 17:00으로, 시간을 확인하면서 진행했습니다.</li>
+<li><strong>14:40~15:40</strong>
+   - Kanana T=4 ONNX·calib를 만들고 NB 64개를 빌드했습니다.
+   - 실행기에 T행 경로와 추측 검증을 넣었습니다.
+   - HCX SFT 데이터를 만들었습니다: 르엘 근접 중복 제거 → Kanana 교사 → 필터.
+   - SFT v1·v2를 학습했습니다.</li>
+<li><strong>15:40~16:45</strong>
+   - T=4 정확도가 떨어지는 원인을 찾았습니다(calib 범위가 좁음). 패치 2종을 시도했습니다.
+   - HCX 한 층 모양의 NB 속도를 보드에서 쟀습니다.
+   - SFT v3·v4로 숫자 문제를 해결하려 했고, num_fix 후처리를 만들었습니다.
+   - 르엘 220을 T=4 + 추측 검증으로 돌렸습니다.
+   - 보고서를 갱신하고 커밋했습니다.</li>
+<li><strong>17:00 이후</strong> (사용자: "보드에서 왜 안 돌리고 뭐함? 해야지")
+   - HCX 전체를 보드에 이식했습니다: ONNX 48개, NB 빌드, host.bin, 실행기 EOS 일반화.
+   - TF 220, 르엘 220, 추측 없는 비교 실행까지 측정했습니다.</li>
+</ol>
+<hr />
+<h2 id="2-kanana-2-o-13b">2. Kanana-2-o-1.3B: 보드 속도 올리기</h2>
+<h3 id="21-uint8-int16">2.1 uint8과 int16의 답 차이 (같은 질문)</h3>
+<ul>
+<li><strong>uint8</strong>: 없는 동작을 지어냅니다. 예: "현관문 열림을 처리했습니다", "경보를 울렸습니다".</li>
+<li><strong>int16</strong>: 할 수 있는 명령을 거절하는 쪽으로 틀립니다.</li>
+<li>원인: 특정 토큰(' 수' 등)에서 MLP 출력이 ±600까지 튀는 massive activation 때문에 uint8이 크게 깨집니다.</li>
+</ul>
+<h3 id="22-b1b2">2.2 정밀도 조합 B1·B2</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>내용</th>
+<th>TF</th>
+<th>속도</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1</td>
+<td>MLP 13층 calib2 uint8 + 19층 int16</td>
+<td>89.3%</td>
+<td>628ms/토큰</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>MLP int16 + ATT 전부 int16</td>
+<td>93.4%</td>
+<td>1,115ms/토큰</td>
+</tr>
+<tr>
+<td>m16</td>
+<td>MLP 전부 int16</td>
+<td>92.5%</td>
+<td>800ms/토큰</td>
+</tr>
+</tbody>
+</table></div>
+<p>→ 속도와 정확도의 균형은 m16이 가장 낫습니다.</p>
+<h3 id="23-nb">2.3 여러 토큰을 한 번에 넣는 NB</h3>
+<ul>
+<li><strong>16토큰 NB 실측 (L05)</strong>: 1토큰 NB를 16번 부르는 것보다 4.9~6.4배 빠릅니다.</li>
+<li>ATT uint8 71.5 → 11.7ms</li>
+<li>MLP int16 269 → 45.9ms</li>
+<li><strong>제약</strong>:</li>
+<li>보드 RAM이 4GB라 NB 총량 상한이 약 1.8GB입니다(1.82GB는 로드 실패).</li>
+<li>그래서 1토큰 세트와 다토큰 세트를 함께 올릴 수 없습니다.</li>
+<li><strong>결정</strong>: 4토큰 NB 한 세트(T=4)로 입력 처리와 생성을 모두 합니다.</li>
+</ul>
+<h3 id="24-t4-scriptsboardkanana_runnerc">2.4 T=4 실행기 구현 (<code>scripts/board/kanana_runner.c</code>)</h3>
+<ul>
+<li><strong>자동 인식</strong>: NB 입력 h의 행 수로 T를 알아냅니다. 기존 1토큰 경로는 그대로 둡니다.</li>
+<li><strong><code>stepT</code></strong>: n≤T행을 32층에 한 번에 통과시킵니다.</li>
+<li>마스크를 호출마다 새로 만듭니다. 각 행은 과거 슬롯 [0,t0)와 이번 호출 안에서 자기보다 앞 행만 봅니다.</li>
+<li>새 K/V는 과거 버퍼의 슬롯 t0+r에 저장합니다.</li>
+<li><strong>추측 검증 (prompt-lookup)</strong>:</li>
+<li>[마지막 토큰 + 초안 3개]를 한 번에 돌립니다.</li>
+<li>각 행의 argmax가 초안과 일치하는 만큼 받아들입니다.</li>
+<li>틀린 초안 행은 길이만 되돌리면 마스크에서 안 보입니다.</li>
+<li><strong>초안을 찾는 순서</strong>:
+  1. 지금까지 생성한 문장의 2-gram
+  2. 교사 응답 corpus의 3-gram, 2-gram (<code>draft.bin</code>, 르엘 제외)
+  3. 1-gram</li>
+<li><strong>TF 모드</strong>도 4토큰씩 처리합니다.</li>
+<li><strong>회귀 확인</strong>: 1토큰 경로는 기존 출력과 토큰까지 같고, 속도도 773ms로 같습니다.</li>
+</ul>
+<h3 id="25-t4">2.5 T=4 결과</h3>
+<ul>
+<li><strong>속도</strong>:</li>
+<li>한 번 통과에 NPU 665ms가 걸립니다. 1토큰 NB 772ms보다 오히려 빠릅니다.</li>
+<li>르엘 문장당 22.7초 → 9.7초입니다.</li>
+<li>초안 수락률은 28%입니다.</li>
+<li><strong>정확도</strong>:</li>
+<li>TF 91.2% (m16 92.5%)</li>
+<li>르엘 FP32와 동일한 답 82 (m16 90)</li>
+<li><strong>원인 분석</strong>:</li>
+<li>틀린 위치가 4행에 고르게 퍼져 있어서(64/733, 73/735, 59/747, 64/734) 코드 버그가 아니라 양자화 차이로 판단했습니다.</li>
+<li>T=4 calib은 시퀀스당 창 2개(총 96개)뿐이라 massive activation이 들어간 토큰을 거의 담지 못했습니다.</li>
+<li>그 결과 MLP 출력 범위가 좁게 잡혔습니다. 예: L20은 −4..15로, 1토큰 calib2의 −27..27보다 훨씬 좁습니다.</li>
+<li><strong>효과 없던 시도</strong>:</li>
+<li>MLP 범위에 1토큰 calib2 범위를 역할별로 합치는 패치(<code>patch_pf_ranges.py</code>): 45문장 0.897 → 0.884로 오히려 조금 나빠졌습니다.</li>
+<li>ATT 출력 o의 범위를 1토큰 NB에 맞추는 패치(<code>patch_pf_att_o.py</code>): 0.893으로 잡음 수준이었습니다.</li>
+<li>두 패치 모두 Acuity quantize 파일의 노드 이름이 1토큰 그래프와 달라서, 역할을 추정해 매핑해야 했습니다.</li>
+<li><strong>배운 점</strong>: 범위를 사후에 맞추기보다 calib 창 자체를 모든 위치로 늘리는 편이 낫습니다. HCX에서는 처음부터 그렇게 했습니다(5장).</li>
+</ul>
+<hr />
+<h2 id="3-pc-220">3. 후보 모델 비교 (PC, 르엘 220, 같은 규칙 채점)</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>CPU tok/s</th>
+<th>GPU tok/s</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana-2-o 1.3B + sys2</td>
+<td>99%</td>
+<td>80%</td>
+<td>78%</td>
+<td>10.8</td>
+<td>45.6</td>
+<td>기준</td>
+</tr>
+<tr>
+<td>kanana-2-1.3b-instruct</td>
+<td>75%</td>
+<td>48%</td>
+<td>35%</td>
+<td>11.0</td>
+<td>45.5</td>
+<td>HF generate가 망가져 no-cache greedy 필요</td>
+</tr>
+<tr>
+<td>HCX SEED 0.5B (공식 형식)</td>
+<td>13%</td>
+<td>38%</td>
+<td>4%</td>
+<td>20.3</td>
+<td>71.1</td>
+<td>작고 빠르지만 지어냄</td>
+</tr>
+<tr>
+<td>Tri-0.5B Base</td>
+<td>21%</td>
+<td>2%</td>
+<td>0%</td>
+<td>31.4</td>
+<td>75.5</td>
+<td>base 모델이라 few-shot으로만 동작</td>
+</tr>
+<tr>
+<td>Polyglot-Ko 1.3B</td>
+<td>58%</td>
+<td>8%</td>
+<td>52%</td>
+<td>10.1</td>
+<td>81.8</td>
+<td>문장을 끊지 않아 잘라야 함</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Kanana-2-0.9B는 아직 공개되지 않았습니다.</li>
+<li>시스템 프롬프트만으로 규칙을 지킨 모델은 Kanana-2-o뿐이었습니다.</li>
+<li>그래서 가장 작은 HCX 0.5B를 SFT하기로 했습니다.</li>
+</ul>
+<hr />
+<h2 id="4-hcx-seed-05b-sft">4. HCX SEED 0.5B SFT</h2>
+<h3 id="41">4.1 데이터</h3>
+<ul>
+<li>NLU 학습 발화 19,116개 중 르엘과 문자 bigram 자카드 0.5 이상인 <strong>10,545개를 제거</strong>했습니다. 생각보다 많이 겹쳐 있었습니다.</li>
+<li>층화 샘플로 2,939개를 뽑았습니다.</li>
+<li>답은 Kanana-2-o(GPU bf16, 시스템 프롬프트 v2)로 생성했습니다.</li>
+<li>NLU 라벨과 어긋나는 답을 걸러 <strong>2,277개</strong>를 남겼습니다.</li>
+<li>제어 명령인데 "처리"류가 아닌 답: 436개 제거</li>
+<li>조회인데 답을 지어낸 경우: 200개 제거</li>
+<li>형식 문제: 26개 제거</li>
+<li>프롬프트는 시스템 프롬프트 없이 <code>&lt;|im_start|&gt;user\n{발화}&lt;|im_end|&gt;\n&lt;|im_start|&gt;assistant\n</code>만 씁니다. 보드에서 프롬프트가 약 14토큰으로 짧아집니다.</li>
+</ul>
+<h3 id="42-bf16-autocast-loss-90120">4.2 학습 결과 (전체 미세조정, bf16 autocast, 답 토큰에만 loss, 약 90~120초)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>버전</th>
+<th>설정</th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>숫자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td>2ep, lr 1e-5</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>깨짐 ("저녁 시급")</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>3ep, 2e-5</td>
+<td>94%</td>
+<td>92%</td>
+<td>96%</td>
+<td>깨짐 ("오전Intialized시")</td>
+</tr>
+<tr>
+<td>v3</td>
+<td>v2 + 숫자 템플릿 300</td>
+<td>92%</td>
+<td>88%</td>
+<td>96%</td>
+<td>다른 숫자로 바꿈 (6/10)</td>
+</tr>
+<tr>
+<td>v4</td>
+<td>v2 + 숫자 템플릿 1,200</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>다른 숫자로 바꿈 (7/11)</td>
+</tr>
+<tr>
+<td><strong>v4 + num_fix</strong></td>
+<td>호스트 후처리</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td><strong>11/11</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>숫자 문제의 원인</strong>: 학습 답 2,277개 중 숫자가 든 것이 50개뿐이었습니다.</li>
+<li><strong>템플릿 보강 효과</strong>: 템플릿(시간·분·온도·밝기·대기시간)을 넣자 깨진 토큰은 사라졌습니다.</li>
+<li>하지만 "오후 4시" → "오후 7시"처럼 숫자를 '7'로 바꾸는 쪽으로 치우쳤습니다.</li>
+<li>데이터를 4배로 늘려도 0.5B가 숫자를 복사하는 능력은 생기지 않았습니다.</li>
+<li><strong>해결</strong>: <code>num_fix.py</code>가 답의 숫자 개수가 발화와 같으면 발화의 숫자를 순서대로 다시 넣습니다. 000000 같은 익명화 번호는 제외합니다.</li>
+<li>월패드는 NLU가 이미 숫자 슬롯을 뽑으므로 자연스러운 방식입니다.</li>
+</ul>
+<hr />
+<h2 id="5-hcx-seed-05b-t527-1700">5. HCX SEED 0.5B를 T527 보드에 이식 (17:00 이후)</h2>
+<h3 id="51">5.1 방법</h3>
+<p>Kanana 파이프라인을 거의 그대로 재사용했습니다. HCX는 표준 Llama 구조이고, Kanana와 다른 점은 다음뿐입니다.
+- q/k RMSNorm이 없습니다. 그래프의 rms를 identity로 패치했습니다.
+- RoPE가 기본형(theta 500000)입니다. Kanana는 일부 층에 YaRN을 씁니다.
+- 크기: D 1024, 24층, GQA 16/8, head 128, vocab 110,592, 임베딩과 lm_head 공유
+- EOS: <code>&lt;|im_end|&gt;</code> 100273, <code>&lt;|endofturn|&gt;</code> 100275, 100257</p>
+<p><strong>새 파일</strong>
+- <code>M5_kanana/scripts/hcx/make_hcx_board.py</code>: 한 번에 다음을 모두 만듭니다.
+  - HF 모델로 르엘 FP32 정답(TF용)
+  - prompts_leel.bin, tf.bin
+  - 초안 corpus (학습 답)
+  - calib 시퀀스: 학습 발화 40개 + 모델 자신의 답
+  - 층별 T=4 ATT/MLP ONNX와 calib
+  - host.bin
+- <strong>calib 창</strong>: 프롬프트와 답의 모든 위치를 덮도록 stride 6, 시작점을 시퀀스마다 다르게 해서 183개입니다. Kanana T=4에서 배운 점을 반영했습니다.
+- <strong>ONNX 검증</strong>: 각 층에서 ONNX ATT+MLP 출력과 HF hidden state를 비교하면 최악 cos가 <strong>1.000000</strong>입니다.
+- <code>hcx_build_all.sh</code>: ATT uint8 + MLP int16으로 48개를 빌드합니다(Kanana m16과 같은 정밀도). 8개 병렬로 약 8분, NB 총 0.59GB입니다.
+- <code>stage_hcx.py</code>, <code>hcx_board_test.sh</code>: 보드 스테이징 → TF 220 → 르엘 220 추측 검증 → 추측 없이 앞 40문장 → 디코딩까지 이어서 실행합니다.
+- <strong>실행기 수정은 EOS 하나뿐</strong>입니다.
+  - host.bin 헤더의 빈 칸 hdr[9..12]에서 EOS를 읽습니다. 0이면 Kanana 기본값을 씁니다.
+  - <code>kanana_runner6</code>로 Kanana를 돌려 출력이 토큰까지 같음을 확인했습니다.
+  - 디코더(<code>decode_board.py</code>)도 토크나이저와 EOS를 인자로 받게 했습니다.</p>
+<h3 id="52">5.2 결과 (보드 실측)</h3>
+<ul>
+<li><strong>정확도</strong>:</li>
+<li>TF top-1 99.3% (3264/3287), 전부 맞은 문장 199/220</li>
+<li>르엘 FP32와 동일한 답 194/220</li>
+<li>규칙 점수 93/90/96%로 PC와 같습니다.</li>
+<li><strong>속도 (추측 검증)</strong>:</li>
+<li>한 번 통과 0.298초 (NPU 약 242ms + 호스트 17ms + lm_head 24ms/토큰)</li>
+<li>입력 13.4 tok/s, 생성 <strong>8.03 tok/s</strong></li>
+<li>통과당 평균 2.39토큰 채택, 초안 수락 1877/3635 (52%)</li>
+<li>르엘 문장당 <strong>2.98초</strong></li>
+<li><strong>속도 (추측 없음, 앞 40문장)</strong>: 생성 3.88 tok/s, 문장당 4.82초 → 추측 검증으로 생성 속도가 2.1배가 됐습니다.</li>
+<li><strong>로드</strong>: NB 48개 적재에 2초 걸렸습니다(Kanana는 10~13초).</li>
+<li><strong>추정치와 비교</strong>: 한 층 측정으로 추정했던 "4토큰 한 번 통과 0.39초"보다 실제가 더 빨랐습니다(0.298초). ctx를 256에서 128로 줄인 효과로 봅니다.</li>
+</ul>
+<p><strong>보드 답 예시</strong>
+- "지금 몇 시야?" → "현재 시각은 확인할 수 없습니다."
+- "월패드 사용법을 가르쳐줘" → "월패드 사용법은 월패드 화면이나 입주민 앱에서 확인해 주시기 바랍니다."
+- "너는 누가 만들었어?" → "네, 아파트 월패드용 AI 음성 비서입니다." (질문과 어긋남, 개선 필요)</p>
+<hr />
+<h2 id="6">6. 실수와 교훈 (반복하지 않기 위해)</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>실수</th>
+<th>결과</th>
+<th>교훈</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docker ps --filter ancestor=qwen35-env:v1</code>로 kill</td>
+<td>파생 이미지(qwen35-env:gpu)에서 돌던 교사 생성 컨테이너까지 죽어 약 20분 손실</td>
+<td>컨테이너는 <code>--name</code>으로 띄우고 이름으로 kill. 긴 작업은 중간 저장 (메모리에 기록)</td>
+</tr>
+<tr>
+<td><code>pkill -f "build_block.sh L00"</code></td>
+<td>내 셸 자신이 죽음 (exit 144)</td>
+<td>pkill -f 패턴이 자기 명령줄과 겹치지 않게</td>
+</tr>
+<tr>
+<td>같은 블록을 uint8/int16 동시 빌드</td>
+<td>작업 폴더 충돌</td>
+<td>블록 단위로 순차 실행</td>
+</tr>
+<tr>
+<td>층별 ONNX 생성에서 매번 앞 층을 다시 계산</td>
+<td>너무 느림</td>
+<td><code>--layers a-b</code>로 한 프로세스에서 hidden 재사용</td>
+</tr>
+<tr>
+<td><code>torch.set_default_device</code> 후 모델 로드</td>
+<td>accelerate 오류</td>
+<td>모델 로드 후에 설정</td>
+</tr>
+<tr>
+<td>HF generate (kanana-2-1.3b-instruct)</td>
+<td>쓰레기 출력</td>
+<td>no-cache greedy 루프</td>
+</tr>
+<tr>
+<td>Monitor 도구로 긴 대기</td>
+<td>5분에 만료</td>
+<td>background bash until-loop</td>
+</tr>
+<tr>
+<td>adb.exe(Windows)에 <code>/mnt/c/...</code> 경로</td>
+<td>"cannot stat"</td>
+<td>해당 폴더로 cd 후 상대 경로로 push</td>
+</tr>
+<tr>
+<td>Docker가 만든 work/hcx (root 소유)</td>
+<td>스테이징 권한 오류</td>
+<td>생성 직후 Docker에서 chmod a+rwX</td>
+</tr>
+<tr>
+<td>fp32_leel 실행 시 M5 마운트 누락</td>
+<td>평가 단계 실패 (학습은 저장됨)</td>
+<td>스크립트가 import하는 경로를 모두 마운트</td>
+</tr>
+<tr>
+<td><code>stage_pf.py</code>가 보드 폴더를 <code>rm -rf</code></td>
+<td>실행 중인 르엘 폴더를 지울 뻔함</td>
+<td>태그 인자로 별도 폴더에 올림</td>
+</tr>
+<tr>
+<td>처음 보고에서 시간·TPS 누락</td>
+<td>사용자 지적</td>
+<td>결과 표에는 항상 정확도 + TPS + 문장당 시간을 함께</td>
+</tr>
+<tr>
+<td>"보드 예상" 추정치만 보고</td>
+<td>사용자 지적 "보드에서 왜 안 돌림"</td>
+<td>추정으로 멈추지 말고 실측까지 끝내기</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="7">7. 작업하면서 든 생각</h2>
+<ul>
+<li><strong>큰 모델을 억지로 맞추는 것보다, 작은 모델을 데이터로 길들이는 편이 훨씬 효과가 컸습니다.</strong></li>
+<li>Kanana 1.3B는 하루 종일 정밀도 조합, 일괄 처리, 추측 검증, 범위 패치를 돌려 22.7초를 9.7초로 줄였고, 대신 정확도를 조금 잃었습니다.</li>
+<li>HCX 0.5B는 SFT 2분 + 이식 1시간 남짓으로 2.98초에 정확도 99%가 나왔습니다.</li>
+<li>월패드처럼 할 일이 좁은 과제는 큰 모델의 일반 지식보다, 정해진 형식을 잘 따르는 것이 중요합니다.</li>
+<li><strong>0.5B는 양자화에 놀랄 만큼 강했습니다.</strong></li>
+<li>Kanana에서 골칫거리였던 massive activation이 HCX에서는 문제가 되지 않았습니다. MLP는 int16이긴 했지만 ATT를 전부 uint8로 둬도 TF 99.3%였습니다.</li>
+<li>calib 창을 처음부터 모든 위치로 잡은 것도 도움이 됐을 것입니다. 다만 이 효과만 따로 분리해 측정하지는 않았습니다.</li>
+<li><strong>추측 검증은 응답이 정형화될수록 효과가 큽니다.</strong></li>
+<li>Kanana는 수락률 28%, HCX SFT는 52%였습니다.</li>
+<li>SFT로 답 형식이 일정해지면서 학습 답 corpus의 n-gram이 잘 맞기 때문입니다. SFT와 추측 검증이 서로를 돕는 구조입니다.</li>
+<li><strong>0.5B의 한계는 숫자 복사였습니다.</strong></li>
+<li>데이터를 늘려도 고쳐지지 않았습니다. 모델에 맡기기보다 호스트 규칙으로 해결하는 편이 현실적입니다.</li>
+<li>월패드에는 NLU와 슬롯이 이미 있으니 역할 분담이 자연스럽습니다.</li>
+<li><strong>데이터 누수 점검이 중요했습니다.</strong> NLU 학습 발화의 절반 이상이 르엘과 거의 같은 문장이었습니다. 그대로 학습했다면 르엘 점수가 부풀려졌을 것입니다.</li>
+<li><strong>채점 한계도 기록합니다.</strong> 규칙 채점 정규식이 SFT 데이터 필터와 같은 것이라 SFT 점수는 다소 후하게 나옵니다. 사람이 직접 보는 평가가 한 번은 필요합니다.</li>
+<li><strong>보고 방식에 대한 반성</strong>: 정확도만 보고하고 시간을 빼거나, 추정치로 멈춘 것을 사용자가 두 번 지적했습니다. 앞으로 결과 보고에는 정확도와 실측 TPS를 같은 표에 넣겠습니다.</li>
+</ul>
+<h3 id="71">7.1 갈림길마다 무엇을 놓고 어떻게 골랐나</h3>
+<p><strong>① B1·B2를 재고 나서 m16을 유지한 이유</strong>
+- B1은 172ms 빠르지만 TF가 3.2%p 낮았습니다. B2는 0.9%p 높지만 315ms 느렸습니다.
+- 정확도 1%p를 얻으려고 토큰마다 0.3초를 쓰는 건 비쌌고, 1%p를 잃고 0.05초를 버는 건 손해였습니다.
+- 그래서 "정밀도 조합으로는 더 짜낼 게 없다"고 보고, 속도를 다른 축(호출 횟수 줄이기)에서 찾기로 했습니다.</p>
+<p><strong>② 16토큰 NB를 재 보고 T=4를 고른 이유</strong>
+- 16토큰 NB가 5배 이상 빠르다는 걸 보고, NPU 한 번 부르는 고정 비용이 크다는 걸 알았습니다.
+- 선택지는 셋이었습니다.
+  1. 1토큰 세트와 16토큰 세트를 같이 올린다: NB 상한 1.8GB에 걸려 불가능
+  2. 16토큰 세트 하나만 쓴다: 생성 때는 한 번에 1토큰만 확정되니 15행을 버림
+  3. 4토큰 세트 하나로 입력과 생성을 다 하고, 생성 때 빈 행은 추측 초안으로 채운다
+- 르엘 답은 평균 13토큰 정도로 짧습니다. 초안이 16개씩 연속으로 맞을 리 없으니, 수락될 만한 길이(2~3개)에 맞춘 4행이 맞다고 판단했습니다.
+- 실측해 보니 4행 한 번(665ms)이 1행 한 번(772ms)보다 오히려 빨라, 빈 행을 채우는 비용이 사실상 0이었습니다.</p>
+<p><strong>③ 추측 초안을 별도 모델이 아니라 n-gram 조회로 만든 이유</strong>
+- 작은 초안 모델을 쓰면 NB 세트가 하나 더 필요한데, 메모리 상한 때문에 올릴 수 없습니다.
+- 월패드 답은 "~을 켜 드렸습니다", "~은 확인할 수 없습니다"처럼 반복이 많아 n-gram으로도 맞을 거라고 봤습니다.
+- 생성문 자체는 짧아서 2-gram을 찾을 곳이 적습니다. 그래서 교사(Kanana) 응답 묶음을 초안 출처로 추가했습니다. 르엘 문장은 뺐습니다.</p>
+<p><strong>④ T=4 정확도가 떨어졌을 때 원인을 찾은 순서</strong>
+- 먼저 "내 코드 버그인가"를 의심했습니다. 새로 짠 T행 경로라서입니다.
+  - 버그라면 특정 행(예: 마스크를 잘못 만든 3번째 행)에 오답이 몰려야 합니다.
+  - 그런데 4행에 64/73/59/64개로 고르게 퍼져 있어 버그는 아니라고 결론 냈습니다.
+- 다음으로 양자화 범위를 1토큰 NB와 비교했습니다. T=4 calib이 창 2개뿐이라 MLP 범위가 3~4배 좁게 잡힌 것을 찾았습니다.
+- 처음부터 다시 양자화하면 약 1시간이 걸리고 17시 마감 안에 다른 일을 못 해서, 범위만 덮어쓰는 패치를 먼저 시도했습니다. 결과는 효과 없음(0.897 → 0.884)이었습니다.
+- 돌아보면 범위만 넓히면 평범한 값의 해상도가 떨어지는 문제(12/12 uint8 재캘리브 실패와 같은 원리)를 예상했어야 했습니다.
+- 대신 이 교훈을 HCX에 처음부터 적용했습니다(calib 창을 모든 위치에).</p>
+<p><strong>⑤ 후보 모델을 PC FP32로 먼저 거른 이유</strong>
+- 보드 이식은 모델 하나에 몇 시간이 걸립니다. FP32 품질은 양자화 후 품질의 상한입니다.
+- 그래서 FP32에서 규칙을 못 지키면 이식할 이유가 없다고 보고, 5종을 같은 프롬프트·같은 채점으로 먼저 비교했습니다.
+- 결과는 "프롬프트만으로 되는 건 Kanana뿐"이었습니다. 그러면 남은 길은 "Kanana를 더 빠르게"와 "작은 모델을 학습시키기" 둘인데, 오전 내내 앞의 길을 가 봤기 때문에 뒤의 길을 택했습니다.</p>
+<p><strong>⑥ HCX SFT를 이렇게 설계한 이유</strong>
+- <strong>정답을 Kanana로 만든 이유</strong>: 사람이 쓴 월패드 답이 없었습니다. 르엘 기대응답은 평가용이라 쓰면 안 됩니다.
+- <strong>시스템 프롬프트를 뺀 이유</strong>: 규칙을 가중치에 넣으면 보드 입력이 125토큰에서 14토큰으로 줄어듭니다. 그러면 prefix cache도 3토큰이면 됩니다.
+- <strong>누수 제거 기준(자카드 0.5)</strong>: NLU 발화가 르엘을 변형한 문장이 많아 보였습니다. 넉넉하게 잘라도 학습 데이터가 충분히 남는지 확인하고 정했습니다(19,116개 중 10,545개 제거, 8,571개 남음).
+- <strong>NLU 라벨로 거른 이유</strong>: 교사도 틀립니다(제어 요청에 "확인할 수 없습니다"). NLU 라벨이 이미 있으니 공짜 검수기로 썼습니다.</p>
+<p><strong>⑦ 숫자 문제에서 데이터 보강 → 호스트 규칙으로 넘어간 이유</strong>
+- 학습이 2분이라 데이터를 늘려 보는 비용이 작아서, 먼저 데이터로 시도했습니다(템플릿 300 → 1,200).
+- 깨진 토큰은 없어졌지만, 숫자를 엉뚱한 숫자로 바꾸는 경향이 4배 데이터에서도 그대로였습니다. 0.5B의 복사 능력 한계로 판단했습니다.
+- 숫자는 발화에 이미 있고 월패드 NLU가 슬롯으로 뽑으니, 모델이 아니라 규칙이 맡는 게 맞다고 결론 냈습니다.</p>
+<p><strong>⑧ 처음에 보드 이식을 안 하고 추정으로 멈춘 이유와, 그게 틀렸던 점</strong>
+- 그때 생각: 한 층 NB만 보드에서 재면(0.39초/통과 예상) 이식할 가치가 있는지 판단할 수 있으니, 전체 이식은 사용자가 정한 뒤에 해도 된다.
+- 틀린 점: 사용자에게 필요한 건 판단 재료가 아니라 실제 결과였습니다. 전체 이식은 Kanana 스크립트를 재사용하면 1시간 남짓이라 바로 할 수 있는 일이었습니다.
+- 실측해 보니 추정(0.39초)보다 실제(0.298초)가 더 빨랐습니다. 추정은 방향은 맞았지만 숫자는 틀렸습니다.</p>
+<p><strong>⑨ 시간 관리 (14:31 ~ 17:00)</strong>
+- 자원 세 개를 동시에 굴리는 계획을 세웠습니다: CPU(Acuity NB 빌드), GPU(SFT), 보드(측정).
+- 보드는 한 대라 측정이 직렬로만 됩니다. 그래서 보드가 비는 시간에 실행기 코드를 짜고, NB 빌드가 끝나는 대로 바로 올렸습니다.
+- 계획에서 벗어난 곳은 두 군데입니다.
+  - 컨테이너를 잘못 꺼서 교사 생성이 날아가 약 20분을 잃었습니다.
+  - T=4 정확도 원인 분석이 예상보다 길었습니다.
+- 그래서 르엘 T=4 재실행은 계획(16:10)보다 늦게 시작했고, HCX 보드 이식은 17:00을 넘겼습니다.</p>
+<hr />
+<h2 id="8">8. 남은 일과 결정 사항</h2>
+<p><strong>다음 작업 후보 (효과 큰 순)</strong>
+1. <strong>HCX 품질</strong>
+   - 정보 질문 지어내기 7%와 정체성 질문의 엉뚱한 답을 데이터로 보강합니다.
+   - 사람이 직접 보는 평가를 합니다.
+2. <strong>HCX 속도</strong>
+   - 1토큰 세트와 T=4 세트를 함께 올리기(약 1.2GB 예상)
+   - ATT·MLP 정밀도를 더 낮췄을 때 정확도 확인. 예: MLP 일부 uint8 → 통과 시간이 더 줄어듭니다.
+   - 초안 corpus 개선
+3. <strong>앱 통합</strong>
+   - 실행기를 월패드 서비스(JNI)에 붙입니다.
+   - NLU 슬롯 → num_fix 연결
+4. <strong>Kanana T=4 정확도</strong>: calib 창을 모든 위치로 늘려 재양자화합니다. 우선순위는 낮아졌습니다.</p>
+<p><strong>결정이 필요한 것</strong>
+- <strong>기본 모델</strong>: HCX 0.5B SFT(빠르고 정확함)로 갈지
+- <strong>보안 정책</strong>: "도어락 열어줘"에 실제로 열었다는 답을 허용할지
+  - SFT v1은 "열어드렸습니다", v2 이후는 "개폐 요청을 확인했습니다"였습니다.
+- <strong>라이선스</strong>
+  - HCX 파생 모델은 이름이 "HyperCLOVA X"로 시작해야 합니다.
+  - Kanana 출력으로 학습했으므로, 배포할 때 Kanana 표기도 확인이 필요합니다.</p>
+<hr />
+<h2 id="9">9. 파일 위치와 재현</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>무엇</th>
+<th>위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana 보고서 (HTML)</td>
+<td><code>M5_kanana/report.html</code> → artifact MwRBSo3iX6WnR8wtJz9Sms</td>
+</tr>
+<tr>
+<td>르엘 응답 비교 (HTML)</td>
+<td><code>M5_kanana/leel_test.html</code> → artifact Eu1ZPNRtAEzx7JaxLAyGGa</td>
+</tr>
+<tr>
+<td>실행기</td>
+<td><code>M5_kanana/scripts/board/kanana_runner.c</code> (보드: <code>/data/local/tmp/kanana_board/kanana_runner6</code>)</td>
+</tr>
+<tr>
+<td>Kanana T=4</td>
+<td><code>scripts/make_prefill_onnx.py</code>, <code>pf_build_all.sh</code>, <code>board/stage_pf.py</code>, <code>patch_pf_*.py</code></td>
+</tr>
+<tr>
+<td>HCX 보드</td>
+<td><code>scripts/hcx/make_hcx_board.py</code>, <code>hcx_build_all.sh</code>, <code>stage_hcx.py</code>, <code>hcx_board_test.sh</code></td>
+</tr>
+<tr>
+<td>HCX 보드 결과</td>
+<td><code>M5_kanana/work/hcx/res/</code> (tf.log, run_leel.log, run_nospec.log), <code>results/leel/hcx_t527.json</code></td>
+</tr>
+<tr>
+<td>SFT</td>
+<td><code>M6_candidates/scripts/sft_data.py</code>, <code>sft_teacher.py</code>, <code>sft_filter.py</code>, <code>sft_digits.py</code>, <code>sft_hcx.py</code>, <code>num_fix.py</code></td>
+</tr>
+<tr>
+<td>후보 비교</td>
+<td><code>M6_candidates/README.md</code>, <code>scripts/compare.py</code>, <code>results/</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>HCX를 보드에서 다시 돌리는 방법</strong>
+<code>bash
+cd M5_kanana
+docker run --rm --name hcxboard -v $PWD:/m5 -v $PWD/../M6_candidates:/m6 qwen35-env:v1 python3 /m5/scripts/hcx/make_hcx_board.py
+docker run --rm -v $PWD:/m5 python:3.11-slim chmod -R a+rwX /m5/work/hcx
+ITER=183 scripts/hcx/hcx_build_all.sh
+scripts/hcx/hcx_board_test.sh</code></p>
+</article></div></main>
+<footer class="band"><div class="w">원문: t527-llm/WORKLOG_2026-12-14.md · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
+</body></html>

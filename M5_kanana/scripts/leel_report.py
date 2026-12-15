@@ -34,7 +34,7 @@ for k, _ in COLS:
             d[r["no"] + r["utt"]] = (float(m.group(4)), int(m.group(3)), "보드")
         TM[k] = d
     elif (R / "time" / f"{k}.json").exists():
-        TM[k] = {x["no"] + x["utt"]: (x["sec"], x["n_new"], "PC CPU") for x in json.load(open(R / "time" / f"{k}.json"))}
+        TM[k] = {x["no"] + x["utt"]: (x["sec"], x["n_new"], x.get("where", "PC CPU")) for x in json.load(open(R / "time" / f"{k}.json"))}
 
 
 def tsum(k):
@@ -211,7 +211,7 @@ footer{{color:var(--mut);font-size:14px}}
 <p class="note" style="margin-top:14px"><b>응답 유형은 자동 분류</b>입니다(문구 규칙): "드릴게요/했습니다"처럼 요청을 수행하는 말투면 수행형, "할 수 없/어렵/제공하지 않" 등이 있으면 못 한다/안내, 나머지는 일반 답변. 참고용이며 사람이 판정한 정확도가 아닙니다. 조건: greedy, 최대 96토큰, Qwen은 thinking 끔, Kanana는 기본(no-think) 템플릿.</p>
 </div></header>
 <section class="band" style="padding-top:0"><div class="wrap">
-<p class="note" style="margin:0 0 12px"><b>답변마다 붙은 시간</b> = 그 문장 하나를 처리한 전체 시간(입력 처리 + 생성, 모델 로드 제외). <b>tok/s</b> = 생성 토큰 수 ÷ 그 전체 시간이라 입력 처리 시간까지 포함된 값입니다(보고서의 "생성 TPS"보다 낮게 나옴. 예: HCX 보드 생성 TPS 8.03, 여기서는 5.0). <b>보드</b> 열은 T527 실행기 로그, <b>PC CPU</b> 열은 PC(Docker, CPU 8스레드, FP32)에서 같은 프롬프트로 다시 잰 값입니다. PC 시간은 보드 시간과 하드웨어가 달라 직접 비교용이 아닙니다.</p>
+<p class="note" style="margin:0 0 12px"><b>답변마다 붙은 시간</b> = 그 문장 하나를 처리한 전체 시간(입력 처리 + 생성, 모델 로드 제외). <b>tok/s</b> = 생성 토큰 수 ÷ 그 전체 시간이라 입력 처리 시간까지 포함된 값입니다(보고서의 "생성 TPS"보다 낮게 나옴. 예: HCX 보드 생성 TPS 8.03, 여기서는 5.0). <b>보드</b> 열은 T527 실행기 로그, <b>PC GPU</b> 열은 PC(Docker, RTX 4070 Ti SUPER, FP32, TF32 끔)에서 같은 프롬프트로 다시 잰 값입니다. PC 시간은 보드 시간과 하드웨어가 달라 직접 비교용이 아닙니다.</p>
 <div class="tools"><input id="q" type="search" placeholder="발화문·기대응답 검색" aria-label="검색"><span id="cnt"></span></div>
 <div class="coltog" role="group" aria-label="열 보기">{"".join(f'<button type="button" class="chip ct" data-k="{k}" aria-pressed="true">{t}</button>' for k, t in COLS)}</div>
 <div class="chips" role="group" aria-label="기능 필터"><button type="button" class="chip" data-c="" aria-pressed="true">전체 {len(rows)}</button>{chips}</div>
