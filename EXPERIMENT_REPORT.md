@@ -395,6 +395,7 @@
 | Polyglot-Ko 1.3B (Base) | 58% | 8% | 52% | 10.1 |
 
 - **결과**: 프롬프트만으로 규칙을 지키는 모델은 Kanana뿐이었습니다.
+- **후보에서 빠진 것**: Kanana-2 0.9B는 모델 카드에 "3B → 2B → 1.3B → 0.9B로 단계적 압축"이라고만 나오고 공개되지 않았습니다. 옴니(o) 계열은 1.3B 하나뿐입니다(HF kakaocorp 2026-12-15 확인).
 - **결정**: HCX 0.5B를 SFT합니다(3.3).
 
 #### E18. HCX SEED 0.5B SFT
@@ -557,6 +558,7 @@
 | E19 | `M5_kanana/scripts/hcx/`, `M5_kanana/work/hcx/res/` |
 | 르엘 답 + 문장별 시간 | `M5_kanana/leel_test.html` (artifact Eu1ZPNRtAEzx7JaxLAyGGa) |
 | 날짜별 기록 | `CHANGELOG.md`, `wiki/log.md`, `WORKLOG_2026-12-14.md` |
+| 이 보고서 HTML | `EXPERIMENT_REPORT.html` (artifact FFWXmsEkBfotKzncoTgXL4), 생성 `tools/build_report_html.py` |
 
 ## 부록 C. 참고한 보고서 작성 지침
 - 공학 실험 보고서 구성(서론·방법·결과·논의·결론, 여러 실험이면 방법·결과·논의를 반복): Monash University, Washington State University, University of Sheffield 작성 지침

@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T527 LLM 실험 보고서</title>
+<meta name="claude:search" content="Allwinner T527 NPU에 한국어 소형 LLM을 올린 실험 보고서입니다. 실험 설계, 모델 선정, 19개 실험의 가설·방법·결과·논의·결정, 종합 결과와 한계를 담았습니다. 맨 위에 구성별 문장당 시간 막대와 진행 단계가 있고, 아래는 표가 많은 긴 문서입니다. 연구 보고서, 실험 노트, 엔지니어링 리포트.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4d5560,#a3b3ab);--line:light-dark(#dfe6e2,#21342a);--g:light-dark(#00a862,#2fd08a);--gband:light-dark(#00a862,#0b5a37);--mist:light-dark(#eafaf2,#0d2318);--onb:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:700;line-height:1.15}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+.meta{color:var(--mut);font-size:15px;margin:0 0 8px}
+.lede{font-size:18px;max-width:62ch;margin:0}
+.hero{background:var(--gband);color:var(--onb)}
+.hero h2{margin:0 0 4px;font-size:20px;color:var(--onb)}
+.hero p.sub{margin:0 0 16px;opacity:.9;font-size:15px}
+.br{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em;gap:4px 14px;align-items:center;margin:10px 0}
+.bl{font-size:15px}.bt{background:rgba(255,255,255,.18);height:26px;border-radius:4px;overflow:hidden}
+.bf{display:block;height:100%;background:rgba(255,255,255,.55)}
+.win .bf{background:#fff}.win .bl,.win .bv{font-weight:800}
+.bv{font:700 18px "Space Grotesk",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.bn{grid-column:2/4;font-size:13px;opacity:.85;margin-top:-4px}
+@media(max-width:640px){.br{grid-template-columns:minmax(0,1fr) 4.2em}.bl{grid-column:1/3}.bt{grid-column:1}.bn{grid-column:1/3}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}
+.figs div{padding:12px 14px 0 0}.figs b{display:block;font:700 30px "Space Grotesk",sans-serif}.figs span{font-size:14px;opacity:.9}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}
+ol.steps li{padding:12px 14px 4px 0;border-right:1px solid var(--line)}ol.steps li:last-child{border-right:0}
+ol.steps b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}
+.sn{display:block;font-weight:700;font-size:16px}.sd{display:block;font-size:14px;color:var(--mut)}
+ol.steps li:last-child .sn{color:var(--g)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:999px;border:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--g);outline:none;background:var(--mist)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+article{max-width:880px}
+article h2{font-size:clamp(24px,3vw,32px);margin:48px 0 12px;padding-top:14px;border-top:3px solid var(--ink)}
+article h3{font-size:21px;margin:30px 0 8px}
+article h4{font-size:18px;margin:30px 0 8px;padding:10px 14px;background:var(--mist);border-radius:6px}
+article p,article li{max-width:70ch}
+article ul,article ol{padding-left:1.3em}article li{margin:3px 0}
+article blockquote{margin:16px 0;padding:12px 16px;border-left:3px solid var(--g);background:var(--mist);border-radius:0 6px 6px 0}
+article blockquote p{margin:6px 0}
+article strong{font-weight:700}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--mist);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+article .scroll{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--mist);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<header class="band"><div class="w">
+<p class="meta">실험 보고서 · 2026-07-15 ~ 2026-12-15 · T527 데브킷 실측</p>
+<h1>T527 NPU에서 한국어 LLM이 문장당 2.98초에 답한다: 0.5B 모델을 월패드 데이터로 미세조정한 구성</h1>
+<p class="lede">모델 전체를 NB 하나로 만드는 방식은 오차가 쌓여 실패했습니다. 층 단위 분할, 부분 int16, 다토큰 일괄 처리와 추측 검증, 그리고 작은 모델 SFT까지 열아홉 번의 실험 끝에 나온 결론입니다.</p>
+</div></header>
+<section class="band hero"><div class="w">
+<h2>르엘 220문장, 보드 실측 문장당 시간</h2>
+<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<div class="br"><span class="bl">Kanana uint8, 시스템 프롬프트 없음</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">39.3초</span><span class="bn">FP32와 같은 답 0/220</span></div><div class="br"><span class="bl">Kanana m16 (MLP int16)</span><span class="bt"><span class="bf" style="width:57.8%"></span></span><span class="bv">22.7초</span><span class="bn">같은 답 90/220 · TF 92.5%</span></div><div class="br"><span class="bl">Kanana uint8 + 시스템 프롬프트 v2</span><span class="bt"><span class="bf" style="width:30.0%"></span></span><span class="bv">11.8초</span><span class="bn">같은 답 45/220 · TF 86.9%</span></div><div class="br"><span class="bl">Kanana 4토큰 + 추측 검증</span><span class="bt"><span class="bf" style="width:24.7%"></span></span><span class="bv">9.7초</span><span class="bn">같은 답 82/220 · TF 91.2%</span></div><div class="br win"><span class="bl">HCX 0.5B SFT, 4토큰 + 추측 검증</span><span class="bt"><span class="bf" style="width:7.6%"></span></span><span class="bv">2.98초</span><span class="bn">같은 답 194/220 · TF 99.3%</span></div>
+<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+</div></section>
+<section class="band" style="padding-bottom:8px"><div class="w">
+<ol class="steps"><li><b>7/15</b><span class="sn">조사·계획</span><span class="sd">공개 사례 0건, 검증 사다리</span></li><li><b>7/16</b><span class="sn">SmolLM2</span><span class="sd">Acuity 축 버그 → FP32 32/32</span></li><li><b>7/20–8/11</b><span class="sn">Qwen2.5 통 NB</span><span class="sd">INT8 전용 확인, 오차 누적으로 한계</span></li><li><b>12/11</b><span class="sn">Qwen3.5 → Kanana</span><span class="sd">층 단위 분할 + host fp32</span></li><li><b>12/12–14</b><span class="sn">Kanana 보드</span><span class="sd">MLP int16, 4토큰 + 추측 검증</span></li><li><b>12/14</b><span class="sn">HCX 0.5B + SFT</span><span class="sd">문장당 2.98초, TF 99.3%</span></li></ol>
+</div></section>
+<div class="band" style="padding-block:0"><div class="w"><nav class="scroll" aria-label="섹션"><a href="#_1">초록</a><a href="#1">서론</a><a href="#2">실험 환경과 공통 방법</a><a href="#3">모델 선정</a><a href="#4">실험</a><a href="#5-220">종합 결과 (보드 실측, 르엘 220)</a><a href="#6">종합 논의</a><a href="#7">결론</a><a href="#8">향후 과제와 결정 필요 사항</a><a href="#a">부록 A. 실패하거나 기각된 실험</a><a href="#b">부록 B. 자료 위치</a><a href="#c">부록 C. 참고한 보고서 작성 지침</a></nav></div></div>
+<main class="band" style="padding-top:8px"><div class="w"><article>
+<h2 id="_1">초록</h2>
+<p><strong>목표와 결과</strong>
+- Vivante VIP9000-NanoSI-Plus NPU(약 2 TOPS, INT8 전용)가 달린 T527에서 한국어 LLM을 월패드 음성 비서 용도로 돌리는 것이 목표였습니다.
+- 최종 구성은 <strong>HyperCLOVA X SEED 0.5B를 월패드 응답으로 미세조정(SFT)한 모델</strong>입니다.
+  - 층마다 어텐션 NB(uint8)와 MLP NB(int16)로 나눠 만들었습니다(NB 48개, 0.59GB).
+  - 4토큰 일괄 처리와 추측 검증을 씁니다.
+- 르엘 시나리오 220문장 보드 실측:
+  - teacher-forcing 일치율 99.3%
+  - PC FP32와 같은 답 194/220
+  - 생성 8.03 tok/s, 문장당 2.98초</p>
+<p><strong>주요 발견 다섯 가지</strong>
+1. Acuity 6.12에는 ReduceMean 축 버그가 있습니다. 패치하면 FP32가 32/32로 일치합니다.
+2. 모델 전체를 NB 하나로 만들면 양자화 오차가 쌓여 문맥을 잃습니다. 층 단위로 나누고 민감한 계산을 host fp32로 빼야 동작합니다.
+3. 특정 토큰에서 MLP 출력이 튀는 massive activation 때문에 uint8이 깨집니다. calib을 충분히 넣고 MLP를 int16으로 하면 해결됩니다.
+4. NPU 호출 고정 비용이 커서, 여러 토큰을 한 번에 넣는 NB와 추측 검증이 속도를 2~3배 올립니다.
+5. 할 일이 좁은 과제에서는 1.3B 모델을 양자화로 다듬는 것보다 0.5B 모델을 데이터로 맞추는 편이 속도와 정확도 모두 우세했습니다.</p>
+<hr />
+<h2 id="1">1. 서론</h2>
+<h3 id="11">1.1 배경</h3>
+<ul>
+<li>월패드(T527)에 음성 비서를 넣으려면 STT → NLU → 응답 생성이 필요합니다. 응답 생성을 기기 안에서 LLM으로 하려는 시도입니다.</li>
+<li>사전 조사(리서치 5건, <code>research_*.md</code>)에서 <strong>T527 LLM 이식 공개 사례는 0건</strong>이었습니다.</li>
+<li>참고 사례는 이웃 칩 A733에서 SmolLM2-135M을 21 tok/s로 돌린 <code>petayyyy/a733_npu_driver</code> 하나였습니다.</li>
+</ul>
+<h3 id="12-planmd">1.2 목적과 성공 기준 (<code>PLAN.md</code>)</h3>
+<ul>
+<li>T527 NPU에서 한국어 LLM 생성 속도 <strong>3 tok/s 이상</strong></li>
+<li>월패드 요청(기기 제어·조회)에 적절한 한국어 한 문장 응답</li>
+<li>기존 STT 변환 파이프라인(ONNX → Acuity → NB → VIPLite)을 재사용</li>
+</ul>
+<h3 id="13">1.3 연구 질문</h3>
+<ul>
+<li><strong>RQ1 (실행)</strong>: T527 NPU에서 Transformer LLM을 컴파일하고 실행할 수 있는가?</li>
+<li><strong>RQ2 (정확도)</strong>: INT8 위주의 양자화에서 FP32와 같은 답을 유지할 수 있는가?</li>
+<li><strong>RQ3 (속도)</strong>: 실사용 속도(문장당 수 초)가 나오는가?</li>
+<li><strong>RQ4 (모델)</strong>: 어떤 모델이 품질·속도·라이선스를 함께 만족하는가?</li>
+</ul>
+<h3 id="14">1.4 제약과 가정</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>확인 시점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NPU 연산 정밀도</td>
+<td><strong>INT8 하드웨어 전용</strong>. int16은 되지만 느리고, FP 계열은 소프트웨어 에뮬레이션(7초/토큰)</td>
+<td>E4</td>
+</tr>
+<tr>
+<td>그래프</td>
+<td>정적 shape만 가능</td>
+<td>계획 단계</td>
+</tr>
+<tr>
+<td>도구</td>
+<td>Acuity 6.12, VivanteIDE 5.7.2, optimize <code>VIP9000NANOSI_PLUS_PID0X10000016</code></td>
+<td>계획 단계</td>
+</tr>
+<tr>
+<td>보드 메모리</td>
+<td>RAM 4GB. <strong>NB 총량 약 1.8GB가 상한</strong>(1.82GB는 로드 실패)</td>
+<td>E13</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Cortex-A55 쿼드. NEON sdot 사용 가능</td>
+<td>E11</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2">2. 실험 환경과 공통 방법</h2>
+<h3 id="21">2.1 환경</h3>
+<ul>
+<li><strong>PC</strong>: WSL Ubuntu 20.04, RTX 4070 Ti SUPER 16GB</li>
+<li>프레임워크는 Docker 안에서만 씁니다.<ul>
+<li><code>qwen35-env:v1</code>: CPU, torch 2.15, transformers 5.27</li>
+<li><code>qwen35-env:gpu</code></li>
+<li><code>t527-npu:v1.2</code>: Acuity</li>
+</ul>
+</li>
+<li><strong>보드</strong>: T527 Android, VIPLite v1.13. adb로 연결합니다.</li>
+</ul>
+<h3 id="22">2.2 변환 파이프라인 (모든 실험 공통)</h3>
+<ol>
+<li>HF 모델로 numpy 또는 HF 레퍼런스를 만듭니다.</li>
+<li>정적 ONNX를 만든 뒤 <strong>레퍼런스와 cos 1.0인지 확인</strong>합니다.</li>
+<li>Acuity로 import → quantize(calib 입력) → NB export를 합니다.</li>
+<li>보드에서 실행합니다(vpm_run 또는 자체 C 실행기).</li>
+<li>레퍼런스와 비교합니다.</li>
+</ol>
+<p><strong>층 단위 구성(E8 이후)</strong>
+- 층마다 NB(ATT, MLP)를 만들고, 층 사이 residual·RMSNorm·lm_head는 host가 계산합니다.
+- KV는 NB 입력 버퍼에 직접 쓰고, 고정 prefix는 fp32로 미리 계산해 둡니다.</p>
+<h3 id="23">2.3 평가 데이터</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>데이터</th>
+<th>용도</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>영어·한국어 짧은 프롬프트 (5~20개)</td>
+<td>E1~E9 수치 비교</td>
+<td>단계별로 정의</td>
+</tr>
+<tr>
+<td><strong>르엘 Agent1.0 시나리오 사용자 발화 220개</strong></td>
+<td>E12 이후 본 평가</td>
+<td>기대응답 포함. <strong>학습·calib에 절대 사용하지 않음</strong></td>
+</tr>
+<tr>
+<td>calib 입력</td>
+<td>양자화 범위 산정</td>
+<td>르엘 문장 제외. NLU 학습 발화나 일반 프롬프트에서 추출</td>
+</tr>
+<tr>
+<td>SFT 학습 데이터</td>
+<td>E18</td>
+<td>NLU 학습 발화 중 르엘과 근접 중복(글자 bigram 자카드 ≥0.5)인 10,545개 제거</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="24">2.4 지표</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>정의</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cos / Δcos</td>
+<td>레퍼런스 출력과의 코사인 유사도. Δcos는 블록이 더한 값(y−x)만 비교</td>
+<td>블록 단위</td>
+</tr>
+<tr>
+<td>argmax 일치</td>
+<td>위치별 다음 토큰 top-1이 FP32와 같은 비율</td>
+<td>E2~E7</td>
+</tr>
+<tr>
+<td>top-1 (체인) / <strong>TF</strong></td>
+<td>정답(FP32) 토큰을 넣어 주면서 보드의 다음 토큰 top-1이 FP32와 같은 비율 (teacher forcing)</td>
+<td>E9 이후</td>
+</tr>
+<tr>
+<td><strong>같은 답</strong></td>
+<td>보드가 스스로 생성한 답이 같은 모델 PC FP32 답과 토큰까지 같은 문장 수</td>
+<td>E12 이후</td>
+</tr>
+<tr>
+<td>규칙 점수</td>
+<td>정보 질문 84개를 지어내지 않음 / 제어 40개를 처리함 / 상태 질문 23개를 확인불가로 답함 (정규식 채점, <code>compare.py</code>)</td>
+<td>E17 이후</td>
+</tr>
+<tr>
+<td>속도</td>
+<td>ms/토큰(NPU), 생성 TPS, 입력 TPS, <strong>문장당 초</strong> (보드 벽시계)</td>
+<td>전체</td>
+</tr>
+<tr>
+<td>크기</td>
+<td>NB 총량 (GB)</td>
+<td>전체</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="25">2.5 실험 운영 원칙</h3>
+<ul>
+<li><strong>FP32 정합 먼저</strong>: 레퍼런스가 맞지 않으면 양자화 실험을 하지 않습니다.</li>
+<li><strong>결론은 보드에서</strong>: PC 시뮬레이션 결과는 참고만 합니다.</li>
+<li><strong>변수 하나씩</strong>: 한 번에 하나만 바꾸고, 이긴 구성을 새 베이스라인으로 삼습니다.</li>
+<li><strong>실패도 기록</strong>: 부록 A에 모았습니다.</li>
+</ul>
+<hr />
+<h2 id="3">3. 모델 선정</h2>
+<p>선정은 세 번 했습니다. 처음 선정한 뒤 실험 결과를 보고 두 번 다시 골랐습니다.</p>
+<h3 id="31-1-715">3.1 1차 선정 (7/15, 조사 기반)</h3>
+<p><strong>기준 (중요한 순서)</strong>
+1. 한국어 능력
+2. 상업 라이선스
+3. 보드 RAM에 들어가는 크기
+4. ONNX로 변환한 사례가 있는 표준 구조</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>후보</th>
+<th>크기</th>
+<th>라이선스</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SmolLM2-135M</td>
+<td>0.135B</td>
+<td>Apache</td>
+<td>한국어는 안 되지만 A733 성공 사례가 있음 → <strong>배관 검증용 (M1)</strong></td>
+</tr>
+<tr>
+<td><strong>Qwen2.5-0.5B-Instruct</strong></td>
+<td>0.5B</td>
+<td>Apache</td>
+<td>다국어, GQA, 변환 사례 있음 → <strong>1차 한국어 타겟 (M2)</strong></td>
+</tr>
+<tr>
+<td>Midm-2.0-Mini</td>
+<td>2.3B</td>
+<td>MIT</td>
+<td>한국어 특화. RAM 한계에 걸림 → M3 후보 (진행 안 함)</td>
+</tr>
+<tr>
+<td>kanana-nano 2.1B, EXAONE-3.5-2.4B</td>
+<td>2B급</td>
+<td>비상업</td>
+<td>제외</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>전략: 검증 사다리 (M0 연산 → M1 → M2 → M3)</strong>
+- 성공 사례가 없어 무엇이 터질지 모르는 상황이었습니다.
+- 그래서 단계마다 원인을 분리할 수 있는 순서를 택했습니다.</p>
+<h3 id="32-2-1211-qwen35-08b-kanana-2-o-13b">3.2 2차 선정 (12/11): Qwen3.5-0.8B → Kanana-2-o-1.3B</h3>
+<ul>
+<li>8/11~12/11 사이에는 진행 기록이 없습니다. 12월 재개 때 Qwen3.5-0.8B로 시작한 이유도 <strong>(기록 없음)</strong>입니다.</li>
+<li><strong>교체 이유</strong>: E9에서 Qwen3.5는 층 단위 이식은 됐습니다. 하지만 <strong>FP32 원본부터 한국어 지식이 약했습니다</strong>.</li>
+<li>"가장 높은 산 → 산맥산"</li>
+<li>월패드 명령에 챗봇처럼 거절</li>
+<li><strong>Kanana-2-o-1.3B 확인</strong>: 같은 날 FP32로 확인했습니다.</li>
+<li>"한라산", "apple", "거실 불을 꺼드릴게요"처럼 지식과 말투가 모두 맞았습니다.</li>
+<li>구조도 표준 GQA라 이식하기 쉽습니다.</li>
+<li><strong>기준 변화</strong>: "이식이 되는가"에서 "<strong>FP32 원본 품질이 과제에 맞는가</strong>"로 무게가 옮겨졌습니다. 양자화는 원본보다 나아질 수 없기 때문입니다.</li>
+</ul>
+<h3 id="33-3-1214-kanana-hyperclova-x-seed-05b-sft">3.3 3차 선정 (12/14): Kanana → HyperCLOVA X SEED 0.5B + SFT</h3>
+<ul>
+<li><strong>배경</strong>: Kanana는 E13~E16을 거쳐 문장당 9.7초, FP32와 같은 답 82~90/220에서 정체됐습니다.</li>
+<li><strong>질문</strong>: 더 작은 모델이 같은 품질을 낼 수 있는가? (E17)</li>
+<li><strong>결과</strong>: 시스템 프롬프트만으로 규칙을 지키는 모델은 Kanana뿐이었습니다.</li>
+<li><strong>선택</strong>: 가장 작은 HCX 0.5B를 SFT하기로 했습니다.</li>
+<li>크기가 Kanana의 약 1/3이라 NPU 시간이 줄어듭니다.</li>
+<li>표준 Llama 구조라 이식 위험이 낮습니다.</li>
+<li>규칙 위반(지어내기)은 데이터로 고칠 수 있는 종류로 봤습니다.</li>
+<li>상업 라이선스가 조건부로 가능합니다.</li>
+</ul>
+<hr />
+<h2 id="4">4. 실험</h2>
+<blockquote>
+<p>각 실험의 형식: <strong>목적·가설 / 방법 / 결과 / 논의 / 결정</strong>. M은 마일스톤 폴더입니다.</p>
+</blockquote>
+<h3 id="phase-a-rq1">Phase A: 실행 가능성 (RQ1)</h3>
+<h4 id="e1-acuity-m0-715">E1. Acuity 연산 지원 확인 (M0, 7/15)</h4>
+<ul>
+<li><strong>가설</strong>: Transformer에 필요한 연산은 Acuity 6.12에서 직접 지원되거나 조합으로 대체할 수 있다.</li>
+<li><strong>방법</strong>: 연산 33개를 하나씩 담은 더미 ONNX를 각각 import했습니다.</li>
+<li><strong>결과</strong>:</li>
+<li>30개는 그대로 지원됐습니다.</li>
+<li>Cos, LayerNorm(opset17), Gelu(opset20)는 실패했지만 조합으로 대체할 수 있었습니다(Cos = Sin(π/2−x) 등).</li>
+<li><strong>결정</strong>: 가설이 맞았으므로 M1로 갑니다.</li>
+</ul>
+<h4 id="e2-smollm2-135m-nb-m1-716">E2. SmolLM2-135M 모델 전체를 NB 하나로 (M1, 7/16)</h4>
+<ul>
+<li><strong>가설</strong>: A733 사례처럼 모델 전체를 NB 하나로 컴파일하면 동작한다.</li>
+<li><strong>방법</strong>: 길이 32 정적 ONNX → uint8 → NB를 만들어 보드에서 FP32 ORT와 비교했습니다.</li>
+<li><strong>결과 1</strong>: 컴파일과 실행은 됐습니다(NB 124MB, 93ms/토큰). 하지만 <strong>argmax 일치가 0/32</strong>였습니다.</li>
+<li><strong>추가 실험</strong>: 양자화 탓으로 단정하지 않고, Acuity FP32의 층별 중간값을 비교했습니다.</li>
+<li>임베딩은 cos 1.0이었는데 <strong>0층 RMSNorm에서 0.875</strong>로 갈라졌습니다.</li>
+<li>원인: Acuity가 3D 텐서를 4D로 늘리면서 ReduceMean의 <code>axes=[2]</code>를 그대로 둬, hidden 축이 아니라 시퀀스 축을 평균 냈습니다.</li>
+<li>ReduceMean 61개를 <code>axes=[-1]</code>로 패치하자 <strong>32/32, cos 1.0000</strong>이 됐습니다.</li>
+<li><strong>논의</strong>: 양자화 문제처럼 보였던 것이 도구 버그였습니다. FP32 경로부터 확인하는 것이 필수라는 원칙(2.5)이 이 실험에서 나왔습니다.</li>
+<li><strong>결정</strong>: RQ1은 "실행 가능"으로 답이 났습니다. 다음은 정확도입니다.</li>
+</ul>
+<h4 id="e3-calib-m1-716">E3. calib 다양성 (M1, 7/16)</h4>
+<ul>
+<li><strong>가설</strong>: calib 샘플이 다양할수록 uint8 정확도가 오른다.</li>
+<li><strong>방법</strong>: calib을 1개에서 다양한 프롬프트 10개로 바꿨습니다.</li>
+<li><strong>결과</strong>: cos가 0.11에서 <strong>0.93</strong>으로 올랐습니다. 하지만 여러 토큰을 생성하면 같은 토큰을 무한 반복했습니다.</li>
+<li><strong>결정</strong>: 한국어 모델(M2)로 넘어갑니다. 이 교훈은 E13에서 다시 중요해집니다.</li>
+</ul>
+<h3 id="phase-b-nb-rq2-m2-qwen25-05b-720-811">Phase B: 모델 전체 NB의 정확도 한계 (RQ2, M2 Qwen2.5-0.5B, 7/20 ~ 8/11)</h3>
+<h4 id="e4">E4. 정밀도 비교</h4>
+<ul>
+<li><strong>가설</strong>: SmoothQuant 또는 더 높은 정밀도로 LLM의 튀는 값(outlier)을 감당할 수 있다.</li>
+<li><strong>방법</strong>: Qwen2.5-0.5B(NB 393MB, 198ms)에 네 조합을 적용해 PC 시뮬레이션으로 비교했습니다.</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>조합</th>
+<th>argmax 일치</th>
+<th>top-5 겹침</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uint8</td>
+<td>0/32</td>
+<td>0.12</td>
+</tr>
+<tr>
+<td>SmoothQuant α0.5 + uint8</td>
+<td>0/32</td>
+<td>0.12</td>
+</tr>
+<tr>
+<td>SmoothQuant + int16</td>
+<td>25/32</td>
+<td>3.53</td>
+</tr>
+<tr>
+<td>SmoothQuant + qbf16</td>
+<td><strong>30/32</strong> (cos 0.9965)</td>
+<td>4/5</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>추가 결과</strong>:</li>
+<li>qbf16은 NB export에서 <code>Fatal 64768</code>로 실패했습니다.</li>
+<li>FP32 NB는 7.28초/토큰으로, 소프트웨어 에뮬레이션이었습니다.</li>
+<li>→ <strong>NPU는 INT8 하드웨어 전용</strong>입니다.</li>
+<li><strong>결정</strong>: 이후 선택지는 uint8과 int16뿐입니다(제약 1.4로 확정).</li>
+</ul>
+<h4 id="e5-int16">E5. int16 보드 검증과 포화 대응</h4>
+<ul>
+<li><strong>가설</strong>: PC에서 25/32였던 int16이 보드에서도 유지된다.</li>
+<li><strong>결과</strong>: 보드 출력의 <strong>18~19%가 int16 최댓값에 포화</strong>됐습니다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대응</th>
+<th>포화율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>윈도우 32 → 16</td>
+<td>11%</td>
+</tr>
+<tr>
+<td>fl 수동 조정</td>
+<td>4.7%</td>
+</tr>
+<tr>
+<td>Acuity 6.21</td>
+<td>6.12와 같음</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>포화를 줄여도 top-5가 최댓값 동률로 남았습니다.</li>
+<li><strong>논의</strong>: 가설은 틀렸습니다. PC 시뮬레이션과 보드가 다릅니다(보드 연산의 누적 오차). 도구를 바꿔도 해결되지 않았습니다.</li>
+<li><strong>결정</strong>: 정밀도 조정을 중단하고, 오차가 큰 부분을 NPU 밖으로 빼는 방향으로 바꿨습니다.</li>
+</ul>
+<h4 id="e6-lm_head-cpu">E6. lm_head를 CPU로 분리</h4>
+<ul>
+<li><strong>가설</strong>: 출력 범위가 가장 넓은 lm_head를 host fp32로 빼면 오차가 크게 준다.</li>
+<li><strong>방법</strong>: NPU는 마지막 hidden(uint8)까지만 계산하고, vocab 행렬곱은 CPU에서 합니다.</li>
+<li><strong>결과</strong>:</li>
+<li>처음으로 의미 있는 영어 토큰이 나왔습니다(SmolLM2, cos 0.45, 포화 0.05%).</li>
+<li>int16 hidden은 오히려 cos −0.17이었습니다. uint8은 zero point가 bias를 흡수했습니다.</li>
+<li><strong>결정</strong>: <strong>"민감한 계산은 host fp32로"</strong> 원칙을 채택했습니다(이후 E8·E10에서 확대).</li>
+</ul>
+<h4 id="e7-hidden-720-811">E7. hidden 보정 시도 (7/20 ~ 8/11)</h4>
+<ul>
+<li><strong>가설</strong>: 남은 오차는 보정 가능한 체계적 오차다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>시도</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hidden Clip[-50,50]</td>
+<td>cos 0.31 → 0.16 (튀는 값이 정보)</td>
+</tr>
+<tr>
+<td>마지막 RMSNorm gamma ÷ 8</td>
+<td>cos 변화 없음</td>
+</tr>
+<tr>
+<td>채널별 bias 보정</td>
+<td>한국어 "한국의 수도는" cos 0.06 → <strong>0.88</strong></td>
+</tr>
+<tr>
+<td>채널별 affine 보정</td>
+<td>영어 코드 cos 0.33 → 0.92, 첫 토큰 top-1 2/6</td>
+</tr>
+<tr>
+<td>SmolLM2-360M</td>
+<td>cos 0.05~0.38 (135M보다 나쁨)</td>
+</tr>
+<tr>
+<td>윈도우 64</td>
+<td>cos 0.7~0.8, 하지만 모든 프롬프트에 the/and/to (attractor)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>: 첫 토큰은 회복되지만, 여러 토큰을 생성하면 오차가 쌓여 문맥을 잃습니다. 층이 깊을수록 나빠졌습니다.</li>
+<li><strong>결정</strong>: "모델 전체 NB 하나" 방식의 한계로 결론 내렸습니다. 남은 방향 넷을 기록했습니다(CHANGELOG v0.11).
+  1. <strong>층별 NB + host fp32</strong>
+  2. QAT
+  3. 새 Acuity
+  4. 다른 NPU</li>
+<li>12월에는 1번을 택했습니다.</li>
+</ul>
+<h3 id="phase-c-rq2-m4-qwen35-08b-m5-kanana-1211">Phase C: 층 단위 분할 (RQ2, M4 Qwen3.5-0.8B → M5 Kanana, 12/11)</h3>
+<h4 id="e8-qwen35-nb-deltanet">E8. Qwen3.5 블록 단위 NB와 DeltaNet 하이브리드 분할</h4>
+<ul>
+<li><strong>가설</strong>: 층마다 NB를 따로 만들고 상태(state)를 외부 입력으로 두면, 층별로 오차를 측정하고 통제할 수 있다.</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>보드 Δcos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full attention 층 uint8</td>
+<td>0.971 / 0.991</td>
+</tr>
+<tr>
+<td>DeltaNet 층 통째 uint8</td>
+<td><strong>0.54</strong></td>
+</tr>
+<tr>
+<td>DeltaNet 층 int16</td>
+<td>0.999 (28.9ms)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>원인 분석</strong>: 텐서 하나씩만 가짜 양자화해 봤습니다. state S(중앙값 0.0009, 범위 ±4.5)가 uint8에서 거의 0이 됐습니다.</li>
+<li><strong>대안 비교</strong>:</li>
+<li>Acuity <code>--hybrid</code>(일부 층만 int16): 내부 TypeError로 실패했습니다.</li>
+<li><strong>그래프 분할</strong>(프로젝션과 MLP는 NPU uint8, state 경로는 host fp32): Δcos <strong>0.987~0.988</strong>, NPU 1.5+2.5ms.</li>
+<li><strong>결정</strong>: 분할 방식을 채택했습니다. E6 원칙을 확대 적용한 것입니다.</li>
+</ul>
+<h4 id="e9-qwen35-24">E9. Qwen3.5 24층 체인</h4>
+<ul>
+<li><strong>방법</strong>: 프롬프트 5개 × 24토큰 = 120위치를 teacher forcing으로 비교했습니다.</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>top-1</th>
+<th>KL</th>
+<th>NPU/토큰</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전부 uint8</td>
+<td>69.2%</td>
+<td>0.517</td>
+<td>98ms</td>
+</tr>
+<tr>
+<td>full attention 층 int16</td>
+<td>72.5%</td>
+<td>0.390</td>
+<td>170ms</td>
+</tr>
+<tr>
+<td><strong>+ prefix cache</strong></td>
+<td><strong>83.3%</strong></td>
+<td>0.267</td>
+<td>170ms</td>
+</tr>
+<tr>
+<td>rich calib (70 step)</td>
+<td>70.0%</td>
+<td>0.475</td>
+<td>— (기각)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>attention sink</strong>: 위치 0 토큰의 activation이 calib 범위 밖(4.2 vs ±0.9)이었습니다. 항상 같은 앞 3토큰을 fp32로 미리 계산해 해결했습니다.</li>
+<li><strong>논의</strong>: 이식 방법은 통했습니다. 하지만 FP32 원본의 한국어 지식이 약했습니다("사과 → Fruit"는 양자화 후, "산맥산"은 FP32부터).</li>
+<li><strong>결정</strong>: 모델 교체(3.2).</li>
+</ul>
+<h4 id="e10-kanana-2-o-13b-attmlp">E10. Kanana-2-o-1.3B 층 단위 이식과 ATT/MLP 분할</h4>
+<ul>
+<li><strong>가설</strong>: 층당 NB 하나 uint8로 충분하다.</li>
+<li><strong>결과 1</strong>: L00은 Δcos 0.9977이었지만, <strong>L03(YaRN full 층)은 0.940</strong>이었습니다.</li>
+<li>pcq는 0.9425였습니다. int16은 1.0이지만 32ms였습니다.</li>
+<li><strong>원인</strong>: 가짜 양자화로 확인했습니다. residual stream이 ±47까지 튀는데 중앙값은 0.5였습니다. 어텐션 내부는 cos 0.9999 이상이었습니다.</li>
+<li><strong>방법 변경</strong>: 층마다 ATT NB와 MLP NB로 나누고, residual 덧셈은 host fp32로 했습니다.</li>
+<li><strong>결과 2</strong>:</li>
+<li>L03 <strong>0.9908</strong>, L00 0.9987, 층당 약 8ms</li>
+<li>32층 NB 64개, 779MB</li>
+<li>numpy 레퍼런스 vs HF: greedy 100%, logits cos 0.99999999992</li>
+<li><strong>부가 실험</strong>: int4는 Acuity quantize 버그로 실패했습니다.</li>
+<li><strong>결정</strong>: ATT/MLP 분할을 표준 구조로 채택했습니다. 이후 HCX도 같은 구조입니다.</li>
+</ul>
+<h3 id="phase-d-rq2rq3-m5-1211-1214">Phase D: 보드 실사용 평가와 정확도 회복 (RQ2·RQ3, M5, 12/11 ~ 12/14)</h3>
+<h4 id="e11-c">E11. 보드 단독 C 실행기</h4>
+<ul>
+<li><strong>목적</strong>: PC에서 adb로 층마다 부르면 토큰당 약 35초가 걸렸습니다. 실제 속도를 재려면 보드 안에서 전부 돌려야 합니다.</li>
+<li><strong>방법</strong>:</li>
+<li>NB 64개를 메모리에 올려 두고, KV는 NB 입력 버퍼에 직접 씁니다.</li>
+<li>lm_head는 int8 sdot로 후보 8개를 뽑은 뒤 fp16으로 다시 계산합니다.</li>
+<li><strong>결과</strong>:</li>
+<li>lm_head 116 → 34ms, argmax는 정확한 계산과 같았습니다.</li>
+<li>uint8 구성 기준 NPU 370ms/토큰입니다.</li>
+<li><strong>결정</strong>: 이후 모든 보드 평가에 이 실행기를 씁니다(teacher forcing 모드 포함).</li>
+</ul>
+<h4 id="e12-220">E12. 르엘 220 첫 평가와 시스템 프롬프트</h4>
+<ul>
+<li><strong>가설</strong>: 양자화된 Kanana도 르엘 발화에 FP32와 비슷한 답을 낸다.</li>
+<li><strong>결과 (uint8, 시스템 프롬프트 없음)</strong>:</li>
+<li>FP32와 같은 답 <strong>0/220</strong></li>
+<li><strong>110문장이 "할 수⏎"에서 끊김</strong></li>
+<li>문장당 39.3초 (답이 길어서)</li>
+<li><strong>선택지</strong>: 프롬프트를 고친다 / 양자화를 고친다</li>
+<li>프롬프트가 먼저입니다. FP32 품질 자체를 바꾸고, 비용이 거의 들지 않기 때문입니다.</li>
+<li><strong>방법</strong>: 시스템 프롬프트 v2를 썼습니다. 한 문장, 지어내지 말 것, 제어는 결과로 답할 것. 112토큰 prefix는 fp32로 미리 계산했습니다.</li>
+<li><strong>결과</strong>: 같은 답 <strong>45/220</strong>, 끊김 0건, 문장당 11.8초.</li>
+<li><strong>결정</strong>: 시스템 프롬프트 v2를 베이스라인으로 삼고, 남은 오차는 양자화 쪽에서 원인을 찾습니다.</li>
+</ul>
+<h4 id="e13-massive-activation">E13. massive activation 원인과 정밀도 대응</h4>
+<ul>
+<li><strong>원인 확인</strong>: 실행기 대신 vpm_run 체인으로 돌려도 같은 현상이 재현됐습니다. 따라서 양자화 문제입니다.</li>
+<li>' 수', 공백, 마침표, 숫자, 줄바꿈 토큰에서 MLP 출력이 <strong>±600</strong>까지 튀었습니다.</li>
+<li>그런데 calib은 <strong>20샘플</strong>(Acuity 기본값)뿐이라 범위가 ±10으로 잡혀 있었습니다.</li>
+<li><strong>대안 비교 (보드 실측, 시스템 프롬프트 v2)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>대안</th>
+<th>결과</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uint8을 calib2(이상치 포함)로 다시</td>
+<td>체인 63% (범위가 넓어져 평범한 값이 뭉개짐)</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>평소 uint8, 잘림이 생기면 int16 폴백</td>
+<td>TF 86.3%, 같은 답 43</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>ATT·MLP 전부 int16</td>
+<td>NB 1.82GB → 로드 중 멈춤</td>
+<td>✗ (상한 발견)</td>
+</tr>
+<tr>
+<td><strong>calib2(르엘 제외 48문장 × 6 = 288) + MLP 32개 int16 (m16)</strong></td>
+<td>TF 86.9 → <strong>92.5%</strong>, 같은 답 45 → <strong>90/220</strong></td>
+<td>✓</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>대가</strong>: NPU 370 → 772ms/토큰, 문장당 22.7초.</li>
+<li><strong>결정</strong>: m16을 새 베이스라인으로 삼습니다.</li>
+</ul>
+<h4 id="e14">E14. 정밀도 조합으로 속도 회복</h4>
+<ul>
+<li><strong>가설</strong>: 민감하지 않은 층을 uint8로 되돌리면 정확도를 크게 잃지 않고 빨라진다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>TF</th>
+<th>토큰당</th>
+<th>전부 맞은 문장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1: MLP 13층 uint8</td>
+<td>89.3%</td>
+<td>628ms</td>
+<td>69</td>
+</tr>
+<tr>
+<td>m16</td>
+<td>92.5%</td>
+<td>800ms</td>
+<td>90</td>
+</tr>
+<tr>
+<td>B2: + ATT 전부 int16</td>
+<td>93.4%</td>
+<td>1,115ms</td>
+<td>101</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>결정</strong>: m16을 유지합니다. 정밀도 조합만으로는 속도를 크게 개선할 수 없습니다.</li>
+</ul>
+<h4 id="e15-nb-t4">E15. 다토큰 NB와 추측 검증 (T=4)</h4>
+<ul>
+<li><strong>관찰</strong>: 16토큰 NB 한 번이 1토큰 NB 16번보다 4.9~6.4배 빨랐습니다(NPU 호출 고정 비용).</li>
+<li>하지만 NB 상한 1.8GB 때문에 1토큰 세트와 다토큰 세트를 함께 올릴 수 없습니다.</li>
+<li><strong>가설</strong>: 4토큰 세트 하나로 입력은 4개씩 처리하고, 생성 때는 빈 3행을 추측 초안으로 채우면 정확도를 유지하면서 빨라진다.</li>
+<li><strong>방법</strong>:</li>
+<li>실행기에 T행 경로를 넣었습니다. 마스크를 매 호출 새로 만들고, 거절된 행은 길이만 되돌립니다.</li>
+<li>prompt-lookup 추측 검증을 씁니다. 초안은 생성문 2-gram → 교사 응답 corpus 3/2-gram → 1-gram 순서로 찾습니다.</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>m16</th>
+<th>T=4 + 추측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>통과당 NPU</td>
+<td>772ms (1토큰)</td>
+<td>665ms (4토큰)</td>
+</tr>
+<tr>
+<td>르엘 문장당</td>
+<td>22.7초</td>
+<td><strong>9.7초</strong></td>
+</tr>
+<tr>
+<td>생성 TPS / 입력 TPS</td>
+<td>1.23 / 1.23</td>
+<td>1.96 / 5.49</td>
+</tr>
+<tr>
+<td>초안 수락</td>
+<td>—</td>
+<td>28%</td>
+</tr>
+<tr>
+<td>TF</td>
+<td>92.5%</td>
+<td>91.2%</td>
+</tr>
+<tr>
+<td>같은 답</td>
+<td>90</td>
+<td>82</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>속도는 2.3배 빨라졌지만 정확도가 조금 떨어졌습니다.</li>
+<li>오답이 4행에 고르게 퍼져 있어(64/73/59/64) 코드 버그가 아니라 양자화 차이로 봤습니다.</li>
+</ul>
+<h4 id="e16-t4">E16. T=4 범위 패치</h4>
+<ul>
+<li><strong>가설</strong>: T=4 calib은 시퀀스당 창 2개뿐이라 범위가 좁다. 1토큰 calib 범위로 덮어쓰면 회복된다.</li>
+<li><strong>결과</strong>:</li>
+<li>MLP 범위 병합: 45문장 TF 0.897 → 0.884 (악화)</li>
+<li>ATT 출력 범위 교체: 0.893 (잡음 수준)</li>
+<li><strong>결정</strong>: 사후 범위 패치는 기각합니다. calib 창 자체를 모든 위치로 넓혀야 한다는 결론을 E19에 처음부터 적용했습니다.</li>
+</ul>
+<h3 id="phase-e-rq4-m6-1214">Phase E: 모델 재선정과 데이터 (RQ4, M6, 12/14)</h3>
+<h4 id="e17-fp32">E17. 후보 모델 FP32 비교</h4>
+<ul>
+<li><strong>목적</strong>: Kanana보다 작은 한국어 모델 중 월패드 규칙을 지키는 것이 있는가.</li>
+<li><strong>방법</strong>: 르엘 220문장, 같은 시스템 프롬프트 v2, greedy로 생성하고 규칙 점수로 채점했습니다. 속도는 PC CPU 8스레드로 쟀습니다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>PC CPU tok/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana-2-o 1.3B</td>
+<td>99%</td>
+<td>80%</td>
+<td>78%</td>
+<td>10.8</td>
+</tr>
+<tr>
+<td>kanana-2-1.3b-instruct</td>
+<td>75%</td>
+<td>48%</td>
+<td>35%</td>
+<td>11.0</td>
+</tr>
+<tr>
+<td>HCX SEED 0.5B (공식 형식)</td>
+<td>13%</td>
+<td>38%</td>
+<td>4%</td>
+<td>20.3</td>
+</tr>
+<tr>
+<td>Tri-0.5B (Base, few-shot)</td>
+<td>21%</td>
+<td>2%</td>
+<td>0%</td>
+<td>31.4</td>
+</tr>
+<tr>
+<td>Polyglot-Ko 1.3B (Base)</td>
+<td>58%</td>
+<td>8%</td>
+<td>52%</td>
+<td>10.1</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>결과</strong>: 프롬프트만으로 규칙을 지키는 모델은 Kanana뿐이었습니다.</li>
+<li><strong>후보에서 빠진 것</strong>: Kanana-2 0.9B는 모델 카드에 "3B → 2B → 1.3B → 0.9B로 단계적 압축"이라고만 나오고 공개되지 않았습니다. 옴니(o) 계열은 1.3B 하나뿐입니다(HF kakaocorp 2026-12-15 확인).</li>
+<li><strong>결정</strong>: HCX 0.5B를 SFT합니다(3.3).</li>
+</ul>
+<h4 id="e18-hcx-seed-05b-sft">E18. HCX SEED 0.5B SFT</h4>
+<ul>
+<li><strong>가설</strong>: Kanana(교사)의 월패드 응답으로 학습하면, 0.5B도 시스템 프롬프트 없이 규칙을 지킨다.</li>
+<li><strong>데이터</strong>:
+  1. NLU 학습 발화 19,116개에서 르엘 근접 중복 10,545개를 제거했습니다.
+  2. 층화 샘플 2,939개를 뽑아 Kanana + 시스템 프롬프트 v2로 답을 생성했습니다(GPU).
+  3. 라벨-답 유형 불일치 636개를 버려 <strong>2,277개</strong>를 남겼습니다.</li>
+<li><strong>입력 형식</strong>: 시스템 프롬프트 없이 <code>&lt;|im_start|&gt;user\n…&lt;|im_end|&gt;\n&lt;|im_start|&gt;assistant\n</code>만 씁니다. 보드 입력이 125토큰에서 약 14토큰으로 줄어듭니다.</li>
+<li><strong>학습</strong>: 전체 파라미터 미세조정, bf16 autocast, 답 토큰에만 loss, 약 90~120초.</li>
+<li><strong>결과 (PC FP32, 르엘 220)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>버전</th>
+<th>변경</th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>숫자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원본</td>
+<td>—</td>
+<td>13%</td>
+<td>38%</td>
+<td>4%</td>
+<td>—</td>
+</tr>
+<tr>
+<td>v1</td>
+<td>2ep, lr 1e-5</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>깨짐</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>3ep, 2e-5</td>
+<td>94%</td>
+<td>92%</td>
+<td>96%</td>
+<td>깨짐 ("오전Intialized시")</td>
+</tr>
+<tr>
+<td>v3</td>
+<td>+ 숫자 템플릿 300</td>
+<td>92%</td>
+<td>88%</td>
+<td>96%</td>
+<td>다른 숫자로 바꿈 (6/10)</td>
+</tr>
+<tr>
+<td>v4</td>
+<td>+ 숫자 템플릿 1,200</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>다른 숫자로 바꿈 (7/11)</td>
+</tr>
+<tr>
+<td><strong>v4 + num_fix</strong></td>
+<td>호스트 후처리</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td><strong>11/11</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>규칙 준수 가설은 맞았습니다.</li>
+<li>숫자 복사는 데이터를 4배 늘려도 해결되지 않았습니다. 학습 답 중 숫자가 든 것은 50개뿐이었습니다.</li>
+<li>그래서 발화의 숫자를 순서대로 다시 넣는 호스트 규칙으로 해결했습니다. 월패드의 NLU 슬롯과 역할이 겹치므로 자연스러운 분담입니다.</li>
+<li><strong>교사와의 관계</strong>: 르엘 220에서 HCX 답이 Kanana와 글자까지 같은 경우는 69/220입니다. 그중 학습 발화와 비슷한(유사도 0.6 이상) 경우는 0개라, 외운 것이 아니라 말투를 배운 결과입니다.</li>
+</ul>
+<h4 id="e19-hcx-05b">E19. HCX 0.5B 보드 이식</h4>
+<ul>
+<li><strong>가설</strong>: Kanana와 같은 구조·정밀도(ATT uint8 + MLP int16, T=4)에 <strong>calib 창을 모든 위치에 깔면</strong>(183창), 작은 모델은 양자화 손실이 거의 없다.</li>
+<li><strong>방법</strong>:</li>
+<li>Kanana 스크립트를 재사용했습니다. q/k norm은 identity로 두고, RoPE는 기본형입니다.</li>
+<li>층별 ONNX를 HF와 비교한 최악 cos는 1.000000이었습니다.</li>
+<li>NB 48개(0.59GB)를 8병렬로 약 8분에 빌드했습니다.</li>
+<li>실행기 변경은 EOS를 설정 파일에서 읽게 한 것 하나뿐입니다(Kanana 회귀 확인함).</li>
+<li><strong>결과 (보드, 르엘 220)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TF top-1 / 전부 맞은 문장</td>
+<td><strong>99.3%</strong> (3264/3287) / 199</td>
+</tr>
+<tr>
+<td>PC FP32와 같은 답</td>
+<td><strong>194/220</strong></td>
+</tr>
+<tr>
+<td>규칙 점수</td>
+<td>93 / 90 / 96% (PC와 같음)</td>
+</tr>
+<tr>
+<td>통과당 시간</td>
+<td>0.298초 (NPU 약 242ms)</td>
+</tr>
+<tr>
+<td>입력 TPS / <strong>생성 TPS</strong></td>
+<td>13.4 / <strong>8.03</strong> (추측 없이 3.88)</td>
+</tr>
+<tr>
+<td>초안 수락</td>
+<td>52% (Kanana 28%)</td>
+</tr>
+<tr>
+<td><strong>문장당</strong></td>
+<td><strong>2.98초</strong> (추측 없이 4.82초)</td>
+</tr>
+<tr>
+<td>NB 로드</td>
+<td>2초</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>한 층 측정으로 낸 추정(0.39초/통과)보다 실측이 빨랐습니다. ctx를 256에서 128로 줄인 영향으로 봅니다.</li>
+<li>초안 수락률이 높은 이유는 SFT로 답 형식이 일정해졌기 때문입니다. SFT와 추측 검증이 서로를 돕습니다.</li>
+<li>calib 창 확대의 효과만 따로 떼어 측정하지는 않았습니다(통제 실험 없음).</li>
+</ul>
+<hr />
+<h2 id="5-220">5. 종합 결과 (보드 실측, 르엘 220)</h2>
+<p>문장당 시간과 전체 tok/s는 실행기 로그에서 220문장을 평균한 값입니다. 전체 tok/s는 생성 토큰 ÷ 입력 처리를 포함한 전체 시간입니다.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>TF</th>
+<th>FP32와 같은 답</th>
+<th>생성 TPS</th>
+<th>문장당</th>
+<th>NB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana uint8, 시스템 프롬프트 없음</td>
+<td>—</td>
+<td>0/220</td>
+<td>2.3 (전체 기준)</td>
+<td>39.3초</td>
+<td>0.78GB</td>
+</tr>
+<tr>
+<td>Kanana uint8 + 시스템 프롬프트 v2</td>
+<td>86.9%</td>
+<td>45/220</td>
+<td>2.43</td>
+<td>11.8초</td>
+<td>0.78GB</td>
+</tr>
+<tr>
+<td>Kanana m16 (MLP int16)</td>
+<td>92.5%</td>
+<td>90/220</td>
+<td>1.23</td>
+<td>22.7초</td>
+<td>1.49GB</td>
+</tr>
+<tr>
+<td>Kanana T=4 + 추측</td>
+<td>91.2%</td>
+<td>82/220</td>
+<td>1.96</td>
+<td>9.7초</td>
+<td>1.49GB</td>
+</tr>
+<tr>
+<td><strong>HCX 0.5B SFT v4, T=4 + 추측</strong></td>
+<td><strong>99.3%</strong></td>
+<td><strong>194/220</strong></td>
+<td><strong>8.03</strong></td>
+<td><strong>2.98초</strong></td>
+<td><strong>0.59GB</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>RQ별 답</strong>
+- <strong>RQ1 (실행)</strong>: 가능합니다.
+- <strong>RQ2 (정확도)</strong>: 층 분할 + 부분 int16 + 충분한 calib으로 가능합니다. 작은 모델은 손실이 거의 없습니다.
+- <strong>RQ3 (속도)</strong>: 문장당 3초, 생성 8 tok/s로 목표(3 tok/s)를 넘었습니다.
+- <strong>RQ4 (모델)</strong>: 현재 답은 HCX 0.5B + SFT입니다. 라이선스 조건은 8장을 보세요.</p>
+<hr />
+<h2 id="6">6. 종합 논의</h2>
+<h3 id="61">6.1 반복해서 확인된 원칙</h3>
+<ol>
+<li><strong>FP32 정합 먼저</strong> (E2): 모든 ONNX를 레퍼런스와 cos 1.0으로 맞춘 뒤에 양자화를 봅니다.</li>
+<li><strong>민감한 계산은 host fp32로</strong>: lm_head(E6) → state(E8) → residual(E10) → 고정 prefix(E9, E12).</li>
+<li><strong>튀는 곳만 int16</strong>: 전부 uint8은 massive activation에서 깨지고(E13), 전부 int16은 메모리와 속도에서 막힙니다(E13, E14).</li>
+<li><strong>calib은 양과 다양성, 그리고 위치 범위가 핵심</strong> (E3, E13, E16, E19).</li>
+<li><strong>시뮬레이션이 아닌 보드가 결론</strong> (E5, E19 추정 vs 실측).</li>
+<li><strong>NPU 호출 횟수 줄이기가 속도의 핵심</strong> (E15).</li>
+<li><strong>좁은 과제는 작은 모델 + 데이터</strong> (E18, E19): Kanana에 이틀을 들여 9.7초였고, HCX는 SFT 2분 + 이식 약 1시간으로 2.98초였습니다.</li>
+</ol>
+<h3 id="62">6.2 타당성 한계 (결과를 읽을 때 주의할 점)</h3>
+<ul>
+<li><strong>평가 세트가 하나</strong>: 르엘 220문장 하나로 평가했습니다. 다른 시나리오에서의 일반화는 확인하지 않았습니다.</li>
+<li><strong>반복 측정 없음</strong>: greedy 1회 실행이라 seed 분산은 없지만, 측정 반복도 하지 않았습니다. 속도는 220문장 평균입니다.</li>
+<li><strong>규칙 점수가 후할 수 있음</strong>: 채점 정규식이 SFT 데이터 필터와 같습니다. 사람 평가가 필요합니다.</li>
+<li><strong>교사 품질이 상한</strong>: SFT 정답은 Kanana가 생성한 것이라, 교사의 오류도 함께 학습됐을 수 있습니다.</li>
+<li><strong>TF 기준이 모델마다 다름</strong>: 각 모델은 자기 FP32와 비교합니다. Kanana TF와 HCX TF는 "양자화 손실"을 비교할 뿐, 답의 품질을 비교하지는 않습니다.</li>
+<li><strong>통제 실험이 없는 결론</strong>: calib 창 확대의 단독 효과(E19), ctx 축소의 속도 효과(E19)는 따로 분리해 측정하지 않았습니다.</li>
+<li><strong>기록 공백</strong>: 8/11 ~ 12/11 사이에는 결정 근거가 남아 있지 않습니다.</li>
+</ul>
+<hr />
+<h2 id="7">7. 결론</h2>
+<ul>
+<li>T527 NPU에서 한국어 LLM을 실사용 속도로 돌릴 수 있음을 실측으로 보였습니다.</li>
+<li>핵심은 세 가지입니다.
+  1. 층 단위로 나누고 민감한 계산은 host fp32로 처리
+  2. 튀는 곳만 int16
+  3. 다토큰 NB와 추측 검증</li>
+<li>월패드처럼 좁은 과제에서는 작은 모델을 SFT하는 쪽이 큰 모델 양자화보다 효율적이었습니다.</li>
+</ul>
+<hr />
+<h2 id="8">8. 향후 과제와 결정 필요 사항</h2>
+<p><strong>과제</strong>
+- <strong>품질</strong>
+  - 정보 질문 7% 지어내기
+  - 정체성 질문의 엉뚱한 답 ("너는 누가 만들었어?" → "네, 아파트 월패드용 AI 음성 비서입니다.")
+  - 교사 답 사람 검수와 사람 평가
+- <strong>속도</strong>
+  - 1토큰 세트와 T=4 세트를 함께 올리기 (약 1.2GB (추정))
+  - MLP 일부 uint8
+  - 초안 corpus 개선
+- <strong>통합</strong>: 월패드 서비스 JNI, NLU 슬롯과 num_fix 연결
+- <strong>통제 실험</strong>: calib 창 효과, ctx 효과</p>
+<p><strong>결정 필요</strong>
+- 기본 모델을 HCX로 할지
+- "도어락 열어줘"에 어떻게 답할지
+- 라이선스
+  - HCX 파생 모델은 이름이 "HyperCLOVA X"로 시작해야 하고, "Powered by HyperCLOVA X" 표기가 필요합니다.
+  - Kanana 출력으로 학습했으므로 Kanana 표기 조건도 확인해야 합니다.</p>
+<hr />
+<h2 id="a">부록 A. 실패하거나 기각된 실험</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>실험</th>
+<th>시도</th>
+<th>결과</th>
+<th>남긴 교훈</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E4</td>
+<td>bf16/qbf16 NB</td>
+<td>Fatal 64768</td>
+<td>INT8 하드웨어 전용</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>int16 모델 전체 NB</td>
+<td>보드 포화 18~19%</td>
+<td>시뮬레이션 ≠ 보드</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>Acuity 6.21</td>
+<td>6.12와 같음</td>
+<td>도구 교체로 해결 안 됨</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>Clip, gamma 축소</td>
+<td>악화 또는 변화 없음</td>
+<td>튀는 값이 정보</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>bias/affine 보정</td>
+<td>첫 토큰만 회복</td>
+<td>모델 전체 NB의 한계</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>360M, 윈도우 64</td>
+<td>악화 / attractor</td>
+<td>깊을수록 오차 누적</td>
+</tr>
+<tr>
+<td>E8</td>
+<td>DeltaNet 통째 uint8</td>
+<td>Δcos 0.54</td>
+<td>state는 host fp32</td>
+</tr>
+<tr>
+<td>E8</td>
+<td>Acuity <code>--hybrid</code></td>
+<td>TypeError</td>
+<td>그래프 분할로 우회</td>
+</tr>
+<tr>
+<td>E9</td>
+<td>rich calib v2</td>
+<td>개선 없음</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E10</td>
+<td>int4</td>
+<td>quantize 버그</td>
+<td>—</td>
+</tr>
+<tr>
+<td>E13</td>
+<td>uint8 재캘리브</td>
+<td>63%</td>
+<td>범위를 넓히면 해상도 손실</td>
+</tr>
+<tr>
+<td>E13</td>
+<td>int16 폴백</td>
+<td>86.3%</td>
+<td>uint8은 평소에도 오차</td>
+</tr>
+<tr>
+<td>E13</td>
+<td>ATT까지 int16</td>
+<td>1.82GB 로드 실패</td>
+<td>NB 상한 약 1.8GB</td>
+</tr>
+<tr>
+<td>E16</td>
+<td>T=4 범위 패치 2종</td>
+<td>악화 또는 잡음 수준</td>
+<td>calib 창을 처음부터 넓게</td>
+</tr>
+<tr>
+<td>E18</td>
+<td>숫자 템플릿 4배</td>
+<td>숫자 바꿈 지속</td>
+<td>호스트 규칙</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="b">부록 B. 자료 위치</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>실험</th>
+<th>위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>조사·계획</td>
+<td><code>research_*.md</code>, <code>PLAN.md</code></td>
+</tr>
+<tr>
+<td>E1</td>
+<td><code>M0_op_validation/</code></td>
+</tr>
+<tr>
+<td>E2~E7</td>
+<td><code>M1_smollm2/</code>, <code>M2_qwen/</code>, <code>wiki/</code></td>
+</tr>
+<tr>
+<td>E8~E9</td>
+<td><code>M4_qwen35/README.md</code></td>
+</tr>
+<tr>
+<td>E10~E16</td>
+<td><code>M5_kanana/README.md</code>, <code>M5_kanana/report.html</code> (artifact MwRBSo3iX6WnR8wtJz9Sms)</td>
+</tr>
+<tr>
+<td>E17~E18</td>
+<td><code>M6_candidates/README.md</code>, <code>M6_candidates/scripts/</code></td>
+</tr>
+<tr>
+<td>E19</td>
+<td><code>M5_kanana/scripts/hcx/</code>, <code>M5_kanana/work/hcx/res/</code></td>
+</tr>
+<tr>
+<td>르엘 답 + 문장별 시간</td>
+<td><code>M5_kanana/leel_test.html</code> (artifact Eu1ZPNRtAEzx7JaxLAyGGa)</td>
+</tr>
+<tr>
+<td>날짜별 기록</td>
+<td><code>CHANGELOG.md</code>, <code>wiki/log.md</code>, <code>WORKLOG_2026-12-14.md</code></td>
+</tr>
+<tr>
+<td>이 보고서 HTML</td>
+<td><code>EXPERIMENT_REPORT.html</code> (artifact FFWXmsEkBfotKzncoTgXL4), 생성 <code>tools/build_report_html.py</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="c">부록 C. 참고한 보고서 작성 지침</h2>
+<ul>
+<li>공학 실험 보고서 구성(서론·방법·결과·논의·결론, 여러 실험이면 방법·결과·논의를 반복): Monash University, Washington State University, University of Sheffield 작성 지침</li>
+<li>ML 실험 관리(가설 단위 실험, 베이스라인 갱신, 실패 기록): Google ML "Managing ML projects: Experiments"</li>
+</ul>
+</article></div></main>
+<footer class="band"><div class="w">원문: t527-llm/EXPERIMENT_REPORT.md · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
+</body></html>
