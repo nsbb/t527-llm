@@ -18,6 +18,31 @@ COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("
         ("hcx_t527_board", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · T527 보드 (2.98s/문장)")]
 COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
 M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k, _ in COLS}
+
+# 문장별 시간: 보드 열은 실행기 로그("[i/220] prompt P tok, gen G tok, S s"), PC 열은 leel_time_pc.py 재측정(PC CPU 8스레드)
+W = R.parent.parent / "work"
+BOARD_LOG = {"kanana_t527": W / "board/run_leel.log", "kanana_t527_sys2": W / "board/sys2/run_leel.log",
+             "kanana_t527_sys2_m16": W / "board/run_leel_m16.log", "kanana_t527_sys2_pf4": W / "board/pf4/run_leel.log",
+             "hcx_t527_board": W / "hcx/res/run_leel.log"}
+TM = {}   # col -> {key: (sec, n_new, where)}
+for k, _ in COLS:
+    lg = BOARD_LOG.get(k)
+    if lg and lg.exists():
+        d = {}
+        for m in re.finditer(r"^\[(\d+)/220\] prompt (\d+) tok, gen (\d+) tok, ([\d.]+)s", lg.read_text(), re.M):
+            r = rows[int(m.group(1)) - 1]
+            d[r["no"] + r["utt"]] = (float(m.group(4)), int(m.group(3)), "보드")
+        TM[k] = d
+    elif (R / "time" / f"{k}.json").exists():
+        TM[k] = {x["no"] + x["utt"]: (x["sec"], x["n_new"], "PC CPU") for x in json.load(open(R / "time" / f"{k}.json"))}
+
+
+def tsum(k):
+    d = TM.get(k)
+    if not d:
+        return '<span class="tm">시간 미측정</span>'
+    sec = sum(v[0] for v in d.values()); n = sum(v[1] for v in d.values()); w = next(iter(d.values()))[2]
+    return f'<span class="tm">{w} · 평균 {sec / len(d):.1f}초/문장 · {n / sec:.1f} tok/s ({len(d)}문장)</span>'
 HEAD = "T527 보드의 양자화 Kanana: MLP를 int16으로 바꾸자 220문장 중 90문장이 PC 원본과 토큰까지 같아졌다 (기존 45)"
 INTRO = """<p>엑셀 '시나리오' 시트의 사용자 발화문 220개를 세 가지로 돌렸습니다: Qwen3.5-0.8B·Kanana-2-o-1.3B 원본(PC, FP32)과, <b>Kanana를 T527 NPU용으로 양자화(uint8 + 9·12·31층 int16)해서 보드에서 직접 돌린 결과</b>입니다. 보드는 C 실행기가 NB 64개(층마다 어텐션·MLP)를 올려 두고 한 토큰씩 생성합니다. 토큰당 약 0.37초(NPU 326ms + 나머지 CPU), 96토큰 답변 하나에 40초.</p>
 <div class="two">
@@ -75,7 +100,10 @@ def cell(r, k):
     a = r["answer"].strip()
     t = tag(a)
     tail = ' <span class="cut">…(96토큰에서 잘림)</span>' if r["truncated"] else ""
-    return f'<td class="ans c-{k}"><span class="tg t{["수행형","못 한다/안내","일반 답변"].index(t)}">{t}</span>{esc(a)}{tail}</td>', t
+    tv = TM.get(k, {}).get(r["no"] + r["utt"])
+    tm = (f'<span class="tm">{tv[0]:.1f}초 · {tv[1]}토큰 · {tv[1] / tv[0]:.1f} tok/s</span>' if tv and tv[0] > 0
+          else '<span class="tm">시간 미측정</span>')
+    return f'<td class="ans c-{k}">{tm}<span class="tg t{["수행형","못 한다/안내","일반 답변"].index(t)}">{t}</span>{esc(a)}{tail}</td>', t
 
 
 cats = OrderedDict()
@@ -170,6 +198,7 @@ tr.ch th span{{font-weight:400;color:var(--mut);margin-left:6px}}
 .tg{{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;margin-right:6px;white-space:nowrap}}
 .tg.t0{{background:var(--tealbg);color:var(--teal)}}.tg.t1{{background:var(--clabg);color:var(--cla)}}.tg.t2{{background:var(--line);color:var(--ink)}}
 .cut{{color:var(--mut);font-size:12px}}
+.tm{{display:block;font-size:12px;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums;margin-bottom:3px}}
 #cnt{{color:var(--mut);font-size:14px}}
 footer{{color:var(--mut);font-size:14px}}
 </style></head><body>
@@ -182,11 +211,12 @@ footer{{color:var(--mut);font-size:14px}}
 <p class="note" style="margin-top:14px"><b>응답 유형은 자동 분류</b>입니다(문구 규칙): "드릴게요/했습니다"처럼 요청을 수행하는 말투면 수행형, "할 수 없/어렵/제공하지 않" 등이 있으면 못 한다/안내, 나머지는 일반 답변. 참고용이며 사람이 판정한 정확도가 아닙니다. 조건: greedy, 최대 96토큰, Qwen은 thinking 끔, Kanana는 기본(no-think) 템플릿.</p>
 </div></header>
 <section class="band" style="padding-top:0"><div class="wrap">
+<p class="note" style="margin:0 0 12px"><b>답변마다 붙은 시간</b> = 그 문장 하나를 처리한 전체 시간(입력 처리 + 생성, 모델 로드 제외). <b>tok/s</b> = 생성 토큰 수 ÷ 그 전체 시간이라 입력 처리 시간까지 포함된 값입니다(보고서의 "생성 TPS"보다 낮게 나옴. 예: HCX 보드 생성 TPS 8.03, 여기서는 5.0). <b>보드</b> 열은 T527 실행기 로그, <b>PC CPU</b> 열은 PC(Docker, CPU 8스레드, FP32)에서 같은 프롬프트로 다시 잰 값입니다. PC 시간은 보드 시간과 하드웨어가 달라 직접 비교용이 아닙니다.</p>
 <div class="tools"><input id="q" type="search" placeholder="발화문·기대응답 검색" aria-label="검색"><span id="cnt"></span></div>
 <div class="coltog" role="group" aria-label="열 보기">{"".join(f'<button type="button" class="chip ct" data-k="{k}" aria-pressed="true">{t}</button>' for k, t in COLS)}</div>
 <div class="chips" role="group" aria-label="기능 필터"><button type="button" class="chip" data-c="" aria-pressed="true">전체 {len(rows)}</button>{chips}</div>
 <div class="scroll main"><table>
-<thead><tr><th class="k1">번호</th><th class="k2">사용자 발화문</th><th class="k3">기대응답</th>{"".join(f'<th class="ah c-{k}">{t}</th>' for k, t in COLS)}</tr></thead>
+<thead><tr><th class="k1">번호</th><th class="k2">사용자 발화문</th><th class="k3">기대응답</th>{"".join(f'<th class="ah c-{k}">{t}<br>{tsum(k)}</th>' for k, t in COLS)}</tr></thead>
 {"".join(body)}
 </table></div>
 </div></section>
