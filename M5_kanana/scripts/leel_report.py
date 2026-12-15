@@ -32,18 +32,24 @@ INTRO = """<p>엑셀 '시나리오' 시트의 사용자 발화문 220개를 세 
 
 
 def agree(a, b):
-    """T527 vs FP32: identical answers, and mean matching-prefix tokens"""
+    """T527 vs FP32: identical answers, and mean matching-prefix tokens (None if token ids are missing)"""
     same = pre = n = 0
+    ids = True
     for key, ra in M[a].items():
         rb = M[b].get(key)
-        if not rb or "new_ids" not in ra or "new_ids" not in rb:
+        if not rb:
             continue
-        x, y = ra["new_ids"], rb["new_ids"]
-        k = 0
-        while k < min(len(x), len(y)) and x[k] == y[k]:
-            k += 1
-        same += (x == y); pre += k; n += 1
-    return n, same, pre / max(n, 1)
+        if "new_ids" in ra and "new_ids" in rb:
+            x, y = ra["new_ids"], rb["new_ids"]
+            k = 0
+            while k < min(len(x), len(y)) and x[k] == y[k]:
+                k += 1
+            same += (x == y); pre += k
+        else:  # token ids not saved (e.g. HCX PC run): compare the answer text
+            ids = False
+            same += ra["answer"].strip() == rb["answer"].strip()
+        n += 1
+    return n, same, (pre / max(n, 1) if ids else None)
 
 REFUSE = re.compile(r"(수 없|어렵|불가능|확인이 어|제공하지 않|직접 .{0,6}(제어|조작|확인)|실시간 .{0,10}(어렵|없|불가)|권한이 없|접근할 수|알 수 없)")
 DO = re.compile(r"(드릴게요|드리겠습니다|드렸어요|드렸습니다|했습니다|하겠습니다|할게요|설정했|켰|껐|맞췄)")
@@ -86,9 +92,9 @@ for c, rs in cats.items():
             c_, t_ = cell(M[k].get(key), k)
             cnt[k][t_] += 1
             cells.append(c_)
-        trs.append(f'<tr data-s="{html.escape((c + r["utt"] + r["exp"]).lower())}"><td class="n">{esc(r["no"])}</td>'
-                   f'<td class="u">{esc(r["utt"])}</td><td class="e">{esc(r["exp"])}</td>{"".join(cells)}</tr>')
-    body.append(f'<tbody class="grp" data-c="{html.escape(c)}"><tr class="ch"><th colspan="{3 + len(COLS)}">{esc(c)} <span>{len(rs)}문장</span></th></tr>' + "".join(trs) + "</tbody>")
+        trs.append(f'<tr data-s="{html.escape((c + r["utt"] + r["exp"]).lower())}"><td class="n k1">{esc(r["no"])}</td>'
+                   f'<td class="u k2">{esc(r["utt"])}</td><td class="e k3">{esc(r["exp"])}</td>{"".join(cells)}</tr>')
+    body.append(f'<tbody class="grp" data-c="{html.escape(c)}"><tr class="ch"><th colspan="{3 + len(COLS)}"><span class="sl">{esc(c)} <span>{len(rs)}문장</span></span></th></tr>' + "".join(trs) + "</tbody>")
 
 pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2"),
          ("kanana_t527_sys2_m16", "kanana_sys2", "시스템 프롬프트 v2 · MLP 전부 int16"),
@@ -96,7 +102,7 @@ pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t5
          ("hcx_t527_board", "hcx_sft4_pc", "HCX SEED 0.5B SFT v4 (보드 vs PC)")]
 ag = [(lab,) + agree(a, b) for a, b, lab in pairs if a in M and b in M]
 AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 Kanana)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
-         + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{pr:.1f}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")
+         + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{"—" if pr is None else f"{pr:.1f}"}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")
 ln = lambda m: "".join(f'<div class="bar"><span>{t}</span><div class="tr"><div class="fl t{i}" style="width:{cnt[m][t]/len(rows)*100:.1f}%"></div></div><span class="v">{cnt[m][t]}</span></div>' for i, t in enumerate(["수행형", "못 한다/안내", "일반 답변"]))  # noqa: E731
 chips = "".join(f'<button type="button" class="chip" data-c="{html.escape(c)}">{esc(c)} {len(rs)}</button>' for c, rs in cats.items())
 
@@ -141,12 +147,24 @@ p{{margin:0 0 10px;max-width:80ch}}
 .chip[aria-pressed=true]{{background:var(--ink);color:var(--bg);border-color:var(--ink)}}
 .chip:focus-visible,#q:focus-visible{{outline:3px solid var(--teal);outline-offset:2px}}
 .scroll{{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}}
-table{{border-collapse:collapse;width:100%;min-width:980px;font-size:14px}}
+.scroll.main{{overflow:auto;max-height:85vh;overscroll-behavior-x:contain}}
+table{{border-collapse:separate;border-spacing:0;width:100%;min-width:980px;font-size:14px}}
+.scroll.main table{{width:max-content;min-width:100%;table-layout:fixed}}
 th,td{{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}}
-thead th{{background:var(--bg);border-bottom:2px solid var(--ink);white-space:nowrap;position:sticky;top:0;z-index:1}}
-td.n{{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);width:3.5em}}
-td.u{{font-weight:600;width:15%}}td.e{{width:21%;color:var(--mut)}}td.ans{{width:30%}}
+thead th{{background:var(--bg);border-bottom:2px solid var(--ink);white-space:nowrap;position:sticky;top:0;z-index:2}}
+.scroll.main thead th{{white-space:normal}}
+td.n{{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}}
+td.e{{color:var(--mut)}}
+/* 왼쪽 3열(번호·발화문·기대응답) 고정, 모델 답변 열만 가로 스크롤 */
+.k1,.k2,.k3{{position:sticky;background:var(--card);z-index:1}}
+thead .k1,thead .k2,thead .k3{{background:var(--bg);z-index:3}}
+.k1{{left:0;width:52px;min-width:52px;max-width:52px}}
+.k2{{left:52px;width:190px;min-width:190px;max-width:190px;font-weight:600}}
+.k3{{left:242px;width:250px;min-width:250px;max-width:250px;border-right:2px solid var(--ink)}}
+.scroll.main .ans,.scroll.main thead th.ah{{width:300px;min-width:300px;max-width:300px}}
+@media(max-width:760px){{.k2{{width:120px;min-width:120px;max-width:120px}}.k3{{left:172px;width:150px;min-width:150px;max-width:150px}}.scroll.main .ans,.scroll.main thead th.ah{{width:240px;min-width:240px;max-width:240px}}}}
 tr.ch th{{background:var(--tealbg);font-size:15px;border-bottom:1px solid var(--line)}}
+tr.ch th .sl{{position:sticky;left:10px}}
 tr.ch th span{{font-weight:400;color:var(--mut);margin-left:6px}}
 .tg{{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;margin-right:6px;white-space:nowrap}}
 .tg.t0{{background:var(--tealbg);color:var(--teal)}}.tg.t1{{background:var(--clabg);color:var(--cla)}}.tg.t2{{background:var(--line);color:var(--ink)}}
@@ -166,8 +184,8 @@ footer{{color:var(--mut);font-size:14px}}
 <div class="tools"><input id="q" type="search" placeholder="발화문·기대응답 검색" aria-label="검색"><span id="cnt"></span></div>
 <div class="coltog" role="group" aria-label="열 보기">{"".join(f'<button type="button" class="chip ct" data-k="{k}" aria-pressed="true">{t}</button>' for k, t in COLS)}</div>
 <div class="chips" role="group" aria-label="기능 필터"><button type="button" class="chip" data-c="" aria-pressed="true">전체 {len(rows)}</button>{chips}</div>
-<div class="scroll"><table>
-<thead><tr><th>번호</th><th>사용자 발화문</th><th>기대응답</th>{"".join(f'<th class="c-{k}">{t}</th>' for k, t in COLS)}</tr></thead>
+<div class="scroll main"><table>
+<thead><tr><th class="k1">번호</th><th class="k2">사용자 발화문</th><th class="k3">기대응답</th>{"".join(f'<th class="ah c-{k}">{t}</th>' for k, t in COLS)}</tr></thead>
 {"".join(body)}
 </table></div>
 </div></section>
