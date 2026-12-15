@@ -13,6 +13,7 @@ COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("
         ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2"),
         ("kanana_t527_sys2_m16", "Kanana · T527 NPU + v2 · MLP int16"),
         ("kanana_t527_sys2_pf4", "Kanana · T527 NPU + v2 · 4토큰 일괄 + 추측 검증 (최신, 빠름)"),
+        ("hcx_base_pc", "HCX SEED 0.5B 원본 (학습 전) · PC FP32 + 시스템 프롬프트 v2"),
         ("hcx_sft4_pc", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · PC FP32 (시스템 프롬프트 없음)"),
         ("hcx_t527_board", "HCX SEED 0.5B + SFT v4 + 숫자 복원 · T527 보드 (2.98s/문장)")]
 COLS = [(k, t) for k, t in COLS if (R / f"{k}.json").exists()]
