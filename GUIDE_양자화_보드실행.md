@@ -174,41 +174,63 @@ NAME=hcx6b bash $T/M5_kanana/scripts/port/build_all.sh
 - 출력: 블록마다 `L05a uint8 OK 4913024` 같은 줄이 나오고, 마지막에 48줄 모두 OK여야 합니다.
 - 로그: `M5_kanana/work/chain/logs/`
 
-블록 하나마다 실제로 실행되는 명령은 아래와 같습니다(`scripts/acuity.sh`, `scripts/build_block.sh`). 모두 Docker `t527-npu:v1.2` 안에서 돕니다.
+### 5.1 Acuity(pegasus)로 직접 하는 법 — 블록 하나 기준
 
-```bash
-ACUITY=/home/nsbb/travail/T527/acuity-toolkit-binary-6.12.0
-VIV=/home/nsbb/VeriSilicon/VivanteIDE5.7.2
-W=/m5/work/chain/onnx_hcx6bpf4/L05m        # 블록 폴더 (Docker 안 경로)
-RUN="docker run --rm -v $T/M5_kanana:/m5 -v $ACUITY:/acuity612:ro -v $VIV:/vivante57:ro -w $W t527-npu:v1.2 bash -c"
-LIBS='export LD_LIBRARY_PATH=/acuity612/bin/lib:/acuity612/bin/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH'
+`build_all.sh`는 아래 4개 명령을 48개 블록에 반복할 뿐입니다. 손으로 할 때는 이 4개만 알면 됩니다.
+예시는 5층 어텐션 블록 폴더 `L05a/`입니다(`block.onnx`와 `calib/`이 `make_board.py`로 이미 만들어져 있음).
 
-# (a) import: ONNX → Acuity 내부 모델(blk.json 구조 + blk.data 가중치)
-$RUN "$LIBS; /acuity612/bin/pegasus import onnx --model block.onnx --output-model blk.json --output-data blk.data"
-
-# (b) inputmeta: 입력 설명 파일 생성 → calib 목록을 가리키도록 수정
-$RUN "$LIBS; /acuity612/bin/pegasus generate inputmeta --model blk.json --input-meta-output blk_inputmeta.yml"
-#   blk_inputmeta.yml 에서: path → calib/dataset_abs.txt, category: image → undefined, reverse_channel: true → false
-
-# (c) quantize: calib을 ITER개(=168) 돌려 텐서별 범위(scale/zero point 또는 fl)를 정함
-#   uint8 (어텐션):
-$RUN "$LIBS; /acuity612/bin/pegasus quantize --model blk.json --model-data blk.data --device CPU \
-      --with-input-meta blk_inputmeta.yml --rebuild-all --model-quantize blk_uint8.quantize \
-      --quantizer asymmetric_affine --qtype uint8 --algorithm kl_divergence --batch-size 1 --iterations 168"
-#   int16 (MLP):
-#     --model-quantize blk_int16.quantize --quantizer dynamic_fixed_point --qtype int16 --algorithm kl_divergence
-
-# (d) export: 양자화된 모델 → NPU 실행 파일(network_binary.nb)
-$RUN 'VSIM=/vivante57/cmdtools/vsimulator; COMMON=/vivante57/cmdtools/common
-  export REAL_GCC=/usr/bin/gcc VIVANTE_VIP_HOME=/vivante57 VIVANTE_SDK_DIR=$VSIM
-  export LD_LIBRARY_PATH=/acuity612/bin/lib:/acuity612/bin/lib/x86_64-linux-gnu:$VSIM/lib:$COMMON/lib:$VSIM/lib/x64_linux:$VSIM/lib/x64_linux/vsim
-  export EXTRALFLAGS="-Wl,--disable-new-dtags -Wl,-rpath,$VSIM/lib -Wl,-rpath,$COMMON/lib -Wl,-rpath,$VSIM/lib/x64_linux -Wl,-rpath,$VSIM/lib/x64_linux/vsim"
-  cd /acuity612/bin && ./pegasus export ovxlib --model '$W'/blk.json --model-data '$W'/blk.data \
-    --dtype quantized --model-quantize '$W'/blk_int16.quantize --with-input-meta '$W'/blk_inputmeta.yml \
-    --pack-nbg-unify --optimize VIP9000NANOSI_PLUS_PID0X10000016 --viv-sdk $VSIM \
-    --target-ide-project linux64 --batch-size 1 --output-path '$W'/wksp_int16/'
-# 결과: $W/wksp_int16_nbg_unify/network_binary.nb  (+ nbg_meta.json: 입출력 scale/zero point)
+**① import — ONNX를 Acuity 모델로 읽기**
 ```
+pegasus import onnx --model block.onnx --output-model blk.json --output-data blk.data
+```
+→ `blk.json`(그래프 구조), `blk.data`(가중치)
+
+**② inputmeta — 입력 설명 파일 만들기**
+```
+pegasus generate inputmeta --model blk.json --input-meta-output blk_inputmeta.yml
+```
+→ 만들어진 `blk_inputmeta.yml`에서 세 군데를 고칩니다(LLM 입력은 이미지가 아니므로).
+```yaml
+  - path: calib/dataset_abs.txt      # calib 목록 파일 (한 줄 = 입력 하나 세트의 .npy 경로들)
+    ...
+      category: undefined            # image → undefined
+      reverse_channel: false         # true → false (채널 뒤집기 금지)
+```
+`dataset_abs.txt` 한 줄 예: `calib/s000_h.npy calib/s000_cos.npy calib/s000_sin.npy calib/s000_past_k.npy calib/s000_past_v.npy calib/s000_mask.npy`
+
+**③ quantize — calib을 돌려 정수 범위 정하기 (이게 양자화)**
+```
+# 어텐션 블록: uint8
+pegasus quantize --model blk.json --model-data blk.data --with-input-meta blk_inputmeta.yml \
+  --quantizer asymmetric_affine --qtype uint8 --algorithm kl_divergence \
+  --iterations 168 --batch-size 1 --device CPU --rebuild-all \
+  --model-quantize blk_uint8.quantize
+
+# MLP 블록: int16
+pegasus quantize --model blk.json --model-data blk.data --with-input-meta blk_inputmeta.yml \
+  --quantizer dynamic_fixed_point --qtype int16 --algorithm kl_divergence \
+  --iterations 168 --batch-size 1 --device CPU --rebuild-all \
+  --model-quantize blk_int16.quantize
+```
+→ `blk_uint8.quantize`: 텐서마다 정해진 scale·zero point(또는 fl)가 적힌 텍스트 파일
+
+**④ export — 보드용 NB 만들기**
+```
+pegasus export ovxlib --model blk.json --model-data blk.data \
+  --dtype quantized --model-quantize blk_uint8.quantize --with-input-meta blk_inputmeta.yml \
+  --optimize VIP9000NANOSI_PLUS_PID0X10000016 --pack-nbg-unify \
+  --viv-sdk <VivanteIDE>/cmdtools/vsimulator --target-ide-project linux64 --batch-size 1 \
+  --output-path wksp_uint8/
+```
+→ `wksp_uint8_nbg_unify/network_binary.nb` (보드에 올리는 파일), `nbg_meta.json` (입출력 scale·zero point)
+
+**(선택) 양자화 결과를 PC에서 미리 보기**
+```
+pegasus inference --model blk.json --model-data blk.data --with-input-meta blk_inputmeta.yml \
+  --dtype quantized --model-quantize blk_uint8.quantize --device CPU --iterations 1
+```
+
+> pegasus를 실행하려면 환경이 한 번 잡혀 있어야 합니다: Docker `t527-npu:v1.2` 안에서 `LD_LIBRARY_PATH`에 Acuity의 `bin/lib`를 추가하고, export 때만 VivanteIDE 환경변수(`REAL_GCC`, `VIVANTE_VIP_HOME`, `EXTRALFLAGS`)를 추가로 설정합니다. 정확한 값은 `M5_kanana/scripts/acuity.sh`와 저장소 상위 `CLAUDE.md`의 Step 3~5에 있습니다. 위 명령 자체는 환경과 상관없이 같습니다.
 
 옵션 설명:
 | 옵션 | 의미 |
@@ -219,6 +241,8 @@ $RUN 'VSIM=/vivante57/cmdtools/vsimulator; COMMON=/vivante57/cmdtools/common
 | `--iterations 168` | calib 입력을 몇 개 쓸지. **기본 20은 부족** |
 | `--optimize VIP9000NANOSI_PLUS_PID0X10000016` | T527 NPU 정확한 기종. 틀리면 보드에서 로드 실패 |
 | `--pack-nbg-unify` | 보드에서 바로 로드하는 NB 하나로 묶음 |
+| `--rebuild-all` | 이전 quantize 결과를 무시하고 처음부터 다시 계산 |
+| `--dtype quantized` | 양자화된 모델로 export (float이면 FP32 NB가 되는데 NPU에서 매우 느림) |
 
 ---
 
