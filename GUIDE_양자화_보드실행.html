@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>따라 하기: LLM 양자화와 T527 보드 실행</title>
+<meta name="claude:search" content="한국어 소형 LLM(HyperCLOVA X SEED 0.5B)을 층 단위로 잘라 Acuity로 양자화하고 T527 NPU 보드에서 돌리는 전 과정을 처음 보는 사람이 그대로 따라 할 수 있게 쓴 가이드입니다. 원리(양자화, calib, KL divergence, 층 분할), 사용 도구, 단계별 명령, 결과 읽는 법, 자주 나는 오류를 담았습니다. 기술 가이드, 튜토리얼, 런북.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mut:light-dark(#4d5560,#a3b3ab);--line:light-dark(#dfe6e2,#21342a);--g:light-dark(#00a862,#2fd08a);--gband:light-dark(#00a862,#0b5a37);--mist:light-dark(#eafaf2,#0d2318);--onb:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:700;line-height:1.15}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spacing:-.01em}
+.meta{color:var(--mut);font-size:15px;margin:0 0 8px}
+.lede{font-size:18px;max-width:62ch;margin:0}
+.hero{background:var(--gband);color:var(--onb)}
+.hero h2{margin:0 0 4px;font-size:20px;color:var(--onb)}
+.hero p.sub{margin:0 0 16px;opacity:.9;font-size:15px}
+.br{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.2em;gap:4px 14px;align-items:center;margin:10px 0}
+.bl{font-size:15px}.bt{background:rgba(255,255,255,.18);height:26px;border-radius:4px;overflow:hidden}
+.bf{display:block;height:100%;background:rgba(255,255,255,.55)}
+.win .bf{background:#fff}.win .bl,.win .bv{font-weight:800}
+.bv{font:700 18px "Space Grotesk",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.bn{grid-column:2/4;font-size:13px;opacity:.85;margin-top:-4px}
+@media(max-width:640px){.br{grid-template-columns:minmax(0,1fr) 4.2em}.bl{grid-column:1/3}.bt{grid-column:1}.bn{grid-column:1/3}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}
+.figs div{padding:12px 14px 0 0}.figs b{display:block;font:700 30px "Space Grotesk",sans-serif}.figs span{font-size:14px;opacity:.9}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}
+ol.steps li{padding:12px 14px 4px 0;border-right:1px solid var(--line)}ol.steps li:last-child{border-right:0}
+ol.steps b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}
+.sn{display:block;font-weight:700;font-size:16px}.sd{display:block;font-size:14px;color:var(--mut)}
+ol.steps li:last-child .sn{color:var(--g)}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 12px;border-radius:999px;border:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--g);outline:none;background:var(--mist)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+article{max-width:880px}
+article h2{font-size:clamp(24px,3vw,32px);margin:48px 0 12px;padding-top:14px;border-top:3px solid var(--ink)}
+article h3{font-size:21px;margin:30px 0 8px}
+article h4{font-size:18px;margin:30px 0 8px;padding:10px 14px;background:var(--mist);border-radius:6px}
+article p,article li{max-width:70ch}
+article ul,article ol{padding-left:1.3em}article li{margin:3px 0}
+article blockquote{margin:16px 0;padding:12px 16px;border-left:3px solid var(--g);background:var(--mist);border-radius:0 6px 6px 0}
+article blockquote p{margin:6px 0}
+article strong{font-weight:700}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--mist);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+article .scroll{margin:12px 0 18px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--mist);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<header class="band"><div class="w">
+<p class="meta">따라 하기 가이드 · 2026-12-16 · 저장소 t527-llm 스크립트 기준</p>
+<h1>한국어 LLM을 양자화해서 T527 보드 NPU에서 돌리는 법: 원리부터 명령어까지</h1>
+<p class="lede">모델을 층마다 어텐션과 MLP로 잘라 ONNX 48개를 만들고, Acuity로 어텐션은 uint8, MLP는 int16으로 양자화해 NB를 만든 뒤, 보드의 C 실행기가 CPU(fp32 덧셈·정규화·lm_head)와 NPU(층 계산)를 번갈아 부릅니다. 각 단계의 명령과 이유를 순서대로 적었습니다.</p>
+</div></header>
+<section class="band hero"><div class="w">
+<h2>HCX 0.5B 한 층의 NPU 시간 (보드 실측, 4토큰) — 정밀도에 따라</h2>
+<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<div class="br"><span class="bl">어텐션 int16</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">16.6ms</span><span class="bn">uint8보다 5배 느림 → 쓰지 않음</span></div><div class="br"><span class="bl">MLP int16</span><span class="bt"><span class="bf" style="width:58.6%"></span></span><span class="bv">9.73ms</span><span class="bn">튀는 값(±600)을 담으려고 사용</span></div><div class="br"><span class="bl">어텐션 uint8</span><span class="bt"><span class="bf" style="width:18.7%"></span></span><span class="bv">3.11ms</span><span class="bn">채택</span></div><div class="br win"><span class="bl">MLP int16 + 어텐션 uint8 (채택 조합)</span><span class="bt"><span class="bf" style="width:77.1%"></span></span><span class="bv">12.8ms</span><span class="bn">한 층씩 따로 잰 합 · 24층 연속 실행 실측은 NPU 0.24초</span></div>
+<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+</div></section>
+<section class="band" style="padding-bottom:8px"><div class="w">
+<ol class="steps"><li><b>준비</b><span class="sn">Docker·보드 연결</span><span class="sd">qwen35-env:gpu, t527-npu:v1.2, adb</span></li><li><b>선택</b><span class="sn">SFT</span><span class="sd">월패드 응답 미세조정</span></li><li><b>1단계</b><span class="sn">make_board.py</span><span class="sd">층별 ONNX 48개 + calib + host.bin</span></li><li><b>2단계</b><span class="sn">build_all.sh</span><span class="sd">Acuity import → quantize → export</span></li><li><b>3단계</b><span class="sn">실행기 컴파일</span><span class="sd">NDK clang, VIPLite</span></li><li><b>4단계</b><span class="sn">stage.py</span><span class="sd">보드로 복사 0.59GB</span></li><li><b>5단계</b><span class="sn">board_test.sh</span><span class="sd">TF·르엘 생성·디코딩·채점</span></li></ol>
+</div></section>
+<div class="band" style="padding-block:0"><div class="w"><nav class="scroll" aria-label="섹션"><a href="#0">한 장 요약</a><a href="#1">원리 (먼저 이해해야 할 것)</a><a href="#2">준비</a><a href="#3-sft">(선택) 월패드 응답으로 미세조정(SFT)</a><a href="#6-3">3단계: 보드 실행기 컴파일 (한 번만)</a><a href="#8-5">5단계: 보드에서 실행하고 평가하기</a><a href="#9">결과를 읽는 법</a><a href="#10">자주 나는 오류</a><a href="#11">파일 지도</a></nav></div></div>
+<main class="band" style="padding-top:8px"><div class="w"><article>
+<h2 id="0">0. 한 장 요약</h2>
+<p><code>[PC]  HF 모델 (0.5B, fp32)
+        │  ① make_board.py  : 층별로 잘라 ONNX 48개 + calib 입력 + host.bin
+        ▼
+      층별 ONNX (24층 × 어텐션/MLP)
+        │  ② build_all.sh   : Acuity로 import → quantize → export  (ATT uint8, MLP int16)
+        ▼
+      NB 48개 (0.59GB)  ← NPU가 바로 실행하는 바이너리
+        │  ③ stage.py       : adb로 보드에 복사
+        ▼
+[보드] kanana_runner (C 실행기)
+        CPU: 임베딩 · RMSNorm · 덧셈 · lm_head · argmax  (fp32)
+        NPU: 층마다 어텐션 NB → MLP NB  (정수 연산)
+        → 문장당 약 3초, 생성 약 8 TPS</code></p>
+<hr />
+<h2 id="1">1. 원리 (먼저 이해해야 할 것)</h2>
+<h3 id="11-llm">1.1 LLM은 무엇을 계산하나</h3>
+<ul>
+<li>LLM은 "다음 토큰 하나"를 맞히는 계산을 반복합니다. 토큰은 글자 조각이고, 문장 하나는 보통 15~60토큰입니다.</li>
+<li>한 토큰을 만들 때마다 모델의 층(HCX 0.5B는 24층)을 순서대로 통과합니다.</li>
+<li>층 하나는 두 부분입니다.</li>
+<li><strong>어텐션(ATT)</strong>: 앞에 나온 토큰들을 참고합니다. 앞 토큰들의 정보는 <strong>KV 캐시</strong>에 저장해 두고 재사용합니다.</li>
+<li><strong>MLP</strong>: 큰 행렬 곱 두세 번입니다. 계산량과 가중치 대부분이 여기에 있습니다.</li>
+<li>층과 층 사이에는 <strong>residual 덧셈</strong>(입력 + 층 출력)과 <strong>RMSNorm</strong>(크기 정규화)이 있습니다.</li>
+<li>마지막에 <strong>lm_head</strong>가 어휘 11만 개 각각의 점수를 내고, 가장 높은 것(argmax)을 다음 토큰으로 고릅니다(greedy).</li>
+</ul>
+<h3 id="12">1.2 양자화란</h3>
+<ul>
+<li>원래 모델의 숫자는 32비트 실수(fp32)입니다. T527 NPU는 <strong>8비트 정수 계산이 기본 속도</strong>입니다. int16도 되지만 3~5배 느리고, 실수 계산은 사실상 안 됩니다(실측 7초/토큰).</li>
+<li>양자화는 실수를 정수로 바꾸는 것입니다. 텐서마다 <strong>scale(눈금 간격)</strong>과 <strong>zero point(0의 위치)</strong>를 정해 둡니다.</li>
+</ul>
+<p><strong>uint8 예시 (asymmetric affine)</strong>
+- 어떤 텐서 값이 −2.0 ~ +6.0 사이라면, 이 범위를 0~255의 256칸에 나눠 담습니다.
+- scale = (6.0 − (−2.0)) / 255 ≈ 0.0314, zero point = round(2.0 / 0.0314) = 64
+- 실수 1.0 → 정수 round(1.0 / 0.0314) + 64 = 96
+- 정수 96 → 실수 (96 − 64) × 0.0314 ≈ 1.004 (오차 0.004)
+- <strong>범위를 넓게 잡을수록 한 칸이 커져서 평범한 값들이 뭉개집니다.</strong> 좁게 잡으면 범위 밖 값이 잘립니다.</p>
+<p><strong>int16 예시 (dynamic fixed point)</strong>
+- 정수 16비트(−32768~32767)에 "소수점 위치(fl)"를 정합니다. fl=10이면 값 = 정수 / 2^10.
+- 칸이 65,536개라 uint8보다 256배 촘촘하지만, NPU에서 느립니다.</p>
+<h3 id="13-calib">1.3 calib(보정 데이터)은 왜 필요한가</h3>
+<ul>
+<li>scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를 알아야 합니다.</li>
+<li>그래서 대표 입력(calib)을 모델에 여러 번 넣어 보고 텐서마다 값의 분포를 모읍니다.</li>
+<li>이 분포에서 범위를 정하는 방법이 <strong>KL divergence</strong> 알고리즘입니다. 원래 분포와 양자화한 분포의 차이(KL)가 가장 작아지는 잘림 지점을 고릅니다. 드물게 튀는 값은 잘라내고, 자주 나오는 값을 촘촘하게 담습니다.</li>
+<li><strong>calib이 적으면 범위를 잘못 잡습니다.</strong> Kanana에서 기본값 20개로는 MLP 범위가 ±10으로 잡혔는데, 실제 값은 ±600까지 튀었습니다.</li>
+<li><strong>calib에는 평가 문장(르엘 220)을 절대 넣지 않습니다.</strong> 넣으면 평가 점수가 부풀려집니다.</li>
+</ul>
+<h3 id="14-llm">1.4 LLM 양자화가 어려운 이유와 우리가 한 대응</h3>
+<ol>
+<li><strong>모델 전체를 NB 하나로 만들면 실패합니다.</strong>
+   - 층마다 생긴 작은 양자화 오차가 24~32층을 지나며 쌓입니다. 토큰을 여러 개 생성하면 문맥을 잃습니다(7~8월 실험, 7가지 보정 시도 모두 실패).
+   - <strong>대응: 층마다 ATT NB, MLP NB를 따로 만들고, 층 사이 계산(덧셈, RMSNorm)과 lm_head는 CPU에서 fp32로 합니다.</strong> 오차가 층마다 끊기고, 범위가 넓은 값(residual stream ±47)은 정수로 바꾸지 않습니다.</li>
+<li><strong>massive activation</strong>: 특정 토큰(공백, 마침표, 숫자 등)에서 MLP 출력이 수백까지 튑니다.
+   - uint8로 이 범위를 덮으면 평범한 값이 뭉개지고, 안 덮으면 튀는 값이 잘립니다.
+   - <strong>대응: MLP만 int16, 어텐션은 uint8.</strong> 어텐션을 int16으로 하면 층당 3.1ms가 16.6ms로 5배 느려지고, 메모리 한계(NB 총량 약 1.8GB)도 넘깁니다.</li>
+<li><strong>NPU 호출마다 드는 고정 비용</strong>: 1토큰씩 NB를 부르면 호출 비용이 대부분입니다.
+   - <strong>대응: 4토큰 일괄 NB</strong>. 입력(프롬프트)은 4개씩 한 번에 처리합니다.
+   - 생성할 때는 1행에 실제 토큰을, 남는 3행에 <strong>추측 초안</strong>(prompt-lookup: 앞 문장이나 자주 쓰는 답에서 다음에 올 토큰 3개를 찾아 넣음)을 넣고 한 번에 검증합니다. 맞은 만큼 한꺼번에 채택합니다.</li>
+</ol>
+<h3 id="15">1.5 이번에 쓴 도구</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>도구</th>
+<th>역할</th>
+<th>위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>HuggingFace transformers + PyTorch</strong></td>
+<td>원본 모델 로드, 레퍼런스 계산, ONNX 그래프 생성, SFT 학습</td>
+<td>Docker <code>qwen35-env:gpu</code> (<code>--gpus all</code>)</td>
+</tr>
+<tr>
+<td><strong>VeriSilicon Acuity Toolkit 6.12</strong> (<code>pegasus</code>)</td>
+<td>ONNX → Acuity 모델 import, 양자화(quantize), NB 생성(export)</td>
+<td><code>/home/nsbb/travail/T527/acuity-toolkit-binary-6.12.0</code>, Docker <code>t527-npu:v1.2</code></td>
+</tr>
+<tr>
+<td><strong>VivanteIDE 5.7.2</strong></td>
+<td>export 단계에서 NB 컴파일러·시뮬레이터 라이브러리 제공</td>
+<td><code>/home/nsbb/VeriSilicon/VivanteIDE5.7.2</code></td>
+</tr>
+<tr>
+<td><strong>Android NDK 27 clang</strong></td>
+<td>보드용 C 실행기 컴파일</td>
+<td><code>C:\Users\nsbb\AppData\Local\Android\Sdk\ndk\27.0.12077973</code></td>
+</tr>
+<tr>
+<td><strong>VIPLite</strong> (<code>libVIPlite.so</code>, <code>libVIPuser.so</code>)</td>
+<td>보드에서 NB를 로드·실행하는 런타임</td>
+<td>보드 <code>/vendor/lib64</code></td>
+</tr>
+<tr>
+<td><strong>adb</strong></td>
+<td>PC ↔ 보드 파일 전송·실행</td>
+<td><code>C:\Users\nsbb\AppData\Local\Android\Sdk\platform-tools\adb.exe</code></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>프레임워크(PyTorch, Acuity)는 로컬에 설치하지 않고 <strong>반드시 위 Docker 이미지 안에서</strong> 씁니다. 버전이 다르면 이전에 되던 변환이 깨집니다.</p>
+</blockquote>
+<hr />
+<h2 id="2">2. 준비</h2>
+<h3 id="21">2.1 확인할 것</h3>
+<p><code>bash
+docker images | grep -E "qwen35-env|t527-npu"   # qwen35-env:gpu, t527-npu:v1.2 가 있어야 함
+nvidia-smi                                         # GPU (SFT·레퍼런스 계산용, 없으면 느리지만 CPU로도 됨)
+ls /home/nsbb/travail/T527/acuity-toolkit-binary-6.12.0/bin/pegasus
+ls /home/nsbb/VeriSilicon/VivanteIDE5.7.2/cmdtools</code></p>
+<h3 id="22-wsl">2.2 보드 연결 (WSL)</h3>
+<p><code>bash
+powershell.exe -NonInteractive -Command "usbipd attach --wsl --busid 1-5"   # busid는 usbipd list로 확인
+A=/mnt/c/Users/nsbb/AppData/Local/Android/Sdk/platform-tools/adb.exe
+$A devices          # 51475789d0c64881cd3 device 가 보여야 함</code></p>
+<h3 id="23">2.3 공통 변수 (이후 모든 명령에서 사용)</h3>
+<p><code>bash
+T=/home/nsbb/travail/claude/T527/t527-llm
+A=/mnt/c/Users/nsbb/AppData/Local/Android/Sdk/platform-tools/adb.exe
+GPU="docker run --rm --gpus all -v $T/M5_kanana:/m5 -v $T/M6_candidates:/m6 -v $T/M2_qwen:/m2 qwen35-env:gpu"</code>
+Docker 안에서는 <code>M5_kanana</code> 폴더가 <code>/m5</code>, <code>M6_candidates</code> 폴더가 <code>/m6</code>으로 보입니다.</p>
+<hr />
+<h2 id="3-sft">3. (선택) 월패드 응답으로 미세조정(SFT)</h2>
+<p>원본 모델을 그대로 올리려면 이 단계를 건너뛰고 4장에서 <code>--model</code>에 원본 경로를 주면 됩니다. 다만 원본 0.5B는 월패드 규칙(정보를 지어내지 않기 등)을 거의 못 지킵니다.</p>
+<p>```bash
+cd $T/M6_candidates/scripts
+python3 sft_data.py 3000                       # NLU 학습 발화 → 르엘과 비슷한 문장 제거 → work/sft/utts.json
+$GPU python3 /m6/scripts/sft_teacher.py 0 2     # 교사(Kanana-2-o + 시스템 프롬프트)가 답 생성 (2개로 나눠 실행)
+$GPU python3 /m6/scripts/sft_teacher.py 1 2
+python3 sft_filter.py                          # 라벨과 답 종류가 안 맞는 것 버림 → work/sft/train.json (2,277개)
+python3 sft_digits.py 1200                     # 숫자 든 제어 명령 템플릿 → work/sft/train_digits.json
+mv ../work/sft/train_digits.json ../work/sft/train_digits1200.json   # v4는 1,200개 판을 이 이름으로 씀</p>
+<h1 id="rtx-4070-ti-s-25-m6workhcx_sft4">학습 (RTX 4070 Ti S에서 2~5분). 결과: /m6/work/hcx_sft4</h1>
+<p>docker run --rm --gpus all -v $T/M5_kanana:/m5 -v $T/M6_candidates:/m6 \
+  -e SFT_EXTRA=/m6/work/sft/train_digits1200.json -e SFT_OUT=/m6/work/hcx_sft4 \
+  qwen35-env:gpu python3 /m6/scripts/sft_hcx.py 3 2e-5        # 인자: epoch, learning rate
+<code>``
+- 상식 보존판(v6 계열)은</code>sft_mix.py<code>로 데이터를 만들고</code>SFT_BASE<code>,</code>SFT_EXTRA<code>를 바꿔 같은</code>sft_hcx.py`로 학습합니다(보고서 E25~E26).
+- 학습 원리: 정답 답변 토큰에만 loss를 겁니다. 시스템 프롬프트 없이 학습하기 때문에 보드 입력이 약 14토큰으로 짧습니다.</p>
+<hr />
+<h2 id="4-1-onnxcalibhostbin-make_boardpy">4. 1단계: 층별 ONNX·calib·host.bin 만들기 (<code>make_board.py</code>)</h2>
+<p>```bash
+$GPU python3 /m5/scripts/port/make_board.py --name hcx6b --model /m6/work/hcx_sft6b</p>
+<h1 id="-model-m6workmodelshyperclovax-seed-text-instruct-05b">원본 모델이면: --model /m6/work/models/HyperCLOVAX-SEED-Text-Instruct-0.5B</h1>
+<p>docker run --rm -v $T/M5_kanana:/m5 alpine chown -R 1000:1000 /m5/work     # Docker가 만든 파일 소유권 정리
+```
+걸리는 시간: GPU 기준 약 5~10분.</p>
+<p>이 스크립트가 하는 일(순서대로):
+1. HF 모델을 fp32로 읽고 구조(층 수 24, hidden 1024, 헤드 수 등)를 읽습니다.
+2. <strong>르엘 220 문장의 PC FP32 정답 답변</strong>을 greedy로 만듭니다(<code>fp32ref.json</code>). 나중에 보드 결과와 비교하는 기준입니다.
+3. 모든 르엘 프롬프트에 공통인 앞부분(고정 prefix)을 찾아 그 K/V를 fp32로 미리 계산합니다.
+4. <strong>calib 입력</strong>을 만듭니다.
+   - 르엘이 아닌 SFT 학습 발화 40개에 모델 자신의 답을 붙인 문장을 씁니다.
+   - 이 문장들을 4토큰 창으로 6칸 간격으로 잘라 모든 위치를 덮습니다(HCX: 168창).
+   - 창마다 각 층의 실제 입력(hidden, cos/sin, 과거 K/V, mask)을 <code>.npy</code>로 저장합니다.
+5. <strong>층마다 ONNX 2개</strong>(<code>LxxA</code> 어텐션, <code>LxxM</code> MLP)를 만듭니다.
+   - 모양은 4토큰 고정, 문맥 128입니다.
+   - 만든 ONNX로 calib을 돌려 다음 층 입력이 HF 원본과 같은지(cos) 확인합니다. 로그의 <code>onnx_vs_hf_worst_cos</code>가 1.0이어야 정상입니다.
+6. <strong>host.bin</strong>을 만듭니다. CPU가 쓸 값들(임베딩 fp16, RMSNorm 가중치, RoPE 표, prefix K/V)이 들어 있습니다.
+7. 추측 초안용 문장 모음(<code>draft.bin</code>)과 TF 평가 입력(<code>tf.bin</code>)을 만듭니다.</p>
+<p>결과물:
+- <code>M5_kanana/work/hcx6b/board_pf4/</code>: <code>meta.json</code>, <code>host.bin</code>, <code>fp32ref.json</code>, <code>prompts_leel.bin</code>, <code>tf.bin</code>, <code>draft.bin</code>
+- <code>M5_kanana/work/chain/onnx_hcx6bpf4/L00a ... L23m/</code>: <code>block.onnx</code>, <code>calib/</code></p>
+<hr />
+<h2 id="5-2-acuity-nb-build_allsh">5. 2단계: Acuity로 양자화하고 NB 만들기 (<code>build_all.sh</code>)</h2>
+<p>```bash
+NAME=hcx6b bash $T/M5_kanana/scripts/port/build_all.sh</p>
+<h1 id="int16-qwen25-int16-att1600-01-02-name-bash-build_allsh">어텐션 일부 층을 int16으로 하려면 (Qwen2.5는 전부 int16 필요): ATT16="00 01 02 ..." NAME=... bash build_all.sh</h1>
+<p><code>``
+- 걸리는 시간: 8개 병렬로 약 8~15분(CPU).
+- 출력: 블록마다</code>L05a uint8 OK 4913024<code>같은 줄이 나오고, 마지막에 48줄 모두 OK여야 합니다.
+- 로그:</code>M5_kanana/work/chain/logs/`</p>
+<p>블록 하나마다 실제로 실행되는 명령은 아래와 같습니다(<code>scripts/acuity.sh</code>, <code>scripts/build_block.sh</code>). 모두 Docker <code>t527-npu:v1.2</code> 안에서 돕니다.</p>
+<p>```bash
+ACUITY=/home/nsbb/travail/T527/acuity-toolkit-binary-6.12.0
+VIV=/home/nsbb/VeriSilicon/VivanteIDE5.7.2
+W=/m5/work/chain/onnx_hcx6bpf4/L05m        # 블록 폴더 (Docker 안 경로)
+RUN="docker run --rm -v $T/M5_kanana:/m5 -v $ACUITY:/acuity612:ro -v $VIV:/vivante57:ro -w $W t527-npu:v1.2 bash -c"
+LIBS='export LD_LIBRARY_PATH=/acuity612/bin/lib:/acuity612/bin/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH'</p>
+<h1 id="a-import-onnx-acuity-blkjson-blkdata">(a) import: ONNX → Acuity 내부 모델(blk.json 구조 + blk.data 가중치)</h1>
+<p>$RUN "$LIBS; /acuity612/bin/pegasus import onnx --model block.onnx --output-model blk.json --output-data blk.data"</p>
+<h1 id="b-inputmeta-calib">(b) inputmeta: 입력 설명 파일 생성 → calib 목록을 가리키도록 수정</h1>
+<p>$RUN "$LIBS; /acuity612/bin/pegasus generate inputmeta --model blk.json --input-meta-output blk_inputmeta.yml"</p>
+<h1 id="blk_inputmetayml-path-calibdataset_abstxt-category-image-undefined-reverse_channel-true-false">blk_inputmeta.yml 에서: path → calib/dataset_abs.txt, category: image → undefined, reverse_channel: true → false</h1>
+<h1 id="c-quantize-calib-iter168-scalezero-point-fl">(c) quantize: calib을 ITER개(=168) 돌려 텐서별 범위(scale/zero point 또는 fl)를 정함</h1>
+<h1 id="uint8">uint8 (어텐션):</h1>
+<p>$RUN "$LIBS; /acuity612/bin/pegasus quantize --model blk.json --model-data blk.data --device CPU \
+      --with-input-meta blk_inputmeta.yml --rebuild-all --model-quantize blk_uint8.quantize \
+      --quantizer asymmetric_affine --qtype uint8 --algorithm kl_divergence --batch-size 1 --iterations 168"</p>
+<h1 id="int16-mlp">int16 (MLP):</h1>
+<h1 id="-model-quantize-blk_int16quantize-quantizer-dynamic_fixed_point-qtype-int16-algorithm-kl_divergence">--model-quantize blk_int16.quantize --quantizer dynamic_fixed_point --qtype int16 --algorithm kl_divergence</h1>
+<h1 id="d-export-npu-network_binarynb">(d) export: 양자화된 모델 → NPU 실행 파일(network_binary.nb)</h1>
+<p>$RUN 'VSIM=/vivante57/cmdtools/vsimulator; COMMON=/vivante57/cmdtools/common
+  export REAL_GCC=/usr/bin/gcc VIVANTE_VIP_HOME=/vivante57 VIVANTE_SDK_DIR=$VSIM
+  export LD_LIBRARY_PATH=/acuity612/bin/lib:/acuity612/bin/lib/x86_64-linux-gnu:$VSIM/lib:$COMMON/lib:$VSIM/lib/x64_linux:$VSIM/lib/x64_linux/vsim
+  export EXTRALFLAGS="-Wl,--disable-new-dtags -Wl,-rpath,$VSIM/lib -Wl,-rpath,$COMMON/lib -Wl,-rpath,$VSIM/lib/x64_linux -Wl,-rpath,$VSIM/lib/x64_linux/vsim"
+  cd /acuity612/bin &amp;&amp; ./pegasus export ovxlib --model '$W'/blk.json --model-data '$W'/blk.data \
+    --dtype quantized --model-quantize '$W'/blk_int16.quantize --with-input-meta '$W'/blk_inputmeta.yml \
+    --pack-nbg-unify --optimize VIP9000NANOSI_PLUS_PID0X10000016 --viv-sdk $VSIM \
+    --target-ide-project linux64 --batch-size 1 --output-path '$W'/wksp_int16/'</p>
+<h1 id="wwksp_int16_nbg_unifynetwork_binarynb-nbg_metajson-scalezero-point">결과: $W/wksp_int16_nbg_unify/network_binary.nb  (+ nbg_meta.json: 입출력 scale/zero point)</h1>
+<p>```</p>
+<p>옵션 설명:
+| 옵션 | 의미 |
+|---|---|
+| <code>--quantizer asymmetric_affine --qtype uint8</code> | 0~255 정수 + scale + zero point (1.2절 예시) |
+| <code>--quantizer dynamic_fixed_point --qtype int16</code> | 16비트 정수 + 소수점 위치(fl) |
+| <code>--algorithm kl_divergence</code> | calib 분포로 잘림 범위를 고르는 방법 (1.3절) |
+| <code>--iterations 168</code> | calib 입력을 몇 개 쓸지. <strong>기본 20은 부족</strong> |
+| <code>--optimize VIP9000NANOSI_PLUS_PID0X10000016</code> | T527 NPU 정확한 기종. 틀리면 보드에서 로드 실패 |
+| <code>--pack-nbg-unify</code> | 보드에서 바로 로드하는 NB 하나로 묶음 |</p>
+<hr />
+<h2 id="6-3">6. 3단계: 보드 실행기 컴파일 (한 번만)</h2>
+<p>실행기 소스는 <code>M5_kanana/scripts/board/kanana_runner.c</code> 하나입니다. 이름은 Kanana지만 HCX·Qwen2.5에도 그대로 씁니다. 보드에는 이미 <code>/data/local/tmp/kanana_board/kanana_runner8</code>(평가용)과 <code>kanana_runner9</code>(앱용, 저장소 소스와 동일)가 있으므로 새 보드가 아니면 이 단계는 건너뜁니다. <code>board_test.sh</code>가 <code>kanana_runner8</code>이라는 이름을 쓰므로 아래처럼 그 이름으로 만듭니다.</p>
+<p><code>bash
+B=/mnt/c/Users/nsbb/AppData/Local/Temp/kanana_build      # inc/ (vip_lite.h), lib/ (보드에서 가져온 libVIPlite.so, libVIPuser.so)
+mkdir -p $B/inc $B/lib &amp;&amp; cd $B
+$A pull /vendor/lib64/libVIPlite.so lib/ ; $A pull /vendor/lib64/libVIPuser.so lib/
+cp /home/nsbb/travail/claude/T527/ai-sdk/viplite-tina/lib/aarch64-none-linux-gnu/v1.13/inc/vip_lite*.h inc/   # VIPLite v1.13 헤더 (보드 드라이버 버전과 같아야 함)
+cp $T/M5_kanana/scripts/board/kanana_runner.c .
+CL=/mnt/c/Users/nsbb/AppData/Local/Android/Sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe
+$CL --target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -Iinc kanana_runner.c -o kanana_runner8 -Llib -lVIPlite -lVIPuser -lm
+$A shell mkdir -p /data/local/tmp/kanana_board &amp;&amp; $A push kanana_runner8 /data/local/tmp/kanana_board/ &amp;&amp; $A shell chmod 755 /data/local/tmp/kanana_board/kanana_runner8</code></p>
+<p>실행기가 하는 일:
+- 시작할 때 NB 48개를 모두 메모리에 올립니다(HCX 약 2초).
+- 토큰마다:
+  1. 임베딩(fp16)을 꺼냅니다.
+  2. 층마다 RMSNorm(CPU) → <strong>어텐션 NB(NPU)</strong> → 덧셈(CPU) → RMSNorm(CPU) → <strong>MLP NB(NPU)</strong> → 덧셈(CPU)을 반복합니다.
+  3. 마지막 norm 뒤 lm_head를 계산합니다. int8 내적(ARM sdot)으로 후보 8개를 고르고 fp16으로 다시 계산합니다.
+  4. argmax로 다음 토큰을 고릅니다.
+- KV 캐시는 어텐션 NB의 입력 버퍼에 바로 씁니다(복사 없음).
+- 4토큰 경로: 한 번 통과에 4행을 넣고, 생성 중에는 추측 초안 3개를 함께 검증합니다.
+- 실행 모드(환경변수):
+  - <code>KTF=1</code>: TF 평가
+  - <code>KCHAT=1</code>: 대화(앱이 씀)
+  - <code>KNOSPEC=1</code>: 추측 검증 끔
+  - <code>KMASKCLIP=1</code>: 마스크 값을 양자화 범위 안으로 맞춤 (<code>board_test.sh</code>는 모든 모델에 켬)</p>
+<hr />
+<h2 id="7-4-stagepy">7. 4단계: 보드에 올리기 (<code>stage.py</code>)</h2>
+<p>```bash
+cd $T/M5_kanana/scripts/port &amp;&amp; python3 stage.py hcx6b 4</p>
+<h1 id="nb-total-059-gb-pushed-datalocaltmphcx6b_pf4">→ NB total 0.59 GB, pushed /data/local/tmp/hcx6b_pf4</h1>
+<p><code>``
+- NB 48개와</code>blocks.txt<code>(블록별 NB 파일·입출력 순서),</code>host.bin<code>, 평가 입력을 보드의</code>/data/local/tmp/hcx6b_pf4/<code>에 복사합니다.
+- 보드 저장공간을 먼저 확인합니다:</code>$A shell df -h /data`.</p>
+<hr />
+<h2 id="8-5">8. 5단계: 보드에서 실행하고 평가하기</h2>
+<blockquote>
+<p><strong>NPU는 한 번에 한 프로세스만 쓸 수 있습니다.</strong> 대화 앱이 모델을 잡고 있으면 먼저 끕니다: <code>$A shell am force-stop com.hdclabs.llmchat</code>. 안 끄면 종료 코드 139(메모리 오류)로 죽습니다.</p>
+</blockquote>
+<h3 id="81">8.1 한 번에 전부 (권장)</h3>
+<p><code>bash
+cd $T/M5_kanana/scripts/port &amp;&amp; ./board_test.sh hcx6b /m6/work/hcx_sft6b      # 인자: 이름, 토크나이저 경로(Docker 안)</code>
+순서대로 실행되는 것(약 20~30분):
+1. TF 220 문장: 보드 argmax가 PC FP32 다음 토큰과 같은 비율. 출력 예: <code>top1 3032/3108 = 0.9755</code>
+2. 르엘 220 자유 생성(추측 검증 켬): 로그에 문장마다 시간, 토큰 수, NPU 통과 수가 나옵니다.
+3. 같은 생성을 추측 검증을 끄고 한 번 더 합니다.
+4. 결과를 글자로 디코딩합니다: <code>M5_kanana/results/leel/hcx6b_t527.json</code></p>
+<h3 id="82">8.2 직접 한 줄씩 (이해용)</h3>
+<p><code>bash
+D=/data/local/tmp/hcx6b_pf4; R="KMASKCLIP=1 /data/local/tmp/kanana_board/kanana_runner8"   # board_test.sh와 같은 실행 파일·옵션
+$A shell "cd /data/local/tmp/kanana_board &amp;&amp; KTF=1 $R $D $D/tf.bin $D/tf_out.txt"          # TF 평가
+$A shell "cd /data/local/tmp/kanana_board &amp;&amp; $R $D $D/prompts_leel.bin $D/out_leel.txt 0 64"  # 르엘 생성, 최대 64토큰
+$A pull $D/out_leel.txt .                                                                      # 결과 토큰 id</code></p>
+<h3 id="83">8.3 채점과 비교</h3>
+<p><code>bash
+cd $T/M6_candidates &amp;&amp; python3 scripts/compare.py            # 르엘 규칙 점수 (정보 지어내지 않음 / 제어 처리 / 상태 확인불가)
+python3 scripts/heldout_score.py                              # 새 시험셋 156 (PC)
+python3 scripts/gk_score.py "v6b=results/gk/hcx_sft6b.json"   # 일반상식 97 (PC)</code></p>
+<h3 id="84">8.4 앱으로 직접 대화</h3>
+<ul>
+<li>보드 폴더에 <code>chat.json</code>(대화 템플릿)과 <code>tok.txt</code>(토크나이저)를 넣으면 대화 앱 목록에 나타납니다. HCX 계열은 <code>hcx_pf4</code>의 두 파일을 그대로 복사하면 됩니다(같은 토크나이저인지 md5로 확인).</li>
+<li>자세한 내용은 <code>M7_chat_app/README.md</code>에 있습니다.</li>
+</ul>
+<hr />
+<h2 id="9">9. 결과를 읽는 법</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>뜻</th>
+<th>HCX v4 보드 값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TF</td>
+<td>정답 토큰을 넣어 주면서 다음 토큰이 PC와 같은 비율. 오차가 쌓이지 않아 후하게 나옴</td>
+<td>99.3%</td>
+</tr>
+<tr>
+<td>같은 답</td>
+<td>보드가 끝까지 스스로 만든 답이 PC FP32 답과 토큰까지 같은 문장 수. 실제 품질에 가까움</td>
+<td>194/220</td>
+</tr>
+<tr>
+<td>문장당 시간</td>
+<td>입력 처리 + 생성 전체 (보드 벽시계)</td>
+<td>2.98초</td>
+</tr>
+<tr>
+<td>TPS</td>
+<td>초당 생성 토큰</td>
+<td>생성 8.0</td>
+</tr>
+<tr>
+<td>TTFT</td>
+<td>첫 토큰까지 걸린 시간 (앱)</td>
+<td>0.8~1.4초</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="10">10. 자주 나는 오류</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>증상</th>
+<th>원인</th>
+<th>해결</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>import에서 <code>IndexError: list index out of range</code></td>
+<td>Acuity 라이브러리 경로 미설정</td>
+<td><code>LD_LIBRARY_PATH</code>에 <code>/acuity612/bin/lib</code> 추가 (위 <code>LIBS</code>)</td>
+</tr>
+<tr>
+<td>export에서 <code>Fatal model compilation error: 512</code></td>
+<td>VivanteIDE 환경변수 누락</td>
+<td><code>REAL_GCC</code>, <code>VIVANTE_VIP_HOME</code>, <code>EXTRALFLAGS</code> 모두 설정</td>
+</tr>
+<tr>
+<td>보드에서 <code>create network failed</code></td>
+<td>optimize 기종 틀림</td>
+<td><code>VIP9000NANOSI_PLUS_PID0X10000016</code></td>
+</tr>
+<tr>
+<td>보드에서 NB 로드 중 멈춤</td>
+<td>NB 총량이 약 1.8GB 초과</td>
+<td>int16 층 수 줄이기</td>
+</tr>
+<tr>
+<td>실행기 종료 코드 139</td>
+<td>다른 프로세스가 NPU 사용 중 (앱 등)</td>
+<td>앱 force-stop 후 재실행</td>
+</tr>
+<tr>
+<td><code>make_board.py</code> 로그 <code>onnx_vs_hf_worst_cos</code>가 1.0이 아님</td>
+<td>ONNX 그래프가 HF와 다름</td>
+<td>모델 구조(q/k norm, bias, RoPE)를 확인. 양자화 전에 반드시 맞출 것</td>
+</tr>
+<tr>
+<td>TF가 크게 낮음 (예: 60%대)</td>
+<td>calib 부족 또는 어텐션 uint8이 안 맞는 모델</td>
+<td><code>--iterations</code>(ITER) 확인, <code>ATT16</code>으로 어텐션 int16</td>
+</tr>
+<tr>
+<td>bf16·fp32 NB</td>
+<td>NPU가 지원 안 함 (export 실패 또는 7초/토큰)</td>
+<td>쓰지 않음</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="11">11. 파일 지도</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>경로</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>M5_kanana/scripts/port/make_board.py</code></td>
+<td>1단계: 층별 ONNX·calib·host.bin</td>
+</tr>
+<tr>
+<td><code>M5_kanana/scripts/port/build_all.sh</code> → <code>scripts/build_block.sh</code> → <code>scripts/acuity.sh</code></td>
+<td>2단계: Acuity 양자화·NB</td>
+</tr>
+<tr>
+<td><code>M5_kanana/scripts/board/kanana_runner.c</code></td>
+<td>보드 C 실행기</td>
+</tr>
+<tr>
+<td><code>M5_kanana/scripts/port/stage.py</code>, <code>board_test.sh</code></td>
+<td>보드 복사, 보드 평가 일괄</td>
+</tr>
+<tr>
+<td><code>M5_kanana/scripts/make_prefill_onnx.py</code>, <code>make_split_onnx.py</code>, <code>make_block_onnx.py</code></td>
+<td>ONNX 그래프를 직접 만드는 코드 (어텐션·MLP 4토큰 버전)</td>
+</tr>
+<tr>
+<td><code>M6_candidates/scripts/sft_*.py</code></td>
+<td>SFT 데이터·학습</td>
+</tr>
+<tr>
+<td><code>M6_candidates/scripts/compare.py</code>, <code>heldout_score.py</code>, <code>gk_score.py</code></td>
+<td>채점</td>
+</tr>
+<tr>
+<td><code>M7_chat_app/</code></td>
+<td>보드 대화 앱</td>
+</tr>
+<tr>
+<td><code>EXPERIMENT_REPORT.md</code></td>
+<td>왜 이렇게 했는지 (실험 E1~E26, 부록 D 질문과 답)</td>
+</tr>
+</tbody>
+</table></div>
+</article></div></main>
+<footer class="band"><div class="w">원문: t527-llm/GUIDE_양자화_보드실행.md · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
+</body></html>

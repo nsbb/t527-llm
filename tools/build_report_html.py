@@ -44,6 +44,24 @@ CFG = {
                ("14:40–15:40", "T=4 NB·실행기, HCX SFT v1·v2", "9.7초, 규칙 13→94%"),
                ("15:40–16:45", "범위 패치, SFT v3·v4", "패치 실패, 숫자는 num_fix"),
                ("17:00 이후", "HCX 보드 이식", "2.98초, TF 99.3%")]),
+    "guide": dict(
+        md="GUIDE_양자화_보드실행.md", out="GUIDE_양자화_보드실행.html", title="따라 하기: LLM 양자화와 T527 보드 실행",
+        search="한국어 소형 LLM(HyperCLOVA X SEED 0.5B)을 층 단위로 잘라 Acuity로 양자화하고 T527 NPU 보드에서 돌리는 전 과정을 처음 보는 사람이 그대로 따라 할 수 있게 쓴 가이드입니다. 원리(양자화, calib, KL divergence, 층 분할), 사용 도구, 단계별 명령, 결과 읽는 법, 자주 나는 오류를 담았습니다. 기술 가이드, 튜토리얼, 런북.",
+        meta="따라 하기 가이드 · 2026-12-16 · 저장소 t527-llm 스크립트 기준",
+        h1="한국어 LLM을 양자화해서 T527 보드 NPU에서 돌리는 법: 원리부터 명령어까지",
+        lede="모델을 층마다 어텐션과 MLP로 잘라 ONNX 48개를 만들고, Acuity로 어텐션은 uint8, MLP는 int16으로 양자화해 NB를 만든 뒤, 보드의 C 실행기가 CPU(fp32 덧셈·정규화·lm_head)와 NPU(층 계산)를 번갈아 부릅니다. 각 단계의 명령과 이유를 순서대로 적었습니다.",
+        hero="HCX 0.5B 한 층의 NPU 시간 (보드 실측, 4토큰) — 정밀도에 따라",
+        unit="ms",
+        bars=[("어텐션 int16", 16.6, "uint8보다 5배 느림 → 쓰지 않음"),
+              ("MLP int16", 9.73, "튀는 값(±600)을 담으려고 사용"),
+              ("어텐션 uint8", 3.11, "채택"),
+              ("MLP int16 + 어텐션 uint8 (채택 조합)", 12.8, "한 층씩 따로 잰 합 · 24층 연속 실행 실측은 NPU 0.24초")],
+        steps=[("준비", "Docker·보드 연결", "qwen35-env:gpu, t527-npu:v1.2, adb"), ("선택", "SFT", "월패드 응답 미세조정"),
+               ("1단계", "make_board.py", "층별 ONNX 48개 + calib + host.bin"),
+               ("2단계", "build_all.sh", "Acuity import → quantize → export"),
+               ("3단계", "실행기 컴파일", "NDK clang, VIPLite"),
+               ("4단계", "stage.py", "보드로 복사 0.59GB"),
+               ("5단계", "board_test.sh", "TF·르엘 생성·디코딩·채점")]),
 }
 C = CFG[sys.argv[1] if len(sys.argv) > 1 else "report"]
 md = (ROOT / C["md"]).read_text()
@@ -60,7 +78,7 @@ mx = max(b[1] for b in bars)
 barh = "".join(
     f'<div class="br{" win" if i == len(bars) - 1 else ""}"><span class="bl">{n}</span>'
     f'<span class="bt"><span class="bf" style="width:{v / mx * 100:.1f}%"></span></span>'
-    f'<span class="bv">{v:g}초</span><span class="bn">{note}</span></div>' for i, (n, v, note) in enumerate(bars))
+    f'<span class="bv">{v:g}{C.get("unit", "초")}</span><span class="bn">{note}</span></div>' for i, (n, v, note) in enumerate(bars))
 
 steps = C["steps"]
 steph = "".join(f'<li><b>{d}</b><span class="sn">{n}</span><span class="sd">{t}</span></li>' for d, n, t in steps)
