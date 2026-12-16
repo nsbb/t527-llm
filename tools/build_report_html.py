@@ -62,11 +62,27 @@ CFG = {
                ("3단계", "실행기 컴파일", "NDK clang, VIPLite"),
                ("4단계", "stage.py", "보드로 복사 0.59GB"),
                ("5단계", "board_test.sh", "TF·르엘 생성·디코딩·채점")]),
+    "weekly": dict(
+        md="WEEKLY_261217.md", out="WEEKLY_261217.html", title="주간보고 261217 — 온디바이스 LLM",
+        search="AI LAB 주간보고(26.12.14~12.18) 중 김희수의 온디바이스 LLM 항목입니다. 1부는 위키에 붙여 넣는 요약·금주·차주, 2부는 파트장 예상 질문 40개와 답(목적, 양자화, 속도, 모델 선정, 데이터, 평가 신뢰도, 배포·리스크)입니다. 주간보고, 업무 보고, Q&A.",
+        meta="주간보고 · 26.12.14 ~ 26.12.18 · T527 데브킷 실측",
+        h1="T527 NPU에서 한국어 LLM이 문장당 2.98초로 답한다: 이번 주 결과와 예상 질문 40개",
+        lede="1부는 위키 댓글에 그대로 붙여 넣는 주간보고, 2부는 파트장님 예상 질문과 답입니다. 숫자는 모두 실측이고, 추정은 따로 표시했습니다.",
+        hero="르엘 220문장, 보드 실측 문장당 시간",
+        bars=[("Kanana uint8, 시스템 프롬프트 없음", 39.3, "PC와 같은 답 0/220"),
+              ("Kanana MLP int16", 22.7, "같은 답 90/220"),
+              ("Kanana 4토큰 + 추측 검증", 9.7, "같은 답 82/220"),
+              ("HCX 0.5B SFT, 4토큰 + 추측 검증", 2.98, "같은 답 194/220 · 생성 8.0 TPS")],
+        steps=[("12/11", "층 단위 분할", "ATT·MLP NB + CPU fp32"), ("12/12–14", "Kanana 보드", "MLP int16, 4토큰 + 추측"),
+               ("12/14", "HCX 0.5B SFT", "2.98초, TF 99.3%"), ("12/15", "검증·앱", "새 시험셋 87%, 대화 앱"),
+               ("12/16", "일반상식", "망각 87→28%, 리플레이 76%")]),
 }
 C = CFG[sys.argv[1] if len(sys.argv) > 1 else "report"]
 md = (ROOT / C["md"]).read_text()
 # 맨 위 제목과 메타 줄은 표지로 따로 그림
 body_md = md.split("\n---\n", 1)[1]
+# python-markdown은 중첩 목록에 4칸 들여쓰기가 필요함: 목록 줄의 2칸 단위 들여쓰기를 4칸 단위로
+body_md = re.sub(r"(?m)^((?:  )+)(?=(?:- |\d+\. ))", lambda m: "    " * (len(m.group(1)) // 2), body_md)
 body = markdown.markdown(body_md, extensions=["tables", "toc", "sane_lists"])
 body = re.sub(r"<table>", '<div class="scroll"><table>', body).replace("</table>", "</table></div>")
 secs = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)

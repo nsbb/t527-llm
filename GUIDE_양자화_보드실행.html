@@ -93,9 +93,11 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <ul>
 <li>LLM은 "다음 토큰 하나"를 맞히는 계산을 반복합니다. 토큰은 글자 조각이고, 문장 하나는 보통 15~60토큰입니다.</li>
 <li>한 토큰을 만들 때마다 모델의 층(HCX 0.5B는 24층)을 순서대로 통과합니다.</li>
-<li>층 하나는 두 부분입니다.</li>
+<li>층 하나는 두 부분입니다.<ul>
 <li><strong>어텐션(ATT)</strong>: 앞에 나온 토큰들을 참고합니다. 앞 토큰들의 정보는 <strong>KV 캐시</strong>에 저장해 두고 재사용합니다.</li>
 <li><strong>MLP</strong>: 큰 행렬 곱 두세 번입니다. 계산량과 가중치 대부분이 여기에 있습니다.</li>
+</ul>
+</li>
 <li>층과 층 사이에는 <strong>residual 덧셈</strong>(입력 + 층 출력)과 <strong>RMSNorm</strong>(크기 정규화)이 있습니다.</li>
 <li>마지막에 <strong>lm_head</strong>가 어휘 11만 개 각각의 점수를 내고, 가장 높은 것(argmax)을 다음 토큰으로 고릅니다(greedy).</li>
 </ul>
@@ -261,7 +263,7 @@ NAME=hcx6b bash $T/M5_kanana/scripts/port/build_all.sh</p>
 <code>pegasus generate inputmeta --model blk.json --input-meta-output blk_inputmeta.yml</code>
 → 만들어진 <code>blk_inputmeta.yml</code>에서 세 군데를 고칩니다(LLM 입력은 이미지가 아니므로).
 <code>yaml
-  - path: calib/dataset_abs.txt      # calib 목록 파일 (한 줄 = 입력 하나 세트의 .npy 경로들)
+    - path: calib/dataset_abs.txt      # calib 목록 파일 (한 줄 = 입력 하나 세트의 .npy 경로들)
     ...
       category: undefined            # image → undefined
       reverse_channel: false         # true → false (채널 뒤집기 금지)</code>
@@ -319,17 +321,17 @@ $A shell mkdir -p /data/local/tmp/kanana_board &amp;&amp; $A push kanana_runner8
 <p>실행기가 하는 일:
 - 시작할 때 NB 48개를 모두 메모리에 올립니다(HCX 약 2초).
 - 토큰마다:
-  1. 임베딩(fp16)을 꺼냅니다.
-  2. 층마다 RMSNorm(CPU) → <strong>어텐션 NB(NPU)</strong> → 덧셈(CPU) → RMSNorm(CPU) → <strong>MLP NB(NPU)</strong> → 덧셈(CPU)을 반복합니다.
-  3. 마지막 norm 뒤 lm_head를 계산합니다. int8 내적(ARM sdot)으로 후보 8개를 고르고 fp16으로 다시 계산합니다.
-  4. argmax로 다음 토큰을 고릅니다.
+    1. 임베딩(fp16)을 꺼냅니다.
+    2. 층마다 RMSNorm(CPU) → <strong>어텐션 NB(NPU)</strong> → 덧셈(CPU) → RMSNorm(CPU) → <strong>MLP NB(NPU)</strong> → 덧셈(CPU)을 반복합니다.
+    3. 마지막 norm 뒤 lm_head를 계산합니다. int8 내적(ARM sdot)으로 후보 8개를 고르고 fp16으로 다시 계산합니다.
+    4. argmax로 다음 토큰을 고릅니다.
 - KV 캐시는 어텐션 NB의 입력 버퍼에 바로 씁니다(복사 없음).
 - 4토큰 경로: 한 번 통과에 4행을 넣고, 생성 중에는 추측 초안 3개를 함께 검증합니다.
 - 실행 모드(환경변수):
-  - <code>KTF=1</code>: TF 평가
-  - <code>KCHAT=1</code>: 대화(앱이 씀)
-  - <code>KNOSPEC=1</code>: 추측 검증 끔
-  - <code>KMASKCLIP=1</code>: 마스크 값을 양자화 범위 안으로 맞춤 (<code>board_test.sh</code>는 모든 모델에 켬)</p>
+    - <code>KTF=1</code>: TF 평가
+    - <code>KCHAT=1</code>: 대화(앱이 씀)
+    - <code>KNOSPEC=1</code>: 추측 검증 끔
+    - <code>KMASKCLIP=1</code>: 마스크 값을 양자화 범위 안으로 맞춤 (<code>board_test.sh</code>는 모든 모델에 켬)</p>
 <hr />
 <h2 id="7-4-stagepy">7. 4단계: 보드에 올리기 (<code>stage.py</code>)</h2>
 <p>```bash
