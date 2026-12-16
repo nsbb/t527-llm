@@ -71,6 +71,8 @@
    - 생성할 때는 1행에 실제 토큰을, 남는 3행에 **추측 초안**(prompt-lookup: 앞 문장이나 자주 쓰는 답에서 다음에 올 토큰 3개를 찾아 넣음)을 넣고 한 번에 검증합니다. 맞은 만큼 한꺼번에 채택합니다.
 
 ### 1.5 이번에 쓴 도구
+> **양자화 자체는 전부 VeriSilicon Acuity Toolkit 6.12(`pegasus quantize`)로 했습니다.** PyTorch는 모델을 층별 ONNX로 자르고 calib 입력을 만드는 데만 썼고, 직접 양자화 코드를 짜지 않았습니다. 보드 실행은 ai-sdk의 awnn 래퍼가 아니라 그 아래 VIPLite API(`vip_lite.h`)를 C 실행기에서 직접 불렀습니다.
+
 | 도구 | 역할 | 위치 |
 |---|---|---|
 | **HuggingFace transformers + PyTorch** | 원본 모델 로드, 레퍼런스 계산, ONNX 그래프 생성, SFT 학습 | Docker `qwen35-env:gpu` (`--gpus all`) |
