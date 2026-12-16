@@ -196,7 +196,7 @@ pegasus generate inputmeta --model blk.json --input-meta-output blk_inputmeta.ym
       category: undefined            # image → undefined
       reverse_channel: false         # true → false (채널 뒤집기 금지)
 ```
-`dataset_abs.txt` 한 줄 예: `calib/s000_h.npy calib/s000_cos.npy calib/s000_sin.npy calib/s000_past_k.npy calib/s000_past_v.npy calib/s000_mask.npy`
+`dataset_abs.txt` 한 줄 예(실제 파일은 절대경로로 씀, 상대경로는 실행 위치에 따라 못 찾을 수 있음): `calib/s000_h.npy calib/s000_cos.npy calib/s000_sin.npy calib/s000_past_k.npy calib/s000_past_v.npy calib/s000_mask.npy`
 
 **③ quantize — calib을 돌려 정수 범위 정하기 (이게 양자화)**
 ```
