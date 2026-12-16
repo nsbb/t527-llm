@@ -21,6 +21,12 @@ MODELS = [("Kanana-2-o 1.3B · PC FP32", L / "kanana_sys2.json"),
           ("HCX SEED 0.5B + SFT v4 + num_fix · PC FP32", H / "results/hcx_sft4_sys2_nosys_numfix.json"),
           ("HCX SEED 0.5B + SFT v4 · T527 보드 (T=4+추측)", H / "results/hcx_t527_board.json"),
           ("HCX SEED 0.5B + SFT v4 + num_fix · T527 보드", H / "results/hcx_t527_board_numfix.json"),
+          ("HCX SEED 0.5B + SFT v6b (상식 리플레이) · PC FP32", H / "results/hcx_sft6b_sys2_nosys.json"),
+          ("HCX SEED 0.5B + SFT v6d (상식 리플레이, 월패드 2배) · PC FP32", H / "results/hcx_sft6d_sys2_nosys.json"),
+          ("HCX SEED 0.5B + SFT v6b · T527 보드 (T=4+추측)", L / "hcx6b_t527.json"),
+          ("Qwen2.5-0.5B 원본 + 시스템 프롬프트 v2 · PC FP32", H / "results/qwen2.5-0.5b-instruct-hf_sys2.json"),
+          ("Qwen2.5-0.5B + SFT v4 (HCX와 같은 데이터) · PC FP32", H / "results/qwen25_sft4_sys2_nosys.json"),
+          ("Qwen2.5-0.5B + SFT v4 · T527 보드 (T=4+추측)", L / "qwen25sft_t527.json"),
           ("Tri-0.5B Base (few-shot) · PC FP32", H / "results/Tri-0.5B-Base_sys2.json"),
           ("Polyglot-Ko 1.3B Base (few-shot) · PC FP32", H / "results/polyglot-ko-1.3b_sys2.json")]
 REFUSE = re.compile(r"(수 없|어렵|불가|확인이 어|제공하지 않|지원하지 않|직접 .{0,6}(제어|조작|확인)|실시간 .{0,10}(어렵|없|불가)|권한이 없|접근할 수|알 수 없|못했|못합니다)")

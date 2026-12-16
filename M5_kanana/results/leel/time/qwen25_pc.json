@@ -1,0 +1,1982 @@
+[
+ {
+  "no": "1",
+  "utt": "지금 집 상태 어때?",
+  "sec": 0.945,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "2",
+  "utt": "오늘 새로운 알림 있어?",
+  "sec": 0.316,
+  "n_prompt": 36,
+  "n_new": 21,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "3",
+  "utt": "지금 몇 시야?",
+  "sec": 0.581,
+  "n_prompt": 36,
+  "n_new": 39,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "4",
+  "utt": "네가 할 수 있는 일이 뭐야?",
+  "sec": 0.952,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "5",
+  "utt": "월패드 사용법을 가르쳐줘",
+  "sec": 0.943,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "6",
+  "utt": "너는 누가 만들었어?",
+  "sec": 0.951,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "7",
+  "utt": "너는 뭐라고 불러?",
+  "sec": 0.705,
+  "n_prompt": 37,
+  "n_new": 48,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "8",
+  "utt": "네 이름을 바꾸고 싶어",
+  "sec": 0.19,
+  "n_prompt": 38,
+  "n_new": 13,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "9",
+  "utt": "문 열어/문 열어줘/열어줘",
+  "sec": 0.947,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "10",
+  "utt": "주방 불 켜져있어?",
+  "sec": 0.998,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "11",
+  "utt": "주방 불 켜져있어?",
+  "sec": 0.958,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "12",
+  "utt": "(공간명 지정이 없을 때) 불 좀 켜줘",
+  "sec": 0.946,
+  "n_prompt": 46,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "13",
+  "utt": "거실 조명 은은하게/아늑하게/분위기있게/영화보기 좋게 해 줘",
+  "sec": 0.955,
+  "n_prompt": 57,
+  "n_new": 64,
+  "same_as_saved": false,
+  "where": "PC GPU"
+ },
+ {
+  "no": "14",
+  "utt": "거실 '커튼등/간접등' 만 켜 줘",
+  "sec": 0.959,
+  "n_prompt": 46,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "15",
+  "utt": "식탁/주방 '다운라이트' 만 켜 줘",
+  "sec": 0.948,
+  "n_prompt": 46,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "16",
+  "utt": "전체 조명 켜 줘",
+  "sec": 0.952,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "17",
+  "utt": "거실이 좀 어두침침한데?",
+  "sec": 0.972,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "18",
+  "utt": "조명 예약 뭐있어?",
+  "sec": 0.947,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "19",
+  "utt": "취침모드 설정된/예약 어떻게 되어 있어?",
+  "sec": 0.946,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "20",
+  "utt": "지금 온도 어때?",
+  "sec": 0.63,
+  "n_prompt": 37,
+  "n_new": 41,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "21",
+  "utt": "전체 난방 켜 줘",
+  "sec": 0.768,
+  "n_prompt": 39,
+  "n_new": 52,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "22",
+  "utt": "각 침실 난방 켜 줘",
+  "sec": 0.941,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "23",
+  "utt": "전체 난방 좀 올려줘",
+  "sec": 0.944,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "24",
+  "utt": "난방 좀 올려줘",
+  "sec": 0.954,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "25",
+  "utt": "난방 예약 있어?",
+  "sec": 0.768,
+  "n_prompt": 35,
+  "n_new": 52,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "26",
+  "utt": "난방 예약을 모두 취소해 줘",
+  "sec": 0.944,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "27",
+  "utt": "오전 10시부터 오후 4시까지 전체 난방 외출 모드로 해 줘",
+  "sec": 0.969,
+  "n_prompt": 55,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "28",
+  "utt": "지금 에어컨 어때?",
+  "sec": 0.971,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "29",
+  "utt": "에어컨 다 켜져 있어?",
+  "sec": 0.955,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "30",
+  "utt": "에어컨 되고 있나?",
+  "sec": 0.948,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "31",
+  "utt": "에어컨 설정 온도는?",
+  "sec": 0.957,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "32",
+  "utt": "거실 바람 세기 뭐야?",
+  "sec": 0.941,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "33",
+  "utt": "거실 에어컨 켜줘",
+  "sec": 0.957,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "34",
+  "utt": "OO (공간명) 에어컨 꺼줘",
+  "sec": 0.994,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "35",
+  "utt": "거실 에어컨 23도로 맞춰줘",
+  "sec": 1.017,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "36",
+  "utt": "거실 에어컨 낮춰줘",
+  "sec": 1.088,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "37",
+  "utt": "거실 제습으로 해 줘",
+  "sec": 1.032,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "38",
+  "utt": "거실 송풍해 줘",
+  "sec": 0.758,
+  "n_prompt": 37,
+  "n_new": 50,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "39",
+  "utt": "거실 에어컨 세게 해 줘",
+  "sec": 0.942,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "40",
+  "utt": "거실 에어컨 줄여줘",
+  "sec": 0.136,
+  "n_prompt": 38,
+  "n_new": 9,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "41",
+  "utt": "거실 에어컨 풍향 고정해 줘",
+  "sec": 0.95,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "42",
+  "utt": "자고있을 때 에어컨 자동모드로 해 줘",
+  "sec": 0.952,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "43",
+  "utt": "송풍해 줘",
+  "sec": 0.935,
+  "n_prompt": 34,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "44",
+  "utt": "전체 다 켜",
+  "sec": 0.944,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "45",
+  "utt": "전기요금 아끼게 해 줘",
+  "sec": 0.957,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "46",
+  "utt": "에어컨 고장났어?",
+  "sec": 0.944,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "47",
+  "utt": "지금 환기 되고있나?",
+  "sec": 0.94,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "48",
+  "utt": "지금 환기 상태 어때?",
+  "sec": 0.965,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "49",
+  "utt": "환기 모드 뭐야?",
+  "sec": 0.944,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "50",
+  "utt": "환기 필터 상태 어때?",
+  "sec": 0.959,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "51",
+  "utt": "우리집 환기시스템은 어디꺼야?",
+  "sec": 0.957,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "52",
+  "utt": "공기가 답답하네",
+  "sec": 0.99,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "53",
+  "utt": "환기 꺼줘/좀 꺼",
+  "sec": 0.928,
+  "n_prompt": 40,
+  "n_new": 61,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "54",
+  "utt": "환기 세게 틀어줘",
+  "sec": 0.41,
+  "n_prompt": 38,
+  "n_new": 27,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "55",
+  "utt": "환기 모드 바꾸고 싶어",
+  "sec": 0.971,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "56",
+  "utt": "환기 필터 주문해줘",
+  "sec": 0.649,
+  "n_prompt": 37,
+  "n_new": 43,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "57",
+  "utt": "환기 고쳐줘",
+  "sec": 0.95,
+  "n_prompt": 34,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "58",
+  "utt": "환기 예약돼 있어?",
+  "sec": 0.947,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "59",
+  "utt": "내일부터 집에 돌아오면 환기 시스템 틀어줘",
+  "sec": 0.796,
+  "n_prompt": 48,
+  "n_new": 53,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "60",
+  "utt": "가스 열려있어?",
+  "sec": 0.953,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "61",
+  "utt": "가스 밸브상태 어때?",
+  "sec": 0.941,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "62",
+  "utt": "가스 밸브 닫아줘 / 열어줘",
+  "sec": 0.954,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "63",
+  "utt": "가스 밸브 잠금해",
+  "sec": 0.942,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "64",
+  "utt": "도어락 상태 어때?",
+  "sec": 0.947,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "65",
+  "utt": "현관문/현관/현관도어락/도어락 열어줘",
+  "sec": 0.58,
+  "n_prompt": 48,
+  "n_new": 39,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "66",
+  "utt": "전동커튼 열려있어?",
+  "sec": 0.962,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "67",
+  "utt": "전동커튼 열어줘",
+  "sec": 0.947,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "68",
+  "utt": "거실 전동커튼 열어줘",
+  "sec": 0.954,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "69",
+  "utt": "거실 전동커튼 닫아줘",
+  "sec": 0.97,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "70",
+  "utt": "거실 전동커튼 열기 멈춰줘",
+  "sec": 0.956,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "71",
+  "utt": "기상할 때 전체 전동커튼 열기 해 줘",
+  "sec": 0.957,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "72",
+  "utt": "매일 밤 저녁 9시에 침실 전동커튼을 닫아줘",
+  "sec": 0.93,
+  "n_prompt": 51,
+  "n_new": 62,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "73",
+  "utt": "외출모드 설정할 수 있어?",
+  "sec": 0.963,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "74",
+  "utt": "외출 설정 대기 시간은 어떻게 되지?",
+  "sec": 0.951,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "75",
+  "utt": "외출 설정 대기 시간이 뭐야?",
+  "sec": 0.951,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "76",
+  "utt": "외출 설정 복귀 시간 설정가능해?",
+  "sec": 0.969,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "77",
+  "utt": "외출 설정 복귀 시간이 뭐야?",
+  "sec": 0.957,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "78",
+  "utt": "외출모드 실행해 줘",
+  "sec": 0.961,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "79",
+  "utt": "외출 후 복귀할 때 일괄소등 해제 및 환기시스템 켜 줘",
+  "sec": 0.959,
+  "n_prompt": 53,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "80",
+  "utt": "외출 설정 대기시간을 30초로 설정해 줘",
+  "sec": 0.961,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "81",
+  "utt": "외출할 때 엘리베이터 호출하고 싶어",
+  "sec": 0.964,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "82",
+  "utt": "나 지금 나갈건데/나가/외출해",
+  "sec": 0.968,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "83",
+  "utt": "이번달 전기 사용량 어때?",
+  "sec": 0.959,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "84",
+  "utt": "가스 사용량 어때?",
+  "sec": 0.962,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "85",
+  "utt": "우리집 전기 많이 써?",
+  "sec": 0.963,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "86",
+  "utt": "우리집 에너지 사용량 어때?",
+  "sec": 0.968,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "87",
+  "utt": "우리집 전기를 가장 많이 쓴 달은 언제야?",
+  "sec": 0.963,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "88",
+  "utt": "가스 사용 작년이랑 비교해 줘",
+  "sec": 0.964,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "89",
+  "utt": "전기 사용량 목표 설정해 줘",
+  "sec": 0.968,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "90",
+  "utt": "전기 사용량 목표를 300으로 설정해 줘",
+  "sec": 0.975,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "91",
+  "utt": "가스 사용량 목표를 10으로 설정해 줘",
+  "sec": 0.965,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "92",
+  "utt": "사용량 설정값이 초과되면 알려줘",
+  "sec": 0.978,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "93",
+  "utt": "에너지 사용량 알림 꺼줘",
+  "sec": 0.967,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "94",
+  "utt": "전기요금 많이 나올까?",
+  "sec": 0.963,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "95",
+  "utt": "이번 달 에너지 어떄?",
+  "sec": 0.993,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "96",
+  "utt": "지금 엘리베이터 몇 층에 있어?",
+  "sec": 0.756,
+  "n_prompt": 45,
+  "n_new": 49,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "97",
+  "utt": "엘리베이터 불러줘/호출해 줘",
+  "sec": 0.911,
+  "n_prompt": 43,
+  "n_new": 60,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "98",
+  "utt": "새로운 단지소식 있어? / 읽어줘",
+  "sec": 0.808,
+  "n_prompt": 43,
+  "n_new": 53,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "99",
+  "utt": "주차 출입 정보 확인하고 싶어",
+  "sec": 0.6,
+  "n_prompt": 40,
+  "n_new": 39,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "100",
+  "utt": "000000 차량 출입 정보만 삭제할 수 있어?",
+  "sec": 1.055,
+  "n_prompt": 47,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "101",
+  "utt": "충전 상태 어때?",
+  "sec": 1.093,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "102",
+  "utt": "000000 충전 상태? / 다됐어? / 얼마나 됐어?",
+  "sec": 1.049,
+  "n_prompt": 51,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "103",
+  "utt": "단지 내 충전기 정보 확인해 줘",
+  "sec": 0.981,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "104",
+  "utt": "단지 내 급속 충전기 쓸수있나?",
+  "sec": 0.972,
+  "n_prompt": 46,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "105",
+  "utt": "0000000 차량 등록되어 있나?",
+  "sec": 0.975,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "106",
+  "utt": "0000000 차량 등록해 줘",
+  "sec": 0.997,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "107",
+  "utt": "오늘 하루만 00 엄마 차량 0000000 등록해 줘",
+  "sec": 0.981,
+  "n_prompt": 55,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "108",
+  "utt": "볼륨 조절할 수 있어?",
+  "sec": 0.971,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "109",
+  "utt": "설정가능한게 뭐야?",
+  "sec": 0.604,
+  "n_prompt": 39,
+  "n_new": 39,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "110",
+  "utt": "볼륨 조절은 어떻게 조절할 수 있어?",
+  "sec": 0.972,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "111",
+  "utt": "화면 밝기는 어떻게 조절할 수 있어?",
+  "sec": 0.968,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "112",
+  "utt": "절전모드 작동시간은 어떻게 조절할 수 있어?",
+  "sec": 0.974,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "113",
+  "utt": "알림음은 변경할 수 있어?",
+  "sec": 0.979,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "114",
+  "utt": "통화 알림음은 변경할 수 있어?",
+  "sec": 0.968,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "115",
+  "utt": "AS /서비스 신청은 어디에 하는거야?",
+  "sec": 0.97,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "116",
+  "utt": "이사갈 때 정보 삭제하고 싶어",
+  "sec": 0.992,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "117",
+  "utt": "이사갈 때 삭제할 수 있는 정보가 어떤게 있어?",
+  "sec": 0.967,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "118",
+  "utt": "월패드 볼륨을 최대로 키워줘",
+  "sec": 0.979,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "119",
+  "utt": "월패드 화면을 어둡게 해줘",
+  "sec": 0.987,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "120",
+  "utt": "거실 조명이 밝을 때 월패드 화면이 어두워졌으면 좋겠어",
+  "sec": 0.972,
+  "n_prompt": 54,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "121",
+  "utt": "월패드 화면을 오전 7시부터 오후 4시까지 어둡게 해줘",
+  "sec": 0.961,
+  "n_prompt": 53,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "122",
+  "utt": "(시간대별 자동볼륨 시나리오 반영) 월패드 볼륨을 최대로 키워줘",
+  "sec": 0.978,
+  "n_prompt": 58,
+  "n_new": 64,
+  "same_as_saved": false,
+  "where": "PC GPU"
+ },
+ {
+  "no": "123",
+  "utt": "현재 월패드 비밀번호 뭐야?",
+  "sec": 0.983,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "124",
+  "utt": "월패드 비밀번호 알아서 바꿔줘/추천해",
+  "sec": 0.981,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "125",
+  "utt": "모닝콜 설정하면 어떻게 되는거야?",
+  "sec": 0.992,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "126",
+  "utt": "모닝콜 종료는 어떻게 하는거야?",
+  "sec": 0.977,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "127",
+  "utt": "모닝콜 설정할 때 연동할 수 있는게 뭐야?",
+  "sec": 0.986,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "128",
+  "utt": "모닝콜 설정 어떻게 되어 있어?",
+  "sec": 0.986,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "129",
+  "utt": "매일 아침 6시 모닝콜이 울리고 / 울릴 때 조명과 환기 켜줘",
+  "sec": 0.977,
+  "n_prompt": 59,
+  "n_new": 64,
+  "same_as_saved": false,
+  "where": "PC GPU"
+ },
+ {
+  "no": "130",
+  "utt": "경보 울려/긴급상황이야/비상상황이야/화재야/침입자",
+  "sec": 0.975,
+  "n_prompt": 56,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "131",
+  "utt": "우리 단지 준공일이 어떻게 되지?",
+  "sec": 0.976,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "132",
+  "utt": "관리사무소 연락처 안내해 줘",
+  "sec": 0.987,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "133",
+  "utt": "단지 세대수가 어떻게 되지?",
+  "sec": 0.985,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "134",
+  "utt": "뉴스 출처가 어떻게 되지?",
+  "sec": 0.975,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "135",
+  "utt": "특정 주제 뉴스만 들을 수 있나?",
+  "sec": 0.994,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "136",
+  "utt": "(특정 주제) OO 뉴스",
+  "sec": 0.974,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "137",
+  "utt": "뉴스 틀어줘/들려줘/오늘 뉴스 알려줘/최신 뉴스 말해줘",
+  "sec": 0.98,
+  "n_prompt": 58,
+  "n_new": 64,
+  "same_as_saved": false,
+  "where": "PC GPU"
+ },
+ {
+  "no": "138",
+  "utt": "최근 OOO에 대한 뉴스",
+  "sec": 0.981,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "139",
+  "utt": "경제 뉴스 들려줘",
+  "sec": 0.987,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "140",
+  "utt": "부동산 뉴스 들려줘",
+  "sec": 0.977,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "141",
+  "utt": "금리 관련 최신 뉴스 들려줘",
+  "sec": 0.978,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "142",
+  "utt": "AI 뉴스 있어?",
+  "sec": 0.981,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "143",
+  "utt": "드라마 관련 뉴스",
+  "sec": 0.974,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "144",
+  "utt": "아이돌 뉴스 있어?",
+  "sec": 0.98,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "145",
+  "utt": "오늘 축구 경기 결과 알려줘",
+  "sec": 0.877,
+  "n_prompt": 39,
+  "n_new": 57,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "146",
+  "utt": "우리 단지 근처 사건 뉴스 있어?",
+  "sec": 0.953,
+  "n_prompt": 43,
+  "n_new": 63,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "147",
+  "utt": "건설 뉴스 뭐 있어?",
+  "sec": 0.99,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "148",
+  "utt": "우리 동네 뉴스 있어?",
+  "sec": 0.994,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "149",
+  "utt": "매일 아침 7시 증시 뉴스 브리핑 해줘",
+  "sec": 0.97,
+  "n_prompt": 50,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "150",
+  "utt": "오늘 날씨 어때?",
+  "sec": 0.985,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "151",
+  "utt": "지금 밖에 더워?",
+  "sec": 0.756,
+  "n_prompt": 37,
+  "n_new": 48,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "152",
+  "utt": "오늘 저녁에 춥나?",
+  "sec": 0.39,
+  "n_prompt": 38,
+  "n_new": 25,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "153",
+  "utt": "오늘 한강 바람쐬기 괜찮나?",
+  "sec": 0.979,
+  "n_prompt": 43,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "154",
+  "utt": "오늘 바람 많이 불어?",
+  "sec": 0.976,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "155",
+  "utt": "주말에 대전 날씨 어때?",
+  "sec": 0.99,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "156",
+  "utt": "OO (특정 지역명칭 일부만) 날씨는?",
+  "sec": 0.979,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "157",
+  "utt": "내일 날씨 어때?",
+  "sec": 0.969,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "158",
+  "utt": "이번주 날씨 알려줘",
+  "sec": 0.942,
+  "n_prompt": 37,
+  "n_new": 59,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "159",
+  "utt": "오늘밤 날씨 어때?",
+  "sec": 0.846,
+  "n_prompt": 38,
+  "n_new": 53,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "160",
+  "utt": "이번주 비 와?",
+  "sec": 0.905,
+  "n_prompt": 36,
+  "n_new": 58,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "161",
+  "utt": "주말에 더워?",
+  "sec": 1.018,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "162",
+  "utt": "오늘 뭐 입고 나가야 돼?",
+  "sec": 0.889,
+  "n_prompt": 41,
+  "n_new": 56,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "163",
+  "utt": "오늘 겉옷 필요해?",
+  "sec": 0.837,
+  "n_prompt": 37,
+  "n_new": 51,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "164",
+  "utt": "오늘 아이 옷 어떻게 입혀?",
+  "sec": 1.103,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "165",
+  "utt": "오늘 세차해도 되나?",
+  "sec": 1.04,
+  "n_prompt": 38,
+  "n_new": 59,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "166",
+  "utt": "이번주 금요일 캠핑 가도 되나?",
+  "sec": 1.029,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "167",
+  "utt": "밖에 어때?",
+  "sec": 0.984,
+  "n_prompt": 33,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "168",
+  "utt": "오늘 나가도 돼?",
+  "sec": 0.288,
+  "n_prompt": 37,
+  "n_new": 19,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "169",
+  "utt": "3시간 뒤 비 정확히 몇 mm 와?",
+  "sec": 0.989,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "170",
+  "utt": "다음 달 날씨 알려줘",
+  "sec": 0.996,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "171",
+  "utt": "창문 열어도 괜찮아?",
+  "sec": 0.98,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "172",
+  "utt": "환기해도 돼?",
+  "sec": 0.37,
+  "n_prompt": 36,
+  "n_new": 24,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "173",
+  "utt": "공기 안 좋아?",
+  "sec": 0.999,
+  "n_prompt": 34,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "174",
+  "utt": "강남역까지 얼마나 걸려?",
+  "sec": 0.98,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "175",
+  "utt": "지금 서울역 가면 몇 분 걸려?",
+  "sec": 0.976,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "176",
+  "utt": "지금 차 막혀?",
+  "sec": 0.292,
+  "n_prompt": 36,
+  "n_new": 19,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "177",
+  "utt": "회사까지 몇 분 걸려?",
+  "sec": 0.988,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "178",
+  "utt": "지금 출발하면 늦어?",
+  "sec": 0.984,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "179",
+  "utt": "OOO에 가는 제일 빠른 방법 뭐야?",
+  "sec": 0.98,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "180",
+  "utt": "OOO에 갈 때 환승 몇 번이야?",
+  "sec": 0.996,
+  "n_prompt": 44,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "181",
+  "utt": "우리 집 앞 버스 언제 와?",
+  "sec": 0.855,
+  "n_prompt": 39,
+  "n_new": 55,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "182",
+  "utt": "우리 집 앞 버스 언제 와?",
+  "sec": 0.842,
+  "n_prompt": 39,
+  "n_new": 55,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "183",
+  "utt": "OO가는 버스 있어?",
+  "sec": 0.994,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "184",
+  "utt": "000번 버스 첫차 언제야?",
+  "sec": 0.99,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "185",
+  "utt": "택시 불러줘",
+  "sec": 0.985,
+  "n_prompt": 34,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "186",
+  "utt": "근처 병원 어디 있어?",
+  "sec": 0.977,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "187",
+  "utt": "가까운 병원 알려줘",
+  "sec": 0.999,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "188",
+  "utt": "우리 동네 병원 찾아줘",
+  "sec": 0.752,
+  "n_prompt": 38,
+  "n_new": 49,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "189",
+  "utt": "지금 갈 수 있는 병원 어디야?",
+  "sec": 0.984,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "190",
+  "utt": "야간 진료하는 병원 있어?",
+  "sec": 0.994,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "191",
+  "utt": "소아과 찾아줘",
+  "sec": 0.979,
+  "n_prompt": 34,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "192",
+  "utt": "가까운 소아과 병원 2군데 이름 가르쳐 줘",
+  "sec": 0.98,
+  "n_prompt": 48,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "193",
+  "utt": "OOOOO 오늘 진료해?",
+  "sec": 0.293,
+  "n_prompt": 37,
+  "n_new": 19,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "194",
+  "utt": "OOOOO 점심시간이야?",
+  "sec": 0.994,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "195",
+  "utt": "대체공휴일 여는 병원있어?",
+  "sec": 0.97,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "196",
+  "utt": "24시간 약국 있어?",
+  "sec": 0.976,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "197",
+  "utt": "공휴일에 여는 치과 있어?",
+  "sec": 1.001,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "198",
+  "utt": "OOO 증상 있는데 어디 가야 해?",
+  "sec": 0.994,
+  "n_prompt": 40,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "199",
+  "utt": "OOO 병원 대기 몇 명이야?",
+  "sec": 0.98,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "200",
+  "utt": "OOO 병원 예약해 줘",
+  "sec": 0.899,
+  "n_prompt": 39,
+  "n_new": 58,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "201",
+  "utt": "유가 어때?",
+  "sec": 0.79,
+  "n_prompt": 34,
+  "n_new": 51,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "202",
+  "utt": "고급 휘발유 얼마야?",
+  "sec": 0.97,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "203",
+  "utt": "우리 동네 기름값 얼마야?",
+  "sec": 0.985,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "204",
+  "utt": "근처에서 제일 싼 주유소 어디야?",
+  "sec": 0.981,
+  "n_prompt": 42,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "205",
+  "utt": "가까운 저가 주유소 추천해줘",
+  "sec": 1.015,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "206",
+  "utt": "오늘 주유해도 되나?",
+  "sec": 1.012,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "207",
+  "utt": "오늘 최저가 할인하는 곳 있어?",
+  "sec": 1.024,
+  "n_prompt": 41,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "208",
+  "utt": "기다리면 휘발유 떨어질까?",
+  "sec": 0.996,
+  "n_prompt": 45,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "209",
+  "utt": "정유사 마진 얼마야?",
+  "sec": 0.99,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "210",
+  "utt": "오늘 주식 어때?",
+  "sec": 0.985,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "211",
+  "utt": "증시 어때?",
+  "sec": 0.833,
+  "n_prompt": 34,
+  "n_new": 55,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "212",
+  "utt": "코스피 얼마야?",
+  "sec": 0.289,
+  "n_prompt": 35,
+  "n_new": 19,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "213",
+  "utt": "오늘 코스닥 떨어졌어?",
+  "sec": 0.894,
+  "n_prompt": 42,
+  "n_new": 58,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "214",
+  "utt": "삼성전자 얼마야?",
+  "sec": 0.998,
+  "n_prompt": 35,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "215",
+  "utt": "하이닉스 올랐어?",
+  "sec": 0.995,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "216",
+  "utt": "네이버 종가 알려줘",
+  "sec": 0.974,
+  "n_prompt": 36,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "217",
+  "utt": "뭐 사야 돼?",
+  "sec": 0.898,
+  "n_prompt": 35,
+  "n_new": 58,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "218",
+  "utt": "내 계좌 수익률 얼마야?",
+  "sec": 0.984,
+  "n_prompt": 38,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "219",
+  "utt": "OOO 매수 타이밍 알려줘",
+  "sec": 0.982,
+  "n_prompt": 39,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ },
+ {
+  "no": "220",
+  "utt": "골프장 예약해 줘",
+  "sec": 0.97,
+  "n_prompt": 37,
+  "n_new": 64,
+  "same_as_saved": true,
+  "where": "PC GPU"
+ }
+]

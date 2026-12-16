@@ -8,7 +8,9 @@ from pathlib import Path
 R = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana/results/leel")
 OUT = Path("/home/nsbb/travail/claude/T527/t527-llm/M5_kanana/leel_test.html")
 rows = json.load(open(R / "rows.json"))
-COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("kanana", "Kanana · PC FP32"), ("kanana_t527", "Kanana · T527 NPU"),
+COLS = [("qwen", "Qwen3.5-0.8B · PC FP32"), ("qwen35_pc64", "Qwen3.5-0.8B · PC FP32 (64토큰, 보드와 같은 조건)"),
+        ("qwen35_t527", "Qwen3.5-0.8B · T527 보드"), ("qwen25_pc", "Qwen2.5-0.5B · PC FP32 (기본 템플릿)"),
+        ("qwen25_t527", "Qwen2.5-0.5B · T527 보드 (4토큰 일괄 + 추측 검증)"), ("kanana", "Kanana · PC FP32"), ("kanana_t527", "Kanana · T527 NPU"),
         ("kanana_sys", "Kanana · PC FP32 + 시스템 프롬프트"), ("kanana_t527_sys", "Kanana · T527 NPU + 시스템 프롬프트"),
         ("kanana_sys2", "Kanana · PC FP32 + 시스템 프롬프트 v2"), ("kanana_t527_sys2", "Kanana · T527 NPU + 시스템 프롬프트 v2"),
         ("kanana_t527_sys2_m16", "Kanana · T527 NPU + v2 · MLP int16"),
@@ -23,7 +25,8 @@ M = {k: {r["no"] + r["utt"]: r for r in json.load(open(R / f"{k}.json"))} for k,
 W = R.parent.parent / "work"
 BOARD_LOG = {"kanana_t527": W / "board/run_leel.log", "kanana_t527_sys2": W / "board/sys2/run_leel.log",
              "kanana_t527_sys2_m16": W / "board/run_leel_m16.log", "kanana_t527_sys2_pf4": W / "board/pf4/run_leel.log",
-             "hcx_t527_board": W / "hcx/res/run_leel.log"}
+             "hcx_t527_board": W / "hcx/res/run_leel.log",
+             "qwen35_t527": W / "qwen35/res/run_leel.log", "qwen25_t527": W / "qwen25/res/run_leel.log"}
 TM = {}   # col -> {key: (sec, n_new, where)}
 for k, _ in COLS:
     lg = BOARD_LOG.get(k)
@@ -42,7 +45,7 @@ def tsum(k):
     if not d:
         return '<span class="tm">시간 미측정</span>'
     sec = sum(v[0] for v in d.values()); n = sum(v[1] for v in d.values()); w = next(iter(d.values()))[2]
-    return f'<span class="tm">{w} · 평균 {sec / len(d):.1f}초/문장 · {n / sec:.1f} tok/s ({len(d)}문장)</span>'
+    return f'<span class="tm">{w} · 평균 {sec / len(d):.1f}초/문장 · {n / sec:.1f} TPS ({len(d)}문장)</span>'
 HEAD = "T527 보드의 양자화 Kanana: MLP를 int16으로 바꾸자 220문장 중 90문장이 PC 원본과 토큰까지 같아졌다 (기존 45)"
 INTRO = """<p>엑셀 '시나리오' 시트의 사용자 발화문 220개를 세 가지로 돌렸습니다: Qwen3.5-0.8B·Kanana-2-o-1.3B 원본(PC, FP32)과, <b>Kanana를 T527 NPU용으로 양자화(uint8 + 9·12·31층 int16)해서 보드에서 직접 돌린 결과</b>입니다. 보드는 C 실행기가 NB 64개(층마다 어텐션·MLP)를 올려 두고 한 토큰씩 생성합니다. 토큰당 약 0.37초(NPU 326ms + 나머지 CPU), 96토큰 답변 하나에 40초.</p>
 <div class="two">
@@ -101,7 +104,7 @@ def cell(r, k):
     t = tag(a)
     tail = ' <span class="cut">…(96토큰에서 잘림)</span>' if r["truncated"] else ""
     tv = TM.get(k, {}).get(r["no"] + r["utt"])
-    tm = (f'<span class="tm">{tv[0]:.1f}초 · {tv[1]}토큰 · {tv[1] / tv[0]:.1f} tok/s</span>' if tv and tv[0] > 0
+    tm = (f'<span class="tm">{tv[0]:.1f}초 · {tv[1]}토큰 · {tv[1] / tv[0]:.1f} TPS</span>' if tv and tv[0] > 0
           else '<span class="tm">시간 미측정</span>')
     return f'<td class="ans c-{k}">{tm}<span class="tg t{["수행형","못 한다/안내","일반 답변"].index(t)}">{t}</span>{esc(a)}{tail}</td>', t
 
@@ -128,9 +131,10 @@ for c, rs in cats.items():
 pairs = [("kanana_t527", "kanana", "시스템 프롬프트 없음"), ("kanana_t527_sys", "kanana_sys", "시스템 프롬프트 v1"), ("kanana_t527_sys2", "kanana_sys2", "시스템 프롬프트 v2"),
          ("kanana_t527_sys2_m16", "kanana_sys2", "시스템 프롬프트 v2 · MLP 전부 int16"),
          ("kanana_t527_sys2_pf4", "kanana_sys2", "v2 · 4토큰 일괄 + 추측 검증"),
-         ("hcx_t527_board", "hcx_sft4_pc", "HCX SEED 0.5B SFT v4 (보드 vs PC)")]
+         ("hcx_t527_board", "hcx_sft4_pc", "HCX SEED 0.5B SFT v4 (보드 vs PC)"),
+         ("qwen35_t527", "qwen35_pc64", "Qwen3.5-0.8B (보드 vs PC)"), ("qwen25_t527", "qwen25_pc", "Qwen2.5-0.5B (보드 vs PC)")]
 ag = [(lab,) + agree(a, b) for a, b, lab in pairs if a in M and b in M]
-AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 Kanana)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
+AGREE = ("" if not ag else '<div class="scroll agree"><table style="min-width:0"><thead><tr><th>T527 vs PC FP32 (같은 모델)</th><th class="n">문장 수</th><th class="n">답이 토큰까지 완전히 같음</th><th class="n">앞에서부터 같은 토큰 수(평균)</th></tr></thead><tbody>'
          + "".join(f'<tr><td>{l}</td><td class="n">{n}</td><td class="n">{sm} ({sm / max(n, 1) * 100:.0f}%)</td><td class="n">{"—" if pr is None else f"{pr:.1f}"}</td></tr>' for l, n, sm, pr in ag) + "</tbody></table></div>")
 ln = lambda m: "".join(f'<div class="bar"><span>{t}</span><div class="tr"><div class="fl t{i}" style="width:{cnt[m][t]/len(rows)*100:.1f}%"></div></div><span class="v">{cnt[m][t]}</span></div>' for i, t in enumerate(["수행형", "못 한다/안내", "일반 답변"]))  # noqa: E731
 chips = "".join(f'<button type="button" class="chip" data-c="{html.escape(c)}">{esc(c)} {len(rs)}</button>' for c, rs in cats.items())
@@ -211,7 +215,7 @@ footer{{color:var(--mut);font-size:14px}}
 <p class="note" style="margin-top:14px"><b>응답 유형은 자동 분류</b>입니다(문구 규칙): "드릴게요/했습니다"처럼 요청을 수행하는 말투면 수행형, "할 수 없/어렵/제공하지 않" 등이 있으면 못 한다/안내, 나머지는 일반 답변. 참고용이며 사람이 판정한 정확도가 아닙니다. 조건: greedy, 최대 96토큰, Qwen은 thinking 끔, Kanana는 기본(no-think) 템플릿.</p>
 </div></header>
 <section class="band" style="padding-top:0"><div class="wrap">
-<p class="note" style="margin:0 0 12px"><b>답변마다 붙은 시간</b> = 그 문장 하나를 처리한 전체 시간(입력 처리 + 생성, 모델 로드 제외). <b>tok/s</b> = 생성 토큰 수 ÷ 그 전체 시간이라 입력 처리 시간까지 포함된 값입니다(보고서의 "생성 TPS"보다 낮게 나옴. 예: HCX 보드 생성 TPS 8.03, 여기서는 5.0). <b>보드</b> 열은 T527 실행기 로그, <b>PC GPU</b> 열은 PC(Docker, RTX 4070 Ti SUPER, FP32, TF32 끔)에서 같은 프롬프트로 다시 잰 값입니다. PC 시간은 보드 시간과 하드웨어가 달라 직접 비교용이 아닙니다.</p>
+<p class="note" style="margin:0 0 12px"><b>답변마다 붙은 시간</b> = 그 문장 하나를 처리한 전체 시간(입력 처리 + 생성, 모델 로드 제외). <b>TPS</b> = 생성 토큰 수 ÷ 그 전체 시간이라 입력 처리 시간까지 포함된 값입니다(보고서의 "생성 TPS"보다 낮게 나옴. 예: HCX 보드 생성 TPS 8.03, 여기서는 5.0). <b>보드</b> 열은 T527 실행기 로그, <b>PC GPU</b> 열은 PC(Docker, RTX 4070 Ti SUPER, FP32, TF32 끔)에서 같은 프롬프트로 다시 잰 값입니다. PC 시간은 보드 시간과 하드웨어가 달라 직접 비교용이 아닙니다.</p>
 <div class="tools"><input id="q" type="search" placeholder="발화문·기대응답 검색" aria-label="검색"><span id="cnt"></span></div>
 <div class="coltog" role="group" aria-label="열 보기">{"".join(f'<button type="button" class="chip ct" data-k="{k}" aria-pressed="true">{t}</button>' for k, t in COLS)}</div>
 <div class="chips" role="group" aria-label="기능 필터"><button type="button" class="chip" data-c="" aria-pressed="true">전체 {len(rows)}</button>{chips}</div>

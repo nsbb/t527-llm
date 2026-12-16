@@ -38,7 +38,8 @@ def prompt(utt):
 eos = [tok.eos_token_id] + [tok.convert_tokens_to_ids(t) for t in ("<|endofturn|>", "<|im_end|>", "<|stop|>", "<|endoftext|>")
                             if t in tok.get_vocab()]
 eos = sorted({e for e in eos if e is not None})
-rows = json.load(open("/m5/results/leel/rows.json"))[:N]
+ROWS = os.environ.get("ROWS", "/m5/results/leel/rows.json"); TAG = os.environ.get("TAG", "")
+rows = json.load(open(ROWS))[:N]
 res, t0, ntok = [], time.time(), 0
 for i, r in enumerate(rows):
     ids = tok(prompt(r["utt"]), return_tensors="pt", add_special_tokens=BASE).input_ids.to(dev)
@@ -63,5 +64,5 @@ for i, r in enumerate(rows):
     res.append(dict(no=r["no"], utt=r["utt"], answer=ans, n_prompt=ids.shape[1], n_new=len(new), truncated=len(new) >= MAXNEW))
     if i % 20 == 0:
         print(f"{name} {i+1}/{len(rows)} {time.time()-t0:.0f}s p={ids.shape[1]} | {r['utt']} → {ans[:70]!r}", flush=True)
-json.dump(res, open(f"/m6/results/{name}_sys2{VAR and '_' + VAR}.json", "w"), ensure_ascii=False, indent=1)
+json.dump(res, open(f"/m6/results/{TAG}{name}_sys2{VAR and '_' + VAR}.json", "w"), ensure_ascii=False, indent=1)
 print("done", name, f"{time.time()-t0:.0f}s", f"{ntok/(time.time()-t0):.1f} tok/s", "eos", eos)

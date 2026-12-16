@@ -39,6 +39,7 @@ static blk_t B[64];
 static blk_t FBM[64]; static int has_fb[64];   // optional int16 MLP per layer, used only when the uint8 MLP clips
 static int n_fb, n_mlp, fb_min = 1;   // KFB_MIN: clipped+saturated values needed to trigger the int16 rerun
 static double t_npu, t_host, t_lm;
+static float MNEG = -30.f;   // masked score; KMASKCLIP=1 -> -1e9, clipped to each NB's calibrated mask minimum (per-layer mask value)
 
 static double now(void) { struct timeval tv; gettimeofday(&tv, NULL); return tv.tv_sec + tv.tv_usec * 1e-6; }
 
@@ -51,19 +52,20 @@ static void *read_all(const char *p, size_t *n) {
 
 static int esz(const vip_buffer_create_params_t *p) { return p->data_format == VIP_BUFFER_FORMAT_INT16 ? 2 : 1; }
 
+static inline int qround(float q) { return (int)lrintf(q < -1e6f ? -1e6f : q > 1e6f ? 1e6f : q); }   // clamp before int: -1e9 mask / small scale overflowed int32 (sign wrap)
 // quantize n floats into a buffer region (element offset off)
 // returns how many values fell outside the representable range (clipped)
 static int qstore(const vip_buffer_create_params_t *p, void *base, size_t off, const float *x, size_t n) {
     int c = 0;
     if (p->data_format == VIP_BUFFER_FORMAT_UINT8) {
         uint8_t *d = (uint8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; c += v < 0 || v > 255; d[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+        for (size_t i = 0; i < n; i++) { int v = qround(x[i] / s) + zp; c += v < 0 || v > 255; d[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
     } else if (p->data_format == VIP_BUFFER_FORMAT_INT8) {
         int8_t *d = (int8_t *)base + off; float s = p->quant_data.affine.scale; int zp = p->quant_data.affine.zeroPoint;
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] / s) + zp; c += v < -128 || v > 127; d[i] = v < -128 ? -128 : v > 127 ? 127 : v; }
+        for (size_t i = 0; i < n; i++) { int v = qround(x[i] / s) + zp; c += v < -128 || v > 127; d[i] = v < -128 ? -128 : v > 127 ? 127 : v; }
     } else {
         int16_t *d = (int16_t *)base + off; float m = ldexpf(1.f, p->quant_data.dfp.fixed_point_pos);
-        for (size_t i = 0; i < n; i++) { int v = (int)lrintf(x[i] * m); c += v < -32768 || v > 32767; d[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
+        for (size_t i = 0; i < n; i++) { int v = qround(x[i] * m); c += v < -32768 || v > 32767; d[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
     }
     return c;
 }
@@ -295,7 +297,7 @@ static void stepT(const int *toks, int t0, int n, float *X, int embed) {
                 qfill(&a->ip[is], a->inp[is], (size_t)r * HALF, 0.f, HALF);
             }
             size_t mo = (size_t)r * CTX;
-            qfill(&a->ip[im], a->inp[im], mo, -30.f, CTX);
+            qfill(&a->ip[im], a->inp[im], mo, MNEG, CTX);
             qfill(&a->ip[im], a->inp[im], mo, 0.f, t0);
             qfill(&a->ip[im], a->inp[im], mo + Lp, 0.f, (r < n ? r : n - 1) + 1);
         }
@@ -386,6 +388,7 @@ int main(int argc, char **argv) {
         char full[512]; snprintf(full, sizeof full, "%s/%s", dir, path);
         blk_load(b, full);
     }
+    if (getenv("KMASKCLIP")) MNEG = -1e9f;
     if (getenv("KFB_MIN")) fb_min = atoi(getenv("KFB_MIN"));
     int nfbl = 0;   // optional extra lines: "LxxM_fb path 1 0 1 0" -> int16 fallback MLP for layer xx
     while (1) {
@@ -444,6 +447,38 @@ int main(int argc, char **argv) {
             printf("[%d/%d] tf %d/%d  cum %.3f  %.1fs fallback %d/%d\n", pi + 1, np, h1, n - n0, (double)hit / tot, now() - t0, n_fb, n_mlp);
         }
         fclose(out); return 0;
+    }
+    if (getenv("KCHAT") && TT > 1) {   // 대화 모드(앱용): stdin 한 줄 = 프롬프트 토큰 id들(PFX 접두 포함) → stdout "T id" 스트리밍, 끝에 "E ngen sec passes accepted n"
+        static char lb[65536]; static int cids[4096];
+        printf("READY V=%d CTX=%d PFX=%d T=%d\n", V, CTX, PFX, TT); fflush(stdout);
+        while (fgets(lb, sizeof lb, stdin)) {
+            int n = 0; char *pp = lb, *e;
+            for (long v = strtol(pp, &e, 10); e != pp && n < 4096; v = strtol(pp, &e, 10)) { cids[n++] = (int)v; pp = e; }
+            if (n <= PFX) { printf("X empty\n"); fflush(stdout); continue; }
+            if (n + 2 * TT >= CTX) { printf("X toolong %d %d\n", n, CTX); fflush(stdout); continue; }
+            double t0 = now(); t_npu = t_host = t_lm = 0; reset_state();
+            static int seq[4096]; int len = 0, passes = 0, acc_all = 0, ngen = 0, tok = -1, t, d[16];
+            for (int i = 0; i < n; i++) seq[len++] = cids[i];
+            for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(cids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
+            t = n; double tp = now() - t0;
+            while (1) {
+                printf("T %d\n", tok); fflush(stdout); ngen++; seq[len++] = tok;
+                if (is_eos(tok) || ngen >= max_new || t + TT >= CTX - TT) break;
+                int row[16]; row[0] = tok; int nd = draft(seq, len, d, TT - 1);
+                for (int k = 0; k < nd; k++) row[1 + k] = d[k];
+                stepT(row, t, 1 + nd, XT, 1); passes++;
+                int acc = 0, stop = 0;
+                for (int r = 0; r <= nd; r++) {
+                    int a = lm_argmax(XT + (size_t)r * D);
+                    if (r < nd && a == d[r]) { acc++; printf("T %d\n", a); fflush(stdout); ngen++; seq[len++] = a; if (is_eos(a) || ngen >= max_new) { stop = 1; break; } }
+                    else { tok = a; break; }
+                }
+                acc_all += acc; t += 1 + acc;
+                if (stop) break;
+            }
+            printf("E %d %.3f %d %d %d %.3f\n", ngen, now() - t0, passes, acc_all, n, tp); fflush(stdout);
+        }
+        return 0;
     }
     for (int pi = 0; pi < np; pi++) {
         int n = q[0]; int32_t *ids = q + 1; q += 1 + n;

@@ -1,0 +1,10 @@
+{
+ "head": "",
+ "user_pre": "<|im_start|>user\n",
+ "user_post": "<|im_end|>\n<|im_start|>assistant\n",
+ "asst_end": "<|im_end|>\n",
+ "name": "hcx_orig",
+ "kind": "plain",
+ "ctx": 128,
+ "pfx": 3
+}

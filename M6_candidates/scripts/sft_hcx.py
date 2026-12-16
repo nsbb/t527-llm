@@ -7,15 +7,16 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 EP = float(sys.argv[1]) if len(sys.argv) > 1 else 2
 LR = float(sys.argv[2]) if len(sys.argv) > 2 else 1e-5
-SRC = "/m6/work/models/HyperCLOVAX-SEED-Text-Instruct-0.5B"
 import os
+SRC = os.environ.get("SFT_SRC", "/m6/work/models/HyperCLOVAX-SEED-Text-Instruct-0.5B")
+END = os.environ.get("SFT_END", "<|im_end|><|endofturn|>")   # Qwen2.5: "<|im_end|>"
 OUT = os.environ.get("SFT_OUT", "/m6/work/hcx_sft")
 tok = AutoTokenizer.from_pretrained(SRC)
 model = AutoModelForCausalLM.from_pretrained(SRC, dtype=torch.float32).cuda()
 model.gradient_checkpointing_enable()
 model.config.use_cache = False
-data = json.load(open("/m6/work/sft/train.json")) + sum((json.load(open(f)) for f in os.environ.get("SFT_EXTRA", "").split(",") if f), [])
-random.seed(0)
+data = json.load(open(os.environ.get("SFT_BASE", "/m6/work/sft/train.json"))) + sum((json.load(open(f)) for f in os.environ.get("SFT_EXTRA", "").split(",") if f), [])
+SEED = int(os.environ.get("SFT_SEED", "0")); random.seed(SEED); torch.manual_seed(SEED)
 
 
 def prompt(u):
@@ -25,7 +26,7 @@ def prompt(u):
 ex = []
 for r in data:
     p = tok(prompt(r["utt"]), add_special_tokens=False).input_ids
-    a = tok(r["answer"] + "<|im_end|><|endofturn|>", add_special_tokens=False).input_ids
+    a = tok(r["answer"] + END, add_special_tokens=False).input_ids
     ex.append((p + a, [-100] * len(p) + a))
 BS = 16
 steps = math.ceil(len(ex) / BS) * EP
@@ -50,5 +51,8 @@ while step < steps:
         if step % 25 == 0:
             print(f"step {step}/{steps:.0f} loss {loss.item():.4f} {time.time() - t0:.0f}s", flush=True)
 model.eval(); model.config.use_cache = True
-model.save_pretrained(OUT, safe_serialization=True); tok.save_pretrained(OUT)
+model.save_pretrained(OUT, safe_serialization=True)
+if os.environ.get("SFT_PLAIN_TEMPLATE"):   # 학습 형식 그대로(기본 시스템 프롬프트 주입 없음)인 채팅 템플릿으로 저장
+    tok.chat_template = "{% for m in messages %}<|im_start|>{{ m['role'] }}\n{{ m['content'] }}<|im_end|>\n{% endfor %}{% if add_generation_prompt %}<|im_start|>assistant\n{% endif %}"
+tok.save_pretrained(OUT)
 print("saved", OUT, f"{time.time() - t0:.0f}s")

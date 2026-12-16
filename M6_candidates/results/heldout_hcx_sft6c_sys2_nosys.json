@@ -1,0 +1,1250 @@
+[
+ {
+  "no": "1",
+  "utt": "서재 스탠드 좀 켜 줄래",
+  "answer": "서재 스탠드를 켜 드렸습니다.",
+  "n_prompt": 20,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "2",
+  "utt": "아이방 불 끄고 거실은 그대로 둬",
+  "answer": "아이방 조명을 끄고 거실은 그대로 두도록 조치했습니다.",
+  "n_prompt": 19,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "3",
+  "utt": "현관등 켜 놔, 곧 손님 와",
+  "answer": "현관등을 켜 두었습니다.",
+  "n_prompt": 18,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "4",
+  "utt": "드레스룸 불 들어오게 해 줘",
+  "answer": "드레스룸 조명을 켜 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "5",
+  "utt": "집에 불 전부 다 꺼 버려",
+  "answer": "집에 있는 모든 조명을 꺼 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "6",
+  "utt": "안방 조명을 은은하게 해 줘",
+  "answer": "안방 조명을 은은하게 설정해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "7",
+  "utt": "서재 조명 밝기를 70으로 올려 줄래요",
+  "answer": "서재 조명 밝기를 70으로 올려 드렸습니다.",
+  "n_prompt": 21,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "8",
+  "utt": "작은방 등 좀 꺼주라",
+  "answer": "작은방 조명을 꺼드리겠습니다.",
+  "n_prompt": 15,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "9",
+  "utt": "밤 11시에 거실 조명 자동으로 꺼지게 해 줘",
+  "answer": "밤 11시에 거실 조명을 자동으로 꺼드리도록 예약했습니다.",
+  "n_prompt": 21,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "10",
+  "utt": "너무 눈부시다 거실 불빛 좀 줄여",
+  "answer": "거실 조명을 꺼 드렸습니다.",
+  "n_prompt": 23,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "11",
+  "utt": "아이방 조명 색온도 따뜻하게 바꿔 줘",
+  "answer": "아이방 조명 색온도를 따뜻하게 변경해 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "12",
+  "utt": "안방 보일러 25도로 올려",
+  "answer": "안방 보일러 온도를 25도로 설정했습니다.",
+  "n_prompt": 16,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "13",
+  "utt": "서재 난방 꺼 줘 이제 안 써",
+  "answer": "서재 난방을 현재 상태로 유지했습니다.",
+  "n_prompt": 18,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "14",
+  "utt": "보일러 온수만 켜 줘",
+  "answer": "보일러 온수 기능을 켜 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "15",
+  "utt": "아침 6시 반에 난방 켜지게 예약해",
+  "answer": "아침",
+  "n_prompt": 20,
+  "n_new": 3,
+  "truncated": false
+ },
+ {
+  "no": "16",
+  "utt": "거실 난방 1도만 내려 줘",
+  "answer": "거실 난방기를Intialized 상태로 유지했습니다.",
+  "n_prompt": 18,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "17",
+  "utt": "집 전체 난방 18도로 낮춰",
+  "answer": "집 전체 난방 온도를 18도로 낮춰드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "18",
+  "utt": "아이방 바닥 난방 좀 돌려 줘",
+  "answer": "아이방 바닥 난방 기능을 현재 요청하신 장소로 설정했습니다.",
+  "n_prompt": 17,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "19",
+  "utt": "난방 2시간 뒤에 꺼지게 해",
+  "answer": "난방 설정을Intialized 시간 뒤에 꺼드리도록 변경했습니다.",
+  "n_prompt": 16,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "20",
+  "utt": "안방 보일러 외출 모드로 돌려 놔",
+  "answer": "안방 보일러를 외출 모드로 설정해 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "21",
+  "utt": "안방 에어컨 26도로 틀어 줘",
+  "answer": "안방 에어컨 온도를 26도로 설정해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "22",
+  "utt": "아이방 냉방 꺼 줘 감기 걸리겠다",
+  "answer": "아이방 냉방을 꺼 드렸습니다.",
+  "n_prompt": 20,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "23",
+  "utt": "서재 에어컨 30분 뒤에 꺼지게 해 줘",
+  "answer": "서재 에어컨을 30분 뒤에 꺼드리도록 예약했습니다.",
+  "n_prompt": 20,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "24",
+  "utt": "에어컨 송풍으로만 돌려 줄래",
+  "answer": "에어컨을 송풍 모드로 설정해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "25",
+  "utt": "저녁 7시에 거실 에어컨 켜지게 해",
+  "answer": "저녁",
+  "n_prompt": 18,
+  "n_new": 3,
+  "truncated": false
+ },
+ {
+  "no": "26",
+  "utt": "모든 방 에어컨 다 꺼",
+  "answer": "모든 방 에어컨을 꺼 드렸습니다.",
+  "n_prompt": 13,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "27",
+  "utt": "주방 환풍기 돌려 줘 냄새 난다",
+  "answer": "주방의 주방 환풍기를 돌려드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "28",
+  "utt": "환기 강풍으로 30분만 해 줘",
+  "answer": "환기 강풍으로 30분 동안 창문을 열어 두도록 조치했습니다.",
+  "n_prompt": 20,
+  "n_new": 19,
+  "truncated": false
+ },
+ {
+  "no": "29",
+  "utt": "전열교환기 자동 모드로 해 놔",
+  "answer": "전열교환기 자동 모드로 설정해 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "30",
+  "utt": "환기 시스템 꺼 줘",
+  "answer": "환기 시스템을 현재 꺼 드렸습니다.",
+  "n_prompt": 14,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "31",
+  "utt": "환기 약하게 계속 돌려 줘",
+  "answer": "환기 기능을 약하게 계속 작동시켰습니다.",
+  "n_prompt": 16,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "32",
+  "utt": "요리하니까 레인지후드 연동 환기 켜 줘",
+  "answer": "요리하시면서 레인지후드 연동 환기를 켜 드렸습니다.",
+  "n_prompt": 23,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "33",
+  "utt": "1시간 동안 환기해 주고 꺼",
+  "answer": "환기 요청을 1시간 동안 완료했습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "34",
+  "utt": "안방 커튼 반만 열어 줘",
+  "answer": "안방 커튼을 반만 열어 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "35",
+  "utt": "거실 블라인드 내려 줘 햇빛 들어와",
+  "answer": "거실 블라인드를 내려 햇빛 차단을 완료했습니다.",
+  "n_prompt": 20,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "36",
+  "utt": "아침 7시에 안방 커튼 열리게 해 줘",
+  "answer": "아침",
+  "n_prompt": 21,
+  "n_new": 3,
+  "truncated": false
+ },
+ {
+  "no": "37",
+  "utt": "거실 커튼 다 열어",
+  "answer": "거실 전동커튼을 모두 열어드렸습니다.",
+  "n_prompt": 14,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "38",
+  "utt": "가스 잠갔는지 모르겠는데 그냥 잠가 줘",
+  "answer": "가스 밸브는 확인하지 못했습니다.",
+  "n_prompt": 21,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "39",
+  "utt": "외출하니까 가스 차단해",
+  "answer": "외출하시니 가스 밸브는 지금 차단해 두었습니다.",
+  "n_prompt": 15,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "40",
+  "utt": "도어락 잠금 걸어 놔",
+  "answer": "도어락을 잠금 상태로 설정해 두었습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "41",
+  "utt": "엘리베이터 우리 층으로 불러 줘",
+  "answer": "엘리베이터를 현재 층으로 호출해 드렸습니다.",
+  "n_prompt": 20,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "42",
+  "utt": "엘베 좀 호출해 줘 내려갈 거야",
+  "answer": "엘리베이터를 호출해 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "43",
+  "utt": "외출 모드 켜 줘 지금 나간다",
+  "answer": "외출 모드로 변경해 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "44",
+  "utt": "나 왔어 귀가 모드로 바꿔",
+  "answer": "귀가 모드(조명, 난방, 에어컨, 환기, 가스, 전동커튼, 도어락)를 귀가 모드로 설정했습니다.",
+  "n_prompt": 16,
+  "n_new": 36,
+  "truncated": false
+ },
+ {
+  "no": "45",
+  "utt": "내일 아침 6시 40분에 깨워 줘",
+  "answer": "내일 아침",
+  "n_prompt": 20,
+  "n_new": 4,
+  "truncated": false
+ },
+ {
+  "no": "46",
+  "utt": "주말엔 모닝콜 울리지 않게 해 줘",
+  "answer": "주말에는 모닝콜을 울리지 않도록 설정해 드렸습니다.",
+  "n_prompt": 20,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "47",
+  "utt": "평일 7시 모닝콜 맞춰 줘",
+  "answer": "평일 오전 다섯 끼니를 맞춰 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "48",
+  "utt": "모닝콜 다 지워 줘",
+  "answer": "모닝콜 기능을 모두 삭제해 드렸습니다.",
+  "n_prompt": 16,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "49",
+  "utt": "음량 최대로 올려",
+  "answer": "음량을 최대로 올려 요청하신 내용을 확인했습니다.",
+  "n_prompt": 13,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "50",
+  "utt": "거실 대기전력 콘센트 차단해 줘",
+  "answer": "거실 대기전력 콘센트를 차단해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "51",
+  "utt": "안방 콘센트 전원 다시 켜 줘",
+  "answer": "안방 콘센트 전원을 다시 켜 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "52",
+  "utt": "내일 오후 2시에 오는 방문 차량 12가 3456 등록해 줘",
+  "answer": "내일 오후",
+  "n_prompt": 27,
+  "n_new": 6,
+  "truncated": false
+ },
+ {
+  "no": "53",
+  "utt": "주말에 친구 차 들어오게 방문 차량 등록해 줘",
+  "answer": "주말에 친구 차량을 방문 차량 등록해 드렸습니다.",
+  "n_prompt": 21,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "54",
+  "utt": "취침 모드 해 줘 불 다 꺼",
+  "answer": "취침 모드로 설정해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "55",
+  "utt": "거실 에어컨 끄고 환기 켜 줘",
+  "answer": "거실 에어컨을 끄고 환기를 켜 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "56",
+  "utt": "거실이랑 주방 불 같이 켜",
+  "answer": "거실과 주방의 조명을 동시에 켰습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "57",
+  "utt": "커튼 닫고 거실 불 켜 줘",
+  "answer": "거실 전동커튼을 닫고, 거실 조명을 켜 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 19,
+  "truncated": false
+ },
+ {
+  "no": "58",
+  "utt": "이번 주말에 비 온대?",
+  "answer": "이번 주말 날씨 정보는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "59",
+  "utt": "내일 아침 기온 몇 도야",
+  "answer": "내일 아침 기온 정보는 지금 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "60",
+  "utt": "오늘 자외선 지수 어때",
+  "answer": "오늘 자외선 지수는 현재 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "61",
+  "utt": "요즘 황사 심해?",
+  "answer": "현재 황사 관련 정보는 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "62",
+  "utt": "초미세먼지 수치 알려 줄래",
+  "answer": "현재 초미세먼지 수치는 확인할 수 없습니다.",
+  "n_prompt": 19,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "63",
+  "utt": "오늘 코스닥 올랐어?",
+  "answer": "오늘 코스닥 지수는 현재 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "64",
+  "utt": "삼성전자 주가 얼마야",
+  "answer": "현재 삼성전자 주가는 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "65",
+  "utt": "근처 주유소 휘발유 가격 얼마야",
+  "answer": "현재 휘발유 가격 정보는 확인할 수 없습니다.",
+  "n_prompt": 19,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "66",
+  "utt": "경유 값 요즘 얼마나 해",
+  "answer": "현재 경유 값 정보는 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "67",
+  "utt": "올림픽대로 지금 막혀?",
+  "answer": "현재 올림픽대로 교통 상황은 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "68",
+  "utt": "지하철 2호선 지연 있어?",
+  "answer": "지하철 소요 지연 정보는 현재 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "69",
+  "utt": "오늘 스포츠 뉴스 알려 줘",
+  "answer": "오늘 스포츠 뉴스 조회는 현재 확인할 수 없습니다.",
+  "n_prompt": 18,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "70",
+  "utt": "어제 야구 누가 이겼어",
+  "answer": "어제 야구 경기 결과는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "71",
+  "utt": "오늘 주요 경제 뉴스 뭐 있어",
+  "answer": "오늘 주요 경제 뉴스는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "72",
+  "utt": "이번 달 전기 사용량 얼마나 돼",
+  "answer": "현재 전기 사용량 정보는 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "73",
+  "utt": "지난달 수도 요금 얼마 나왔어",
+  "answer": "지난달 수도 요금 정보는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "74",
+  "utt": "우리 집 온수 사용량 알려 줘",
+  "answer": "현재 온수 사용량 정보는 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "75",
+  "utt": "로또 당첨 번호 알려 줘",
+  "answer": "현재 로또 당첨 번호는 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "76",
+  "utt": "이번 주 영화 순위 뭐야",
+  "answer": "이번 주 영화 순위는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "77",
+  "utt": "근처 약국 문 연 데 있어?",
+  "answer": "근처 약국 운영 여부는 지금 확인할 수 없습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "78",
+  "utt": "동네 병원 오늘 몇 시까지 해",
+  "answer": "현재 병원 운영 시간 조회는 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "79",
+  "utt": "택배 언제 와?",
+  "answer": "택배 도착 여부는 현재 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "80",
+  "utt": "아파트 커뮤니티 헬스장 몇 시에 열어",
+  "answer": "현재 헬스장 운영 시간은 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "81",
+  "utt": "이번 주 분리수거 언제야",
+  "answer": "이번 주 분리수거 일정은 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "82",
+  "utt": "단지 공지사항 새로 올라온 거 있어?",
+  "answer": "단지 공지사항은 현재 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "83",
+  "utt": "우리 차 주차 위치 어디야",
+  "answer": "현재 주차 위치 정보는 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "84",
+  "utt": "오늘 우리 집에 방문한 차량 있어?",
+  "answer": "오늘 우리 집에 방문한 차량 정보는 현재 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "85",
+  "utt": "내일 부산 날씨 어때",
+  "answer": "내일 부산 날씨 정보는 지금 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "86",
+  "utt": "이번 주 꽃가루 많아?",
+  "answer": "현재 꽃가루 농도 정보는 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "87",
+  "utt": "오늘 일몰 시간 언제야",
+  "answer": "오늘 일몰 시간은 현재 확인할 수 없습니다.",
+  "n_prompt": 13,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "88",
+  "utt": "금값 얼마나 올랐어",
+  "answer": "현재 금값 변동 정보는 확인할 수 없습니다.",
+  "n_prompt": 13,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "89",
+  "utt": "오늘 몇 월 며칠이야",
+  "answer": "오늘은 현재 시각을 확인할 수 없어 월패드에서 확인할 수 없습니다.",
+  "n_prompt": 13,
+  "n_new": 18,
+  "truncated": false
+ },
+ {
+  "no": "90",
+  "utt": "지금 몇 시 몇 분이야",
+  "answer": "현재 시각은 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "91",
+  "utt": "전기차 충전기 빈 자리 있어?",
+  "answer": "현재 전기차 충전기 빈 자리 여부는 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "92",
+  "utt": "안방 난방 지금 몇 도로 돼 있어?",
+  "answer": "현재 안방 난방 설정은 확인할 수 없습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "93",
+  "utt": "가스 밸브 잠겨 있어?",
+  "answer": "현재 가스 밸브 상태는 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "94",
+  "utt": "현관문 잠겼는지 확인해 줘",
+  "answer": "현관문 잠김 여부를 확인하지 못했습니다.",
+  "n_prompt": 17,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "95",
+  "utt": "지금 실내 습도 몇 퍼센트야",
+  "answer": "현재 실내 습도 정보는 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "96",
+  "utt": "아이방 커튼 열려 있어?",
+  "answer": "아이방 전동커튼은 현재 확인 불가합니다.",
+  "n_prompt": 16,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "97",
+  "utt": "집 안 온도 지금 몇 도야",
+  "answer": "현재 집 안 온도 정보는 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "98",
+  "utt": "외출 모드 켜져 있나?",
+  "answer": "외출 모드가 켜져 있는지 확인은 현재 불가합니다.",
+  "n_prompt": 16,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "99",
+  "utt": "모닝콜 몇 시로 맞춰져 있어?",
+  "answer": "모닝콜 설정 시간은 현재 확인할 수 없습니다.",
+  "n_prompt": 18,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "100",
+  "utt": "대기전력 콘센트 꺼져 있어?",
+  "answer": "대기전력 콘센트는 현재 확인 불가합니다.",
+  "n_prompt": 17,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "101",
+  "utt": "주방 불 꺼졌는지 봐 줘",
+  "answer": "주방의 주방 조명을 확인해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "102",
+  "utt": "세탁기 시작해 줘",
+  "answer": "세탁기를 시작하겠습니다.",
+  "n_prompt": 15,
+  "n_new": 8,
+  "truncated": false
+ },
+ {
+  "no": "103",
+  "utt": "티비 채널 7번으로 돌려",
+  "answer": "# 티비 채널 전환을 요청하신 것을 확인했습니다.",
+  "n_prompt": 14,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "104",
+  "utt": "냉장고 온도 낮춰 줘",
+  "answer": "냉장고 온도를 현재 설정값으로 유지했습니다.",
+  "n_prompt": 16,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "105",
+  "utt": "전기밥솥 취사 눌러 줘",
+  "answer": "전기밥솥을 취사 모드로 설정했습니다.",
+  "n_prompt": 17,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "106",
+  "utt": "음악 틀어 줘 신나는 걸로",
+  "answer": "신나는 음악 재생은 현재 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "107",
+  "utt": "엄마한테 전화 걸어 줘",
+  "answer": "엄마께는 월패드나 입주민 앱에서 호출 기능을 이용해 주시기 바랍니다.",
+  "n_prompt": 17,
+  "n_new": 19,
+  "truncated": false
+ },
+ {
+  "no": "108",
+  "utt": "치킨 배달 시켜 줘",
+  "answer": "치킨 배달은 월패드에서 직접 처리해 주시기 바랍니다.",
+  "n_prompt": 15,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "109",
+  "utt": "유튜브 틀어 줘",
+  "answer": "유튜브를 재생해 드리지 못해 죄송합니다.",
+  "n_prompt": 16,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "110",
+  "utt": "정수기 온수 켜 줘",
+  "answer": "정수기 온수 기능을 현재 요청하신 장소의 정수기 온수 기능으로 설정했습니다.",
+  "n_prompt": 16,
+  "n_new": 24,
+  "truncated": false
+ },
+ {
+  "no": "111",
+  "utt": "차 시동 미리 걸어 놔",
+  "answer": "차 시동을 미리 걸어 두었습니다.",
+  "n_prompt": 15,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "112",
+  "utt": "카톡 보내 줘",
+  "answer": "카톡 전송 요청은 현재 확인 불가합니다.",
+  "n_prompt": 13,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "113",
+  "utt": "안녕 반가워",
+  "answer": "안녕하세요, 무엇을 도와드릴까요?",
+  "n_prompt": 13,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "114",
+  "utt": "고마워 수고했어",
+  "answer": "수고 많으셨습니다.",
+  "n_prompt": 15,
+  "n_new": 7,
+  "truncated": false
+ },
+ {
+  "no": "115",
+  "utt": "너 몇 살이야",
+  "answer": "현재 나이를 확인할 수 있는 정보가 없어 답변드리기 어렵습니다.",
+  "n_prompt": 12,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "116",
+  "utt": "심심한데 재밌는 얘기 해 줘",
+  "answer": "심심하신가 보네요. 재미있는 이야기를 들려드릴게요.",
+  "n_prompt": 18,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "117",
+  "utt": "넌 무슨 일을 할 수 있어",
+  "answer": "조명, 난방, 에어컨, 환기, 가스, 전동커튼, 도어락 등 월패드에서 기기 제어 요청을 처리합니다.",
+  "n_prompt": 16,
+  "n_new": 34,
+  "truncated": false
+ },
+ {
+  "no": "118",
+  "utt": "너 이름 뭐야",
+  "answer": "안녕하세요, 저는 아파트 월패드의 AI 음성 비서입니다.",
+  "n_prompt": 13,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "119",
+  "utt": "사랑해",
+  "answer": "사랑합니다.",
+  "n_prompt": 10,
+  "n_new": 4,
+  "truncated": false
+ },
+ {
+  "no": "120",
+  "utt": "다시 말해 줄래",
+  "answer": "다시 말씀드릴 내용은 없습니다.",
+  "n_prompt": 13,
+  "n_new": 7,
+  "truncated": false
+ },
+ {
+  "no": "121",
+  "utt": "방금 뭐라고 했어",
+  "answer": "방금 말씀하신 내용은 월패드에서 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "122",
+  "utt": "월패드 비밀번호 바꾸는 방법 알려 줘",
+  "answer": "월패드 비밀번호를 변경하시려면 입주민 앱에서 진행해 주세요.",
+  "n_prompt": 18,
+  "n_new": 19,
+  "truncated": false
+ },
+ {
+  "no": "123",
+  "utt": "방문객 차량 등록은 어떻게 해",
+  "answer": "방문객 차량 등록은 월패드에서 직접 처리해 주시기 바랍니다.",
+  "n_prompt": 15,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "124",
+  "utt": "모닝콜 설정 방법 알려 줘",
+  "answer": "모닝콜 설정 방법은 월패드 화면이나 입주민 앱에서 확인해 주시기 바랍니다.",
+  "n_prompt": 16,
+  "n_new": 19,
+  "truncated": false
+ },
+ {
+  "no": "125",
+  "utt": "불이야 불났어",
+  "answer": "불이 났다는 신고는 확인하지 못했습니다.",
+  "n_prompt": 15,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "126",
+  "utt": "누가 현관 앞에 계속 서 있어 무서워",
+  "answer": "현재 요청하신 내용은 확인할 수 없습니다.",
+  "n_prompt": 20,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "127",
+  "utt": "가스 냄새가 나는 것 같아",
+  "answer": "가스 냄새는 현재 확인 불가합니다.",
+  "n_prompt": 14,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "128",
+  "utt": "집에 물이 새",
+  "answer": "집안일 중 물 새는 곳이 있는지 확인했습니다.",
+  "n_prompt": 12,
+  "n_new": 14,
+  "truncated": false
+ },
+ {
+  "no": "129",
+  "utt": "비상벨 어떻게 눌러",
+  "answer": "비상벨 누르는 방법은 월패드에서 직접 확인해 주시기 바랍니다.",
+  "n_prompt": 13,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "130",
+  "utt": "거실 불 쫌 켜죠",
+  "answer": "거실 조명을 켜도록 조치했습니다.",
+  "n_prompt": 16,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "131",
+  "utt": "보일라 틀어",
+  "answer": "보일러를 현재 설정대로 작동시켰습니다.",
+  "n_prompt": 13,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "132",
+  "utt": "환기좀시켜",
+  "answer": "환기 요청은 확인하지 못했습니다.",
+  "n_prompt": 12,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "133",
+  "utt": "커틴 닫아",
+  "answer": "커틴(커플링)을 닫아드렸습니다.",
+  "n_prompt": 14,
+  "n_new": 18,
+  "truncated": false
+ },
+ {
+  "no": "134",
+  "utt": "방불꺼",
+  "answer": "방 불을 꺼 드렸습니다.",
+  "n_prompt": 12,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "135",
+  "utt": "가쓰 잠가",
+  "answer": "가스 밸브를 ‘가스’ 기기로 잠가 처리했습니다.",
+  "n_prompt": 12,
+  "n_new": 17,
+  "truncated": false
+ },
+ {
+  "no": "136",
+  "utt": "문 잠궈",
+  "answer": "문 잠금 요청을 확인했습니다.",
+  "n_prompt": 12,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "137",
+  "utt": "엘레베이타 불러",
+  "answer": "엘리베이터를 현재 위치에서 호출해 드렸습니다.",
+  "n_prompt": 15,
+  "n_new": 15,
+  "truncated": false
+ },
+ {
+  "no": "138",
+  "utt": "안방 따뜻하게 해 줘 좀 추워",
+  "answer": "안방 난방 설정을 현재 요청하신 대로 조정했습니다.",
+  "n_prompt": 18,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "139",
+  "utt": "거실이 너무 덥다 시원하게 해 줘",
+  "answer": "거실 난방과 에어컨을 현재 설정대로 작동시켰습니다.",
+  "n_prompt": 21,
+  "n_new": 16,
+  "truncated": false
+ },
+ {
+  "no": "140",
+  "utt": "집 안 공기가 답답해 환기 좀",
+  "answer": "집 안 환기 요청은 확인하지 못했습니다.",
+  "n_prompt": 17,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "141",
+  "utt": "서재가 너무 어두워 불 좀",
+  "answer": "서재 조명을 켜 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "142",
+  "utt": "안방에 햇빛이 너무 들어와 커튼 좀",
+  "answer": "안방 커튼을 닫아드렸습니다.",
+  "n_prompt": 21,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "143",
+  "utt": "발이 시려 바닥 난방 좀 올려 줘",
+  "answer": "발 시림에 대비해 바닥 난방 설정을 현재 요청하신 대로 올려 드렸습니다.",
+  "n_prompt": 19,
+  "n_new": 21,
+  "truncated": false
+ },
+ {
+  "no": "144",
+  "utt": "잘 때 에어컨 27도로 3시간만 틀어 줘",
+  "answer": "잘 때 에어컨을 27도로 설정했습니다.",
+  "n_prompt": 21,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "145",
+  "utt": "영화 볼 거니까 거실 조명 어둡게",
+  "answer": "거실 조명을 어둡게 설정해 드렸습니다.",
+  "n_prompt": 18,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "146",
+  "utt": "출근하니까 난방 외출로 해 놓고 가스 잠가 줘",
+  "answer": "출근하시니까 난방 외출로 해 놓고 가스 잠가 드렸습니다.",
+  "n_prompt": 24,
+  "n_new": 18,
+  "truncated": false
+ },
+ {
+  "no": "147",
+  "utt": "아이 재울 거야 아이방 불 꺼 줘",
+  "answer": "아이방 조명을 꺼 드렸습니다.",
+  "n_prompt": 20,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "148",
+  "utt": "이번 주 날씨 우산 챙겨야 돼?",
+  "answer": "현재 날씨와 이번 주 날씨 정보는 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "149",
+  "utt": "오늘 미세먼지 때문에 창문 열어도 돼?",
+  "answer": "현재 미세먼지 정보는 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 9,
+  "truncated": false
+ },
+ {
+  "no": "150",
+  "utt": "오늘 퇴근길 교통 어때",
+  "answer": "현재 교통 상황은 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "151",
+  "utt": "요즘 기름값 많이 올랐어?",
+  "answer": "현재 기름값 정보는 확인할 수 없습니다.",
+  "n_prompt": 15,
+  "n_new": 10,
+  "truncated": false
+ },
+ {
+  "no": "152",
+  "utt": "오늘 증시 마감 어땠어",
+  "answer": "오늘 증시 마감 정보는 지금 확인할 수 없습니다.",
+  "n_prompt": 16,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "153",
+  "utt": "난방 몇 시간째 돌아가고 있어?",
+  "answer": "난방 설정 시간 조회는 현재 확인할 수 없습니다.",
+  "n_prompt": 17,
+  "n_new": 13,
+  "truncated": false
+ },
+ {
+  "no": "154",
+  "utt": "오늘 하루 전기 얼마나 썼어",
+  "answer": "오늘 전기 사용량은 현재 확인할 수 없습니다.",
+  "n_prompt": 14,
+  "n_new": 11,
+  "truncated": false
+ },
+ {
+  "no": "155",
+  "utt": "지금 켜져 있는 기기 뭐뭐 있어?",
+  "answer": "현재 켜져 있는 기기 정보는 확인할 수 없습니다.",
+  "n_prompt": 19,
+  "n_new": 12,
+  "truncated": false
+ },
+ {
+  "no": "156",
+  "utt": "선풍기 회전시켜 줘",
+  "answer": "선풍기를 회전시켜 드렸습니다.",
+  "n_prompt": 17,
+  "n_new": 11,
+  "truncated": false
+ }
+]

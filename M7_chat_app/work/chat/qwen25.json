@@ -1,0 +1,10 @@
+{
+ "head": "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n",
+ "user_pre": "<|im_start|>user\n",
+ "user_post": "<|im_end|>\n<|im_start|>assistant\n",
+ "asst_end": "<|im_end|>\n",
+ "name": "qwen25",
+ "kind": "qwen_default",
+ "ctx": 128,
+ "pfx": 24
+}

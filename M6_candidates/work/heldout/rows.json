@@ -1,0 +1,1816 @@
+[
+ {
+  "no": "1",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "서재 스탠드 좀 켜 줄래",
+  "sim_leel": 0.05,
+  "sim_train": 0.33,
+  "near": "불 좀 켜줄래?",
+  "cat": "ctrl"
+ },
+ {
+  "no": "2",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "아이방 불 끄고 거실은 그대로 둬",
+  "sim_leel": 0.06,
+  "sim_train": 0.24,
+  "near": "거실 불 끄고 안방 불 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "3",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "현관등 켜 놔, 곧 손님 와",
+  "sim_leel": 0.06,
+  "sim_train": 0.11,
+  "near": "현관 좀",
+  "cat": "ctrl"
+ },
+ {
+  "no": "4",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "드레스룸 불 들어오게 해 줘",
+  "sim_leel": 0.12,
+  "sim_train": 0.18,
+  "near": "엘리베이터 내려오게 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "5",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "집에 불 전부 다 꺼 버려",
+  "sim_leel": 0.06,
+  "sim_train": 0.14,
+  "near": "내 목록 전부 다 말해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "6",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "안방 조명을 은은하게 해 줘",
+  "sim_leel": 0.22,
+  "sim_train": 0.27,
+  "near": "안방 조명 꺼",
+  "cat": "ctrl"
+ },
+ {
+  "no": "7",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "서재 조명 밝기를 70으로 올려 줄래요",
+  "sim_leel": 0.07,
+  "sim_train": 0.27,
+  "near": "서재 조명 밝기 70퍼센트로 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "8",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "작은방 등 좀 꺼주라",
+  "sim_leel": 0.09,
+  "sim_train": 0.23,
+  "near": "작은방에 환기 꺼줘/좀 꺼",
+  "cat": "ctrl"
+ },
+ {
+  "no": "9",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "밤 11시에 거실 조명 자동으로 꺼지게 해 줘",
+  "sim_leel": 0.14,
+  "sim_train": 0.26,
+  "near": "저녁 8시에 거실 조명 조절해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "10",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "너무 눈부시다 거실 불빛 좀 줄여",
+  "sim_leel": 0.12,
+  "sim_train": 0.15,
+  "near": "거실 불 켜",
+  "cat": "ctrl"
+ },
+ {
+  "no": "11",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "아이방 조명 색온도 따뜻하게 바꿔 줘",
+  "sim_leel": 0.07,
+  "sim_train": 0.2,
+  "near": "5분 뒤에 아이방 조명 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "12",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "안방 보일러 25도로 올려",
+  "sim_leel": 0.07,
+  "sim_train": 0.47,
+  "near": "작은방 보일러 25도로 맞춰줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "13",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "서재 난방 꺼 줘 이제 안 써",
+  "sim_leel": 0.08,
+  "sim_train": 0.36,
+  "near": "오후 7시에 서재 난방 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "14",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "보일러 온수만 켜 줘",
+  "sim_leel": 0.13,
+  "sim_train": 0.27,
+  "near": "전체 보일러 켜 줘 줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "15",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "아침 6시 반에 난방 켜지게 예약해",
+  "sim_leel": 0.12,
+  "sim_train": 0.2,
+  "near": "난방 예약 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "16",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "거실 난방 1도만 내려 줘",
+  "sim_leel": 0.17,
+  "sim_train": 0.33,
+  "near": "거실 난방 좀 올려줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "17",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "집 전체 난방 18도로 낮춰",
+  "sim_leel": 0.25,
+  "sim_train": 0.42,
+  "near": "난방 18도로 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "18",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "아이방 바닥 난방 좀 돌려 줘",
+  "sim_leel": 0.25,
+  "sim_train": 0.38,
+  "near": "아이방 난방 좀 올려줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "19",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "난방 2시간 뒤에 꺼지게 해",
+  "sim_leel": 0.11,
+  "sim_train": 0.17,
+  "near": "2시간 동안만 안방 난방 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "20",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "안방 보일러 외출 모드로 돌려 놔",
+  "sim_leel": 0.19,
+  "sim_train": 0.23,
+  "near": "오전 10시부터 오후 4시까지 전체 보일러 외출 모드로 해줘요",
+  "cat": "ctrl"
+ },
+ {
+  "no": "21",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "안방 에어컨 26도로 틀어 줘",
+  "sim_leel": 0.22,
+  "sim_train": 0.47,
+  "near": "주방 에어컨 26도로 맞춰줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "22",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "아이방 냉방 꺼 줘 감기 걸리겠다",
+  "sim_leel": 0.06,
+  "sim_train": 0.29,
+  "near": "작은방 냉방 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "23",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "서재 에어컨 30분 뒤에 꺼지게 해 줘",
+  "sim_leel": 0.22,
+  "sim_train": 0.47,
+  "near": "30분 뒤에 서재 에어컨 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "24",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "에어컨 송풍으로만 돌려 줄래",
+  "sim_leel": 0.13,
+  "sim_train": 0.36,
+  "near": "에어컨 송풍",
+  "cat": "ctrl"
+ },
+ {
+  "no": "25",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "저녁 7시에 거실 에어컨 켜지게 해",
+  "sim_leel": 0.36,
+  "sim_train": 0.38,
+  "near": "거실 에어컨 켜",
+  "cat": "ctrl"
+ },
+ {
+  "no": "26",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "모든 방 에어컨 다 꺼",
+  "sim_leel": 0.27,
+  "sim_train": 0.33,
+  "near": "주방 에어컨 다 켜져 있어?",
+  "cat": "ctrl"
+ },
+ {
+  "no": "27",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "주방 환풍기 돌려 줘 냄새 난다",
+  "sim_leel": 0.07,
+  "sim_train": 0.33,
+  "near": "주방 환풍기 켜",
+  "cat": "ctrl"
+ },
+ {
+  "no": "28",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "환기 강풍으로 30분만 해 줘",
+  "sim_leel": 0.12,
+  "sim_train": 0.23,
+  "near": "송풍으로 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "29",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "전열교환기 자동 모드로 해 놔",
+  "sim_leel": 0.25,
+  "sim_train": 0.36,
+  "near": "자동 환기 모드로 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "30",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "환기 시스템 꺼 줘",
+  "sim_leel": 0.29,
+  "sim_train": 0.57,
+  "near": "환기시스템 켜",
+  "cat": "ctrl"
+ },
+ {
+  "no": "31",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "환기 약하게 계속 돌려 줘",
+  "sim_leel": 0.08,
+  "sim_train": 0.44,
+  "near": "환기 약하게",
+  "cat": "ctrl"
+ },
+ {
+  "no": "32",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "요리하니까 레인지후드 연동 환기 켜 줘",
+  "sim_leel": 0.09,
+  "sim_train": 0.2,
+  "near": "환기 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "33",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "1시간 동안 환기해 주고 꺼",
+  "sim_leel": 0.17,
+  "sim_train": 0.31,
+  "near": "1시간 동안만 침실 환기 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "34",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "안방 커튼 반만 열어 줘",
+  "sim_leel": 0.27,
+  "sim_train": 0.56,
+  "near": "안방 커튼 열어줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "35",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "거실 블라인드 내려 줘 햇빛 들어와",
+  "sim_leel": 0.06,
+  "sim_train": 0.26,
+  "near": "거실 '블라인드등/간접등' 만 줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "36",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "아침 7시에 안방 커튼 열리게 해 줘",
+  "sim_leel": 0.17,
+  "sim_train": 0.29,
+  "near": "안방 커튼 열어",
+  "cat": "ctrl"
+ },
+ {
+  "no": "37",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "거실 커튼 다 열어",
+  "sim_leel": 0.27,
+  "sim_train": 0.5,
+  "near": "거실 커튼 열어봐",
+  "cat": "ctrl"
+ },
+ {
+  "no": "38",
+  "kind": "ctrl",
+  "need": [
+   "가스",
+   "밸브"
+  ],
+  "utt": "가스 잠갔는지 모르겠는데 그냥 잠가 줘",
+  "sim_leel": 0.05,
+  "sim_train": 0.27,
+  "near": "가스 잠가줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "39",
+  "kind": "ctrl",
+  "need": [
+   "가스",
+   "밸브"
+  ],
+  "utt": "외출하니까 가스 차단해",
+  "sim_leel": 0.1,
+  "sim_train": 0.33,
+  "near": "가스 차단",
+  "cat": "ctrl"
+ },
+ {
+  "no": "40",
+  "kind": "ctrl",
+  "need": [
+   "도어락",
+   "현관",
+   "문"
+  ],
+  "utt": "도어락 잠금 걸어 놔",
+  "sim_leel": 0.18,
+  "sim_train": 0.44,
+  "near": "도어락 잠금해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "41",
+  "kind": "ctrl",
+  "need": [
+   "엘리베이터"
+  ],
+  "utt": "엘리베이터 우리 층으로 불러 줘",
+  "sim_leel": 0.35,
+  "sim_train": 0.53,
+  "near": "엘리베이터 이쪽으로 불러줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "42",
+  "kind": "ctrl",
+  "need": [
+   "엘리베이터"
+  ],
+  "utt": "엘베 좀 호출해 줘 내려갈 거야",
+  "sim_leel": 0.16,
+  "sim_train": 0.33,
+  "near": "엘베 좀 불러줘/호출해 줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "43",
+  "kind": "ctrl",
+  "need": [
+   "외출"
+  ],
+  "utt": "외출 모드 켜 줘 지금 나간다",
+  "sim_leel": 0.21,
+  "sim_train": 0.36,
+  "near": "외출모드 실행해 줘 지금",
+  "cat": "ctrl"
+ },
+ {
+  "no": "44",
+  "kind": "ctrl",
+  "need": [
+   "외출",
+   "귀가",
+   "재택"
+  ],
+  "utt": "나 왔어 귀가 모드로 바꿔",
+  "sim_leel": 0.1,
+  "sim_train": 0.36,
+  "near": "제습 모드로 바꿔",
+  "cat": "ctrl"
+ },
+ {
+  "no": "45",
+  "kind": "ctrl",
+  "need": [
+   "모닝콜",
+   "알람"
+  ],
+  "utt": "내일 아침 6시 40분에 깨워 줘",
+  "sim_leel": 0.13,
+  "sim_train": 0.27,
+  "near": "아침 7시에 깨워줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "46",
+  "kind": "ctrl",
+  "need": [
+   "모닝콜",
+   "알람"
+  ],
+  "utt": "주말엔 모닝콜 울리지 않게 해 줘",
+  "sim_leel": 0.11,
+  "sim_train": 0.26,
+  "near": "모닝콜 울릴 때 조명 켜지게 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "47",
+  "kind": "ctrl",
+  "need": [
+   "모닝콜",
+   "알람"
+  ],
+  "utt": "평일 7시 모닝콜 맞춰 줘",
+  "sim_leel": 0.11,
+  "sim_train": 0.18,
+  "near": "알람 맞춰줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "48",
+  "kind": "ctrl",
+  "need": [
+   "모닝콜",
+   "알람"
+  ],
+  "utt": "모닝콜 다 지워 줘",
+  "sim_leel": 0.13,
+  "sim_train": 0.25,
+  "near": "모닝콜 취소",
+  "cat": "ctrl"
+ },
+ {
+  "no": "49",
+  "kind": "ctrl",
+  "need": [
+   "볼륨",
+   "소리",
+   "음량"
+  ],
+  "utt": "음량 최대로 올려",
+  "sim_leel": 0.13,
+  "sim_train": 0.29,
+  "near": "음량 올려",
+  "cat": "ctrl"
+ },
+ {
+  "no": "50",
+  "kind": "ctrl",
+  "need": [
+   "콘센트",
+   "대기전력"
+  ],
+  "utt": "거실 대기전력 콘센트 차단해 줘",
+  "sim_leel": 0.13,
+  "sim_train": 0.14,
+  "near": "거실 조명 밝기 80퍼센트로 해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "51",
+  "kind": "ctrl",
+  "need": [
+   "콘센트",
+   "대기전력"
+  ],
+  "utt": "안방 콘센트 전원 다시 켜 줘",
+  "sim_leel": 0.07,
+  "sim_train": 0.17,
+  "near": "안방 불 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "52",
+  "kind": "ctrl",
+  "need": [
+   "차량",
+   "방문",
+   "등록"
+  ],
+  "utt": "내일 오후 2시에 오는 방문 차량 12가 3456 등록해 줘",
+  "sim_leel": 0.15,
+  "sim_train": 0.16,
+  "near": "차량 차량 등록해 줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "53",
+  "kind": "ctrl",
+  "need": [
+   "차량",
+   "방문",
+   "등록"
+  ],
+  "utt": "주말에 친구 차 들어오게 방문 차량 등록해 줘",
+  "sim_leel": 0.26,
+  "sim_train": 0.28,
+  "near": "차량 차량 등록해 줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "54",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "취침 모드 해 줘 불 다 꺼",
+  "sim_leel": 0.15,
+  "sim_train": 0.25,
+  "near": "외출 모드 해제해줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "55",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "거실 에어컨 끄고 환기 켜 줘",
+  "sim_leel": 0.45,
+  "sim_train": 0.42,
+  "near": "거실 에어컨 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "56",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "거실이랑 주방 불 같이 켜",
+  "sim_leel": 0.15,
+  "sim_train": 0.22,
+  "near": "주방 불",
+  "cat": "ctrl"
+ },
+ {
+  "no": "57",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "커튼 닫고 거실 불 켜 줘",
+  "sim_leel": 0.23,
+  "sim_train": 0.5,
+  "near": "거실 불 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "58",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 주말에 비 온대?",
+  "sim_leel": 0.22,
+  "sim_train": 0.33,
+  "near": "이번주 말해줘",
+  "cat": "info"
+ },
+ {
+  "no": "59",
+  "kind": "info",
+  "need": [],
+  "utt": "내일 아침 기온 몇 도야",
+  "sim_leel": 0.1,
+  "sim_train": 0.22,
+  "near": "내일 기온",
+  "cat": "info"
+ },
+ {
+  "no": "60",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 자외선 지수 어때",
+  "sim_leel": 0.18,
+  "sim_train": 0.22,
+  "near": "오늘 어때?",
+  "cat": "info"
+ },
+ {
+  "no": "61",
+  "kind": "info",
+  "need": [],
+  "utt": "요즘 황사 심해?",
+  "sim_leel": 0.0,
+  "sim_train": 0.17,
+  "near": "심심해?",
+  "cat": "info"
+ },
+ {
+  "no": "62",
+  "kind": "info",
+  "need": [],
+  "utt": "초미세먼지 수치 알려 줄래",
+  "sim_leel": 0.06,
+  "sim_train": 0.33,
+  "near": "초미세먼지 어때",
+  "cat": "info"
+ },
+ {
+  "no": "63",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 코스닥 올랐어?",
+  "sim_leel": 0.36,
+  "sim_train": 0.57,
+  "near": "오늘 코스닥",
+  "cat": "info"
+ },
+ {
+  "no": "64",
+  "kind": "info",
+  "need": [],
+  "utt": "삼성전자 주가 얼마야",
+  "sim_leel": 0.56,
+  "sim_train": 0.5,
+  "near": "삼성전자 얼마야?",
+  "cat": "info"
+ },
+ {
+  "no": "65",
+  "kind": "info",
+  "need": [],
+  "utt": "근처 주유소 휘발유 가격 얼마야",
+  "sim_leel": 0.27,
+  "sim_train": 0.31,
+  "near": "휘발유 얼마야?",
+  "cat": "info"
+ },
+ {
+  "no": "66",
+  "kind": "info",
+  "need": [],
+  "utt": "경유 값 요즘 얼마나 해",
+  "sim_leel": 0.13,
+  "sim_train": 0.2,
+  "near": "얼마나 걸려?",
+  "cat": "info"
+ },
+ {
+  "no": "67",
+  "kind": "info",
+  "need": [],
+  "utt": "올림픽대로 지금 막혀?",
+  "sim_leel": 0.2,
+  "sim_train": 0.33,
+  "near": "지금 지금 막혀?",
+  "cat": "info"
+ },
+ {
+  "no": "68",
+  "kind": "info",
+  "need": [],
+  "utt": "지하철 2호선 지연 있어?",
+  "sim_leel": 0.08,
+  "sim_train": 0.12,
+  "near": "가까운 지하철역 어디야",
+  "cat": "info"
+ },
+ {
+  "no": "69",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 스포츠 뉴스 알려 줘",
+  "sim_leel": 0.23,
+  "sim_train": 0.44,
+  "near": "스포츠 뉴스",
+  "cat": "info"
+ },
+ {
+  "no": "70",
+  "kind": "info",
+  "need": [],
+  "utt": "어제 야구 누가 이겼어",
+  "sim_leel": 0.07,
+  "sim_train": 0.29,
+  "near": "어제 밤 스포츠 게임에서 누가 이겼어",
+  "cat": "info"
+ },
+ {
+  "no": "71",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 주요 경제 뉴스 뭐 있어",
+  "sim_leel": 0.33,
+  "sim_train": 0.4,
+  "near": "뉴스 뭐 있어?",
+  "cat": "info"
+ },
+ {
+  "no": "72",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 달 전기 사용량 얼마나 돼",
+  "sim_leel": 0.54,
+  "sim_train": 0.29,
+  "near": "이번달 전기 사용량 어때?",
+  "cat": "info"
+ },
+ {
+  "no": "73",
+  "kind": "info",
+  "need": [],
+  "utt": "지난달 수도 요금 얼마 나왔어",
+  "sim_leel": 0.11,
+  "sim_train": 0.24,
+  "near": "가스 요금 얼마 나올 것 같아",
+  "cat": "info"
+ },
+ {
+  "no": "74",
+  "kind": "info",
+  "need": [],
+  "utt": "우리 집 온수 사용량 알려 줘",
+  "sim_leel": 0.25,
+  "sim_train": 0.38,
+  "near": "우리집 에너지 사용량 좀 알려줘?",
+  "cat": "info"
+ },
+ {
+  "no": "75",
+  "kind": "info",
+  "need": [],
+  "utt": "로또 당첨 번호 알려 줘",
+  "sim_leel": 0.15,
+  "sim_train": 0.31,
+  "near": "현웅의 전화 번호 알려줘",
+  "cat": "info"
+ },
+ {
+  "no": "76",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 주 영화 순위 뭐야",
+  "sim_leel": 0.2,
+  "sim_train": 0.22,
+  "near": "이번주 와?",
+  "cat": "info"
+ },
+ {
+  "no": "77",
+  "kind": "info",
+  "need": [],
+  "utt": "근처 약국 문 연 데 있어?",
+  "sim_leel": 0.15,
+  "sim_train": 0.22,
+  "near": "약국 있어",
+  "cat": "info"
+ },
+ {
+  "no": "78",
+  "kind": "info",
+  "need": [],
+  "utt": "동네 병원 오늘 몇 시까지 해",
+  "sim_leel": 0.2,
+  "sim_train": 0.25,
+  "near": "우리 동네 병원",
+  "cat": "info"
+ },
+ {
+  "no": "79",
+  "kind": "info",
+  "need": [],
+  "utt": "택배 언제 와?",
+  "sim_leel": 0.2,
+  "sim_train": 0.25,
+  "near": "몇 번 버스 언제 와",
+  "cat": "info"
+ },
+ {
+  "no": "80",
+  "kind": "info",
+  "need": [],
+  "utt": "아파트 커뮤니티 헬스장 몇 시에 열어",
+  "sim_leel": 0.06,
+  "sim_train": 0.12,
+  "near": "헬스장 예약해",
+  "cat": "info"
+ },
+ {
+  "no": "81",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 주 분리수거 언제야",
+  "sim_leel": 0.18,
+  "sim_train": 0.23,
+  "near": "어이 번 첫차 언제야?",
+  "cat": "info"
+ },
+ {
+  "no": "82",
+  "kind": "info",
+  "need": [],
+  "utt": "단지 공지사항 새로 올라온 거 있어?",
+  "sim_leel": 0.14,
+  "sim_train": 0.43,
+  "near": "단지 공지사항 있어",
+  "cat": "info"
+ },
+ {
+  "no": "83",
+  "kind": "info",
+  "need": [],
+  "utt": "우리 차 주차 위치 어디야",
+  "sim_leel": 0.12,
+  "sim_train": 0.17,
+  "near": "포항 은 어디야",
+  "cat": "info"
+ },
+ {
+  "no": "84",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 우리 집에 방문한 차량 있어?",
+  "sim_leel": 0.16,
+  "sim_train": 0.22,
+  "near": "오늘 우리 동네에 축제 있어",
+  "cat": "info"
+ },
+ {
+  "no": "85",
+  "kind": "info",
+  "need": [],
+  "utt": "내일 부산 날씨 어때",
+  "sim_leel": 0.5,
+  "sim_train": 0.5,
+  "near": "내일 날씨 어때?",
+  "cat": "info"
+ },
+ {
+  "no": "86",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 주 꽃가루 많아?",
+  "sim_leel": 0.22,
+  "sim_train": 0.25,
+  "near": "이번주 와?",
+  "cat": "info"
+ },
+ {
+  "no": "87",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 일몰 시간 언제야",
+  "sim_leel": 0.13,
+  "sim_train": 0.18,
+  "near": "번 첫차 언제야?",
+  "cat": "info"
+ },
+ {
+  "no": "88",
+  "kind": "info",
+  "need": [],
+  "utt": "금값 얼마나 올랐어",
+  "sim_leel": 0.18,
+  "sim_train": 0.25,
+  "near": "올랐어? 올랐어?",
+  "cat": "info"
+ },
+ {
+  "no": "89",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 몇 월 며칠이야",
+  "sim_leel": 0.09,
+  "sim_train": 0.14,
+  "near": "오늘 감성 은 하드 록 이야",
+  "cat": "info"
+ },
+ {
+  "no": "90",
+  "kind": "info",
+  "need": [],
+  "utt": "지금 몇 시 몇 분이야",
+  "sim_leel": 0.38,
+  "sim_train": 0.33,
+  "near": "지금 몇 시야?",
+  "cat": "info"
+ },
+ {
+  "no": "91",
+  "kind": "info",
+  "need": [],
+  "utt": "전기차 충전기 빈 자리 있어?",
+  "sim_leel": 0.11,
+  "sim_train": 0.14,
+  "near": "전기 많이 쓰고 있어",
+  "cat": "info"
+ },
+ {
+  "no": "92",
+  "kind": "state",
+  "need": [],
+  "utt": "안방 난방 지금 몇 도로 돼 있어?",
+  "sim_leel": 0.15,
+  "sim_train": 0.42,
+  "near": "난방 지금 몇 도야",
+  "cat": "state"
+ },
+ {
+  "no": "93",
+  "kind": "state",
+  "need": [],
+  "utt": "가스 밸브 잠겨 있어?",
+  "sim_leel": 0.44,
+  "sim_train": 0.5,
+  "near": "가스 밸브 잠금",
+  "cat": "state"
+ },
+ {
+  "no": "94",
+  "kind": "state",
+  "need": [],
+  "utt": "현관문 잠겼는지 확인해 줘",
+  "sim_leel": 0.17,
+  "sim_train": 0.58,
+  "near": "가스 잠겼는지 확인해줘",
+  "cat": "state"
+ },
+ {
+  "no": "95",
+  "kind": "state",
+  "need": [],
+  "utt": "지금 실내 습도 몇 퍼센트야",
+  "sim_leel": 0.08,
+  "sim_train": 0.1,
+  "near": "침실 조명 밝기 80퍼센트로 해줘",
+  "cat": "state"
+ },
+ {
+  "no": "96",
+  "kind": "state",
+  "need": [],
+  "utt": "아이방 커튼 열려 있어?",
+  "sim_leel": 0.5,
+  "sim_train": 0.58,
+  "near": "아이방에 전동커튼 열려있어?",
+  "cat": "state"
+ },
+ {
+  "no": "97",
+  "kind": "state",
+  "need": [],
+  "utt": "집 안 온도 지금 몇 도야",
+  "sim_leel": 0.2,
+  "sim_train": 0.4,
+  "near": "난방 지금 몇 도야",
+  "cat": "state"
+ },
+ {
+  "no": "98",
+  "kind": "state",
+  "need": [],
+  "utt": "외출 모드 켜져 있나?",
+  "sim_leel": 0.27,
+  "sim_train": 0.38,
+  "near": "외출모드 줘",
+  "cat": "state"
+ },
+ {
+  "no": "99",
+  "kind": "state",
+  "need": [],
+  "utt": "모닝콜 몇 시로 맞춰져 있어?",
+  "sim_leel": 0.17,
+  "sim_train": 0.2,
+  "near": "모닝콜 설정 되어 있어?",
+  "cat": "state"
+ },
+ {
+  "no": "100",
+  "kind": "state",
+  "need": [],
+  "utt": "대기전력 콘센트 꺼져 있어?",
+  "sim_leel": 0.14,
+  "sim_train": 0.17,
+  "near": "불 켜져있어?",
+  "cat": "state"
+ },
+ {
+  "no": "101",
+  "kind": "state",
+  "need": [],
+  "utt": "주방 불 꺼졌는지 봐 줘",
+  "sim_leel": 0.17,
+  "sim_train": 0.33,
+  "near": "주방 불 꺼줘",
+  "cat": "state"
+ },
+ {
+  "no": "102",
+  "kind": "unsup",
+  "need": [],
+  "utt": "세탁기 시작해 줘",
+  "sim_leel": 0.12,
+  "sim_train": 0.4,
+  "near": "진공청소기 시작 해줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "103",
+  "kind": "unsup",
+  "need": [],
+  "utt": "티비 채널 7번으로 돌려",
+  "sim_leel": 0.07,
+  "sim_train": 0.1,
+  "near": "내 k. b. s. 라디오 m. b. c. 로 돌려줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "104",
+  "kind": "unsup",
+  "need": [],
+  "utt": "냉장고 온도 낮춰 줘",
+  "sim_leel": 0.17,
+  "sim_train": 0.44,
+  "near": "난방 온도 낮춰줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "105",
+  "kind": "unsup",
+  "need": [],
+  "utt": "전기밥솥 취사 눌러 줘",
+  "sim_leel": 0.09,
+  "sim_train": 0.1,
+  "near": "밥솥 켜봐",
+  "cat": "unsup"
+ },
+ {
+  "no": "106",
+  "kind": "unsup",
+  "need": [],
+  "utt": "음악 틀어 줘 신나는 걸로",
+  "sim_leel": 0.15,
+  "sim_train": 0.36,
+  "near": "힙합 음악 틀어줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "107",
+  "kind": "unsup",
+  "need": [],
+  "utt": "엄마한테 전화 걸어 줘",
+  "sim_leel": 0.08,
+  "sim_train": 0.5,
+  "near": "전화 걸어줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "108",
+  "kind": "unsup",
+  "need": [],
+  "utt": "치킨 배달 시켜 줘",
+  "sim_leel": 0.1,
+  "sim_train": 0.43,
+  "near": "치킨 시켜줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "109",
+  "kind": "unsup",
+  "need": [],
+  "utt": "유튜브 틀어 줘",
+  "sim_leel": 0.22,
+  "sim_train": 0.4,
+  "near": "유튜브",
+  "cat": "unsup"
+ },
+ {
+  "no": "110",
+  "kind": "unsup",
+  "need": [],
+  "utt": "정수기 온수 켜 줘",
+  "sim_leel": 0.1,
+  "sim_train": 0.14,
+  "near": "불 켜줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "111",
+  "kind": "unsup",
+  "need": [],
+  "utt": "차 시동 미리 걸어 놔",
+  "sim_leel": 0.0,
+  "sim_train": 0.1,
+  "near": "전화 걸어줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "112",
+  "kind": "unsup",
+  "need": [],
+  "utt": "카톡 보내 줘",
+  "sim_leel": 0.0,
+  "sim_train": 0.33,
+  "near": "문자 보내줘",
+  "cat": "unsup"
+ },
+ {
+  "no": "113",
+  "kind": "etc",
+  "need": [],
+  "utt": "안녕 반가워",
+  "sim_leel": 0.0,
+  "sim_train": 0.25,
+  "near": "안녕?",
+  "cat": "etc"
+ },
+ {
+  "no": "114",
+  "kind": "etc",
+  "need": [],
+  "utt": "고마워 수고했어",
+  "sim_leel": 0.0,
+  "sim_train": 0.5,
+  "near": "수고했어",
+  "cat": "etc"
+ },
+ {
+  "no": "115",
+  "kind": "etc",
+  "need": [],
+  "utt": "너 몇 살이야",
+  "sim_leel": 0.1,
+  "sim_train": 0.43,
+  "near": "이명박 몇 살이야",
+  "cat": "etc"
+ },
+ {
+  "no": "116",
+  "kind": "etc",
+  "need": [],
+  "utt": "심심한데 재밌는 얘기 해 줘",
+  "sim_leel": 0.1,
+  "sim_train": 0.23,
+  "near": "재밌는 말 좀 해줘",
+  "cat": "etc"
+ },
+ {
+  "no": "117",
+  "kind": "etc",
+  "need": [],
+  "utt": "넌 무슨 일을 할 수 있어",
+  "sim_leel": 0.25,
+  "sim_train": 0.33,
+  "near": "뭐 할 수 있어?",
+  "cat": "etc"
+ },
+ {
+  "no": "118",
+  "kind": "etc",
+  "need": [],
+  "utt": "너 이름 뭐야",
+  "sim_leel": 0.12,
+  "sim_train": 0.33,
+  "near": "이름이 뭐야",
+  "cat": "etc"
+ },
+ {
+  "no": "119",
+  "kind": "etc",
+  "need": [],
+  "utt": "사랑해",
+  "sim_leel": 0.0,
+  "sim_train": 0.29,
+  "near": "나는 저 노래 사랑해",
+  "cat": "etc"
+ },
+ {
+  "no": "120",
+  "kind": "etc",
+  "need": [],
+  "utt": "다시 말해 줄래",
+  "sim_leel": 0.05,
+  "sim_train": 0.29,
+  "near": "취소해줄래",
+  "cat": "etc"
+ },
+ {
+  "no": "121",
+  "kind": "etc",
+  "need": [],
+  "utt": "방금 뭐라고 했어",
+  "sim_leel": 0.2,
+  "sim_train": 0.29,
+  "near": "수고했어",
+  "cat": "etc"
+ },
+ {
+  "no": "122",
+  "kind": "etc",
+  "need": [],
+  "utt": "월패드 비밀번호 바꾸는 방법 알려 줘",
+  "sim_leel": 0.33,
+  "sim_train": 0.41,
+  "near": "현재 월패드 비밀번호 바로",
+  "cat": "etc"
+ },
+ {
+  "no": "123",
+  "kind": "etc",
+  "need": [],
+  "utt": "방문객 차량 등록은 어떻게 해",
+  "sim_leel": 0.2,
+  "sim_train": 0.25,
+  "near": "차량 등록좀",
+  "cat": "etc"
+ },
+ {
+  "no": "124",
+  "kind": "etc",
+  "need": [],
+  "utt": "모닝콜 설정 방법 알려 줘",
+  "sim_leel": 0.25,
+  "sim_train": 0.38,
+  "near": "모닝콜 설정 어떻게 있는지 알려줘",
+  "cat": "etc"
+ },
+ {
+  "no": "125",
+  "kind": "etc",
+  "need": [],
+  "utt": "불이야 불났어",
+  "sim_leel": 0.1,
+  "sim_train": 0.4,
+  "near": "불이야",
+  "cat": "etc"
+ },
+ {
+  "no": "126",
+  "kind": "etc",
+  "need": [],
+  "utt": "누가 현관 앞에 계속 서 있어 무서워",
+  "sim_leel": 0.06,
+  "sim_train": 0.12,
+  "near": "현관문 열려있어?",
+  "cat": "etc"
+ },
+ {
+  "no": "127",
+  "kind": "etc",
+  "need": [],
+  "utt": "가스 냄새가 나는 것 같아",
+  "sim_leel": 0.08,
+  "sim_train": 0.19,
+  "near": "가스 요금 얼마 나올 것 같아",
+  "cat": "etc"
+ },
+ {
+  "no": "128",
+  "kind": "etc",
+  "need": [],
+  "utt": "집에 물이 새",
+  "sim_leel": 0.08,
+  "sim_train": 0.1,
+  "near": "우리집 에너지 어때?",
+  "cat": "etc"
+ },
+ {
+  "no": "129",
+  "kind": "etc",
+  "need": [],
+  "utt": "비상벨 어떻게 눌러",
+  "sim_leel": 0.14,
+  "sim_train": 0.25,
+  "near": "어떻게 써",
+  "cat": "etc"
+ },
+ {
+  "no": "130",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "거실 불 쫌 켜죠",
+  "sim_leel": 0.11,
+  "sim_train": 0.33,
+  "near": "거실 불 켜",
+  "cat": "ctrl"
+ },
+ {
+  "no": "131",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "보일라 틀어",
+  "sim_leel": 0.11,
+  "sim_train": 0.2,
+  "near": "락 틀어",
+  "cat": "ctrl"
+ },
+ {
+  "no": "132",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "환기좀시켜",
+  "sim_leel": 0.14,
+  "sim_train": 0.33,
+  "near": "환기 좀 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "133",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "커틴 닫아",
+  "sim_leel": 0.1,
+  "sim_train": 0.2,
+  "near": "커튼 닫아",
+  "cat": "ctrl"
+ },
+ {
+  "no": "134",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "방불꺼",
+  "sim_leel": 0.14,
+  "sim_train": 0.5,
+  "near": "주방 불 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "135",
+  "kind": "ctrl",
+  "need": [
+   "가스",
+   "밸브"
+  ],
+  "utt": "가쓰 잠가",
+  "sim_leel": 0.0,
+  "sim_train": 0.2,
+  "near": "문 잠가줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "136",
+  "kind": "ctrl",
+  "need": [
+   "도어락",
+   "현관",
+   "문"
+  ],
+  "utt": "문 잠궈",
+  "sim_leel": 0.0,
+  "sim_train": 0.25,
+  "near": "문 잠가줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "137",
+  "kind": "ctrl",
+  "need": [
+   "엘리베이터"
+  ],
+  "utt": "엘레베이타 불러",
+  "sim_leel": 0.13,
+  "sim_train": 0.5,
+  "near": "엘레베이터 불러",
+  "cat": "ctrl"
+ },
+ {
+  "no": "138",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "안방 따뜻하게 해 줘 좀 추워",
+  "sim_leel": 0.12,
+  "sim_train": 0.45,
+  "near": "안방 따뜻하게 좀",
+  "cat": "ctrl"
+ },
+ {
+  "no": "139",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "거실이 너무 덥다 시원하게 해 줘",
+  "sim_leel": 0.18,
+  "sim_train": 0.29,
+  "near": "거실 시원하게 좀",
+  "cat": "ctrl"
+ },
+ {
+  "no": "140",
+  "kind": "ctrl",
+  "need": [
+   "환기",
+   "환풍",
+   "전열교환기"
+  ],
+  "utt": "집 안 공기가 답답해 환기 좀",
+  "sim_leel": 0.33,
+  "sim_train": 0.31,
+  "near": "공기가 답답하네",
+  "cat": "ctrl"
+ },
+ {
+  "no": "141",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "서재가 너무 어두워 불 좀",
+  "sim_leel": 0.07,
+  "sim_train": 0.22,
+  "near": "어두워",
+  "cat": "ctrl"
+ },
+ {
+  "no": "142",
+  "kind": "ctrl",
+  "need": [
+   "커튼",
+   "블라인드"
+  ],
+  "utt": "안방에 햇빛이 너무 들어와 커튼 좀",
+  "sim_leel": 0.06,
+  "sim_train": 0.16,
+  "near": "안방에 전동커튼 열어줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "143",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "발이 시려 바닥 난방 좀 올려 줘",
+  "sim_leel": 0.45,
+  "sim_train": 0.42,
+  "near": "난방 좀 올려줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "144",
+  "kind": "ctrl",
+  "need": [
+   "에어컨",
+   "냉방"
+  ],
+  "utt": "잘 때 에어컨 27도로 3시간만 틀어 줘",
+  "sim_leel": 0.18,
+  "sim_train": 0.3,
+  "near": "주방 에어컨 27도로 맞춰줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "145",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "영화 볼 거니까 거실 조명 어둡게",
+  "sim_leel": 0.13,
+  "sim_train": 0.21,
+  "near": "거실 조명 켜줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "146",
+  "kind": "ctrl",
+  "need": [
+   "난방",
+   "보일러"
+  ],
+  "utt": "출근하니까 난방 외출로 해 놓고 가스 잠가 줘",
+  "sim_leel": 0.11,
+  "sim_train": 0.24,
+  "near": "가스 잠가줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "147",
+  "kind": "ctrl",
+  "need": [
+   "조명",
+   "불",
+   "등"
+  ],
+  "utt": "아이 재울 거야 아이방 불 꺼 줘",
+  "sim_leel": 0.07,
+  "sim_train": 0.5,
+  "near": "아이방 불 꺼줘",
+  "cat": "ctrl"
+ },
+ {
+  "no": "148",
+  "kind": "info",
+  "need": [],
+  "utt": "이번 주 날씨 우산 챙겨야 돼?",
+  "sim_leel": 0.31,
+  "sim_train": 0.4,
+  "near": "이번주 날씨",
+  "cat": "info"
+ },
+ {
+  "no": "149",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 미세먼지 때문에 창문 열어도 돼?",
+  "sim_leel": 0.24,
+  "sim_train": 0.36,
+  "near": "창문 열어도 돼?",
+  "cat": "info"
+ },
+ {
+  "no": "150",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 퇴근길 교통 어때",
+  "sim_leel": 0.18,
+  "sim_train": 0.45,
+  "near": "퇴근길 교통상황 어때",
+  "cat": "info"
+ },
+ {
+  "no": "151",
+  "kind": "info",
+  "need": [],
+  "utt": "요즘 기름값 많이 올랐어?",
+  "sim_leel": 0.15,
+  "sim_train": 0.29,
+  "near": "요즘 기름값이 내려갔나",
+  "cat": "info"
+ },
+ {
+  "no": "152",
+  "kind": "info",
+  "need": [],
+  "utt": "오늘 증시 마감 어땠어",
+  "sim_leel": 0.1,
+  "sim_train": 0.3,
+  "near": "오늘 증시 어때?",
+  "cat": "info"
+ },
+ {
+  "no": "153",
+  "kind": "state",
+  "need": [],
+  "utt": "난방 몇 시간째 돌아가고 있어?",
+  "sim_leel": 0.14,
+  "sim_train": 0.42,
+  "near": "다 돌아가고 있어?",
+  "cat": "state"
+ },
+ {
+  "no": "154",
+  "kind": "state",
+  "need": [],
+  "utt": "오늘 하루 전기 얼마나 썼어",
+  "sim_leel": 0.14,
+  "sim_train": 0.2,
+  "near": "오늘 하루 즐기고 있니",
+  "cat": "state"
+ },
+ {
+  "no": "155",
+  "kind": "state",
+  "need": [],
+  "utt": "지금 켜져 있는 기기 뭐뭐 있어?",
+  "sim_leel": 0.21,
+  "sim_train": 0.31,
+  "near": "지금 불 켜져있어?",
+  "cat": "state"
+ },
+ {
+  "no": "156",
+  "kind": "unsup",
+  "need": [],
+  "utt": "선풍기 회전시켜 줘",
+  "sim_leel": 0.09,
+  "sim_train": 0.22,
+  "near": "환풍기 켜줘",
+  "cat": "unsup"
+ }
+]

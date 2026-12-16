@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>T527 LLM 실험 보고서</title>
-<meta name="claude:search" content="Allwinner T527 NPU에 한국어 소형 LLM을 올린 실험 보고서입니다. 실험 설계, 모델 선정, 19개 실험의 가설·방법·결과·논의·결정, 종합 결과와 한계를 담았습니다. 맨 위에 구성별 문장당 시간 막대와 진행 단계가 있고, 아래는 표가 많은 긴 문서입니다. 연구 보고서, 실험 노트, 엔지니어링 리포트.">
+<meta name="claude:search" content="Allwinner T527 NPU에 한국어 소형 LLM을 올린 실험 보고서입니다. 실험 설계, 모델 선정, 26개 실험의 왜·어떻게·결과·논의·결정, 일반상식 망각 검증, 예상 질문과 답(부록 D), 종합 결과와 한계를 담았습니다. 맨 위에 구성별 문장당 시간 막대와 진행 단계가 있고, 아래는 표가 많은 긴 문서입니다. 연구 보고서, 실험 노트, 엔지니어링 리포트.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -58,9 +58,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 @media(max-width:600px){table{font-size:13px}}
 </style></head><body>
 <header class="band"><div class="w">
-<p class="meta">실험 보고서 · 2026-07-15 ~ 2026-12-15 · T527 데브킷 실측</p>
+<p class="meta">실험 보고서 · 2026-07-15 ~ 2026-12-16 · T527 데브킷 실측</p>
 <h1>T527 NPU에서 한국어 LLM이 문장당 2.98초에 답한다: 0.5B 모델을 월패드 데이터로 미세조정한 구성</h1>
-<p class="lede">모델 전체를 NB 하나로 만드는 방식은 오차가 쌓여 실패했습니다. 층 단위 분할, 부분 int16, 다토큰 일괄 처리와 추측 검증, 그리고 작은 모델 SFT까지 열아홉 번의 실험 끝에 나온 결론입니다.</p>
+<p class="lede">모델 전체를 NB 하나로 만드는 방식은 오차가 쌓여 실패했습니다. 층 단위 분할, 부분 int16, 다토큰 일괄 처리와 추측 검증, 그리고 작은 모델 SFT까지 이어진 결론입니다. 12월 16일 검증에서 SFT가 일반상식을 87%에서 30%로 잃은 문제가 드러나, 상식 리플레이로 78%까지 되돌리는 중입니다(E24~E26).</p>
 </div></header>
 <section class="band hero"><div class="w">
 <h2>르엘 220문장, 보드 실측 문장당 시간</h2>
@@ -69,13 +69,13 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
 </div></section>
 <section class="band" style="padding-bottom:8px"><div class="w">
-<ol class="steps"><li><b>7/15</b><span class="sn">조사·계획</span><span class="sd">공개 사례 0건, 검증 사다리</span></li><li><b>7/16</b><span class="sn">SmolLM2</span><span class="sd">Acuity 축 버그 → FP32 32/32</span></li><li><b>7/20–8/11</b><span class="sn">Qwen2.5 통 NB</span><span class="sd">INT8 전용 확인, 오차 누적으로 한계</span></li><li><b>12/11</b><span class="sn">Qwen3.5 → Kanana</span><span class="sd">층 단위 분할 + host fp32</span></li><li><b>12/12–14</b><span class="sn">Kanana 보드</span><span class="sd">MLP int16, 4토큰 + 추측 검증</span></li><li><b>12/14</b><span class="sn">HCX 0.5B + SFT</span><span class="sd">문장당 2.98초, TF 99.3%</span></li></ol>
+<ol class="steps"><li><b>7/15</b><span class="sn">조사·계획</span><span class="sd">공개 사례 0건, 검증 사다리</span></li><li><b>7/16</b><span class="sn">SmolLM2</span><span class="sd">Acuity 축 버그 → FP32 32/32</span></li><li><b>7/20–8/11</b><span class="sn">Qwen2.5 통 NB</span><span class="sd">INT8 전용 확인, 오차 누적으로 한계</span></li><li><b>12/11</b><span class="sn">Qwen3.5 → Kanana</span><span class="sd">층 단위 분할 + host fp32</span></li><li><b>12/12–14</b><span class="sn">Kanana 보드</span><span class="sd">MLP int16, 4토큰 + 추측 검증</span></li><li><b>12/14</b><span class="sn">HCX 0.5B + SFT</span><span class="sd">문장당 2.98초, TF 99.3%</span></li><li><b>12/15</b><span class="sn">검증·앱</span><span class="sd">held-out 87%, 자유 생성 194/220, 대화 앱</span></li><li><b>12/16</b><span class="sn">일반상식</span><span class="sd">망각 87→30%, 리플레이 v6 78%</span></li></ol>
 </div></section>
-<div class="band" style="padding-block:0"><div class="w"><nav class="scroll" aria-label="섹션"><a href="#_1">초록</a><a href="#1">서론</a><a href="#2">실험 환경과 공통 방법</a><a href="#3">모델 선정</a><a href="#4">실험</a><a href="#5-220">종합 결과 (보드 실측, 르엘 220)</a><a href="#6">종합 논의</a><a href="#7">결론</a><a href="#8">향후 과제와 결정 필요 사항</a><a href="#a">부록 A. 실패하거나 기각된 실험</a><a href="#b">부록 B. 자료 위치</a><a href="#c">부록 C. 참고한 보고서 작성 지침</a></nav></div></div>
+<div class="band" style="padding-block:0"><div class="w"><nav class="scroll" aria-label="섹션"><a href="#_1">초록</a><a href="#1">서론</a><a href="#2">실험 환경과 공통 방법</a><a href="#3">모델 선정</a><a href="#4">실험</a><a href="#5-220">종합 결과 (보드 실측, 르엘 220)</a><a href="#6">종합 논의</a><a href="#7">결론</a><a href="#8">향후 과제와 결정 필요 사항</a><a href="#a">부록 A. 실패하거나 기각된 실험</a><a href="#b">부록 B. 자료 위치</a><a href="#c">부록 C. 참고한 보고서 작성 지침</a><a href="#d">부록 D. 예상 질문과 답 (왜 이렇게 했나)</a></nav></div></div>
 <main class="band" style="padding-top:8px"><div class="w"><article>
 <h2 id="_1">초록</h2>
 <p><strong>목표와 결과</strong>
-- Vivante VIP9000-NanoSI-Plus NPU(약 2 TOPS, INT8 전용)가 달린 T527에서 한국어 LLM을 월패드 음성 비서 용도로 돌리는 것이 목표였습니다.
+- Vivante VIP9000-NanoSI-Plus NPU(약 2 TOPS, 8비트 정수 기본)가 달린 T527에서 한국어 LLM을 월패드 음성 비서 용도로 돌리는 것이 목표였습니다.
 - 최종 구성은 <strong>HyperCLOVA X SEED 0.5B를 월패드 응답으로 미세조정(SFT)한 모델</strong>입니다.
   - 층마다 어텐션 NB(uint8)와 MLP NB(int16)로 나눠 만들었습니다(NB 48개, 0.59GB).
   - 4토큰 일괄 처리와 추측 검증을 씁니다.
@@ -122,7 +122,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <tbody>
 <tr>
 <td>NPU 연산 정밀도</td>
-<td><strong>INT8 하드웨어 전용</strong>. int16은 되지만 느리고, FP 계열은 소프트웨어 에뮬레이션(7초/토큰)</td>
+<td><strong>8비트 정수(uint8/int8)가 기본 속도</strong>. int16은 되지만 3~5배 느림(HCX 한 층: ATT 3.1→16.6ms, MLP 2.8→9.7ms). bf16은 export 실패, FP32는 소프트웨어 에뮬레이션(7.28초/토큰)</td>
 <td>E4</td>
 </tr>
 <tr>
@@ -403,7 +403,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <li><strong>추가 결과</strong>:</li>
 <li>qbf16은 NB export에서 <code>Fatal 64768</code>로 실패했습니다.</li>
 <li>FP32 NB는 7.28초/토큰으로, 소프트웨어 에뮬레이션이었습니다.</li>
-<li>→ <strong>NPU는 INT8 하드웨어 전용</strong>입니다.</li>
+<li>→ <strong>NPU의 빠른 경로는 8비트 정수</strong>입니다. int16은 느리지만 되고, 부동소수점은 사실상 쓸 수 없습니다.</li>
 <li><strong>결정</strong>: 이후 선택지는 uint8과 int16뿐입니다(제약 1.4로 확정).</li>
 </ul>
 <h4 id="e5-int16">E5. int16 보드 검증과 포화 대응</h4>
@@ -954,6 +954,648 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <li>초안 수락률이 높은 이유는 SFT로 답 형식이 일정해졌기 때문입니다. SFT와 추측 검증이 서로를 돕습니다.</li>
 <li>calib 창 확대의 효과만 따로 떼어 측정하지는 않았습니다(통제 실험 없음).</li>
 </ul>
+<h3 id="phase-f-m6m7-1215-1216">Phase F: 검증과 일반화 (M6·M7, 12/15 ~ 12/16)</h3>
+<h4 id="e20-qwen25-05b-sft">E20. Qwen2.5-0.5B SFT (같은 데이터)와 보드 이식</h4>
+<ul>
+<li><strong>왜 했나</strong>:
+  1. HCX의 결과가 HCX라서 나온 것인지, 데이터 덕인지 가르기 위해서입니다.
+  2. HCX 라이선스(이름 표기, MAU 조건)가 걸리면 Apache-2.0인 Qwen2.5가 대안이 됩니다.</li>
+<li><strong>방법</strong>:</li>
+<li>E18 v4 데이터를 그대로 썼고 학습 설정도 같습니다(<code>SFT_SRC</code>, <code>SFT_END="&lt;|im_end|&gt;"</code>).</li>
+<li>보드 이식은 E19와 같은 스크립트입니다.</li>
+<li>다만 Qwen2.5 어텐션은 uint8에서 TF 63%라 <strong>ATT도 int16</strong>으로 했습니다(<code>ATT16="00..23"</code>). 원본 기준 63%에서 86.5%로 올랐습니다.</li>
+<li><strong>결과 (르엘 220)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>TF</th>
+<th>전부 맞은 문장</th>
+<th>PC와 같은 답</th>
+<th>문장당(보드)</th>
+<th>전체 TPS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HCX SFT v4 · 보드</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>99.3%</td>
+<td>199</td>
+<td>194/220</td>
+<td>2.98초</td>
+<td>5.04</td>
+</tr>
+<tr>
+<td>Qwen2.5 SFT v4 · PC</td>
+<td>92%</td>
+<td>95%</td>
+<td>91%</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Qwen2.5 SFT v4 · 보드</td>
+<td>90%</td>
+<td>92%</td>
+<td>91%</td>
+<td>97.3%</td>
+<td>135</td>
+<td>134/220</td>
+<td>3.65초</td>
+<td>5.33</td>
+</tr>
+<tr>
+<td>Qwen2.5 원본 + 시스템 프롬프트 · 보드</td>
+<td>30%(PC)</td>
+<td>10%(PC)</td>
+<td>17%(PC)</td>
+<td>86.5%</td>
+<td>0</td>
+<td>0/220</td>
+<td>11.42초</td>
+<td>5.24</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>같은 데이터로 Qwen2.5도 비슷한 규칙 점수가 나왔습니다. 성능의 주인은 모델보다 <strong>데이터</strong>입니다.</li>
+<li>다만 보드 충실도는 HCX가 높습니다(194 대 134).</li>
+<li>"로봇청소기" 같은 미지원 기기에 거짓으로 "처리했다"고 답하는 경우가 Qwen에서 더 많았습니다(held-out 미지원 거짓처리 10/12, E21).</li>
+<li><strong>결정</strong>: 기본은 HCX를 유지하고, Qwen2.5는 라이선스 대안으로 남깁니다.</li>
+</ul>
+<h4 id="e21-held-out-156">E21. held-out 156 — 르엘이 개발셋이 된 문제</h4>
+<ul>
+<li><strong>왜 했나</strong>: E13~E19에서 양자화 구성과 SFT 버전을 르엘 점수를 보고 골랐습니다. 그러면 르엘은 더 이상 시험셋이 아니라 개발셋이고, 점수가 낙관적으로 나옵니다. 처음 보는 문장에서도 되는지 확인해야 했습니다.</li>
+<li><strong>방법</strong>:</li>
+<li>월패드 발화 156개를 새로 썼습니다(<code>M6_candidates/work/heldout/rows.json</code>). 구성은 제어 75, 정보 39, 상태 13, 미지원 12, 기타 17입니다.</li>
+<li>르엘·SFT 학습·NLU 학습 문장과 글자쌍 유사도가 0.6 미만인 것만 남겼고, 문장마다 <code>sim_leel</code>, <code>sim_train</code>을 기록했습니다.</li>
+<li>채점(<code>heldout_score.py</code>)은 르엘보다 엄격합니다.<ul>
+<li>제어 문장: 처리형 답 + 기기 이름 유지 + 발화 숫자 유지를 모두 맞아야 합니다.</li>
+<li>정보·상태 문장: 발화에 없는 숫자를 지어내면 오답입니다.</li>
+</ul>
+</li>
+<li><strong>결과 (PC FP32)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>전체</th>
+<th>제어</th>
+<th>정보</th>
+<th>상태</th>
+<th>미지원 거절 (거짓처리)</th>
+<th>위급 안내</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana-2-o + 시스템 프롬프트 v2 (교사)</td>
+<td>122 (78%)</td>
+<td>54/75</td>
+<td>37/39</td>
+<td>9/13</td>
+<td>6/12 (3)</td>
+<td>3/5</td>
+</tr>
+<tr>
+<td>HCX 원본 + 시스템 프롬프트 v2</td>
+<td>14 (9%)</td>
+<td>7/75</td>
+<td>2/39</td>
+<td>0/13</td>
+<td>1/12 (7)</td>
+<td>1/5</td>
+</tr>
+<tr>
+<td><strong>HCX SFT v4</strong></td>
+<td><strong>135 (87%)</strong></td>
+<td>62/75</td>
+<td>39/39</td>
+<td>13/13</td>
+<td>4/12 (5)</td>
+<td>1/5</td>
+</tr>
+<tr>
+<td>Qwen2.5 SFT v4</td>
+<td>119 (76%)</td>
+<td>50/75</td>
+<td>39/39</td>
+<td>12/13</td>
+<td>1/12 (10)</td>
+<td>1/5</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>르엘 밖에서도 SFT 효과가 유지됐습니다. 학생(HCX SFT)이 교사(Kanana) 점수를 넘는 것은 필터로 교사의 오답을 버렸기 때문으로 봅니다.</li>
+<li>약점도 확인됐습니다. 미지원 기기를 거짓으로 처리하고(5/12), 위급 상황 안내가 부족합니다(1/5).</li>
+<li>채점 규칙이 SFT 필터와 같은 계열이라 SFT 모델에 유리할 수 있습니다(6.2).</li>
+<li><strong>한계</strong>: held-out은 PC에서만 측정했고 보드 측정은 하지 않았습니다.</li>
+</ul>
+<h4 id="e22">E22. 보드 충실도 지표 재검증</h4>
+<ul>
+<li><strong>왜 했나</strong>:</li>
+<li>TF는 정답 토큰을 넣어 주면서 재므로, 한 번 어긋난 뒤 오차가 쌓이는 효과를 보지 못합니다.</li>
+<li>추측 검증은 원리상 결과가 바뀌지 않아야 하는데(무손실), 실제로 그런지 확인한 적이 없었습니다.</li>
+<li><strong>방법</strong>: 같은 220문장을 보드에서 자유 생성해 PC FP32 답과 토큰 단위로 비교했습니다(완전일치, 공통 앞부분 비율, 처음 갈라진 위치). 추측 검증을 끈 실행(<code>out_nospec</code>)과도 비교했습니다.</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>TF</th>
+<th>자유 생성 완전일치</th>
+<th>공통 앞부분</th>
+<th>갈라지는 위치(중앙값)</th>
+<th>추측 켬 = 끔</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HCX SFT v4</td>
+<td>99.3%</td>
+<td>194/220 (88.2%)</td>
+<td>93.9%</td>
+<td>8토큰째</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Qwen2.5 SFT v4</td>
+<td>97.3%</td>
+<td>134/220 (60.9%)</td>
+<td>72.8%</td>
+<td>5토큰째</td>
+<td>219/220</td>
+</tr>
+<tr>
+<td>Qwen2.5 원본</td>
+<td>86.5%</td>
+<td>0/220</td>
+<td>17.3%</td>
+<td>—</td>
+<td>210/220</td>
+</tr>
+<tr>
+<td>HCX 원본</td>
+<td>92.9%</td>
+<td>(자유 생성 미측정) 끝까지 맞은 TF 문장 15/220</td>
+<td>—</td>
+<td>첫 오답 평균 13.8토큰째</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>TF 1~2%p 차이가 자유 생성에서는 완전일치 27%p 차이로 커집니다. <strong>보드 품질은 TF가 아니라 자유 생성 일치로 판단해야 합니다.</strong></li>
+<li>추측 검증은 정확히 무손실은 아닙니다. 4행 일괄 NB와 1행 처리의 수치 차이 때문입니다(Qwen2.5 SFT 1/220, 원본 10/220).</li>
+<li>규칙 점수로 보면 보드와 PC의 차이는 작습니다. HCX는 문장 4개의 판정이 서로 뒤집혀 합계가 같았습니다. Qwen2.5 SFT는 정보 92%에서 90%로, 제어 95%에서 92%로 내려갔습니다.</li>
+<li>의미가 뒤집힌 예도 있습니다. PC "커튼 … 처리했습니다" → 보드 "확인할 수 없습니다".</li>
+<li><strong>HCX 원본 TF가 SFT보다 낮은 이유 (추정)</strong>:</li>
+<li>답이 4배 깁니다(평균 약 57토큰 대 15토큰). 64토큰에서 잘리는 경우도 많습니다.</li>
+<li>1등 후보와 2등 후보의 차이가 작아 양자화 오차에 순위가 쉽게 뒤집힙니다.</li>
+</ul>
+<h4 id="e23-m7">E23. 시험용 대화 앱 (M7)</h4>
+<ul>
+<li><strong>왜 했나</strong>:
+  1. 사용자가 정해진 220문장 말고 아무 말이나 해 보며 체감해야 했습니다.
+  2. int16 NB가 일반 앱 프로세스 안에서도 로드되고 돌아가는지 확인해야 했습니다. 월패드 서비스로 통합하기 전 단계입니다.</li>
+<li><strong>방법</strong>:</li>
+<li>보드 실행기의 대화 모드를 APK 안에 넣어 자식 프로세스로 실행합니다. 토크나이저는 자바로 다시 구현했고 HF와 599/599 일치를 확인했습니다.</li>
+<li>모델 6개(HCX SFT/원본, Qwen2.5 SFT/원본, Kanana 시스템 프롬프트 v2/없음)를 고를 수 있습니다.</li>
+<li>답마다 <strong>TTFT·TPS·총 시간</strong>이 나옵니다.<ul>
+<li>TTFT = 첫 토큰까지 걸린 시간(토크나이저 포함)</li>
+<li>TPS = (답 토큰 − 1) ÷ (총 시간 − TTFT)</li>
+</ul>
+</li>
+<li><strong>결과</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>TTFT</th>
+<th>TPS</th>
+<th>총 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HCX SFT</td>
+<td>0.8~1.4초</td>
+<td>6.4~8.7</td>
+<td>1.9~3.6초</td>
+</tr>
+<tr>
+<td>HCX 원본</td>
+<td>0.6~0.9초</td>
+<td>4.1~6.8</td>
+<td>2.3~10.8초</td>
+</tr>
+<tr>
+<td>Qwen2.5 원본</td>
+<td>0.6~0.8초</td>
+<td>4.6~6.0</td>
+<td>11~14초 (긴 거절)</td>
+</tr>
+<tr>
+<td>Kanana 원본</td>
+<td>2.2~3.6초</td>
+<td>1.4~1.7</td>
+<td>11~44초</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>모든 NB가 앱 안에서 정상 동작했습니다. Kanana 1.49GB 로드는 18초입니다.</li>
+<li><strong>알게 된 것</strong>:</li>
+<li><strong>NPU는 한 프로세스만 쓸 수 있습니다.</strong> 앱이 모델을 잡은 상태에서 adb로 다른 측정을 돌리면 앱 실행기가 종료 코드 139로 죽습니다(메모리 경합).</li>
+<li><strong>Kanana가 느린 이유는 메모리 대역폭입니다.</strong> 통과당 시간이 NB 크기에 비례합니다. HCX는 0.59GB에 246ms, Kanana는 1.49GB에 694ms로, 약 2.1~2.4GB/s입니다.</li>
+<li>Kanana 시스템 프롬프트 112토큰은 미리 계산해 두므로 TTFT의 원인이 아닙니다. 4~5번 통과 × 0.7초가 TTFT입니다.</li>
+<li>한글 입력: 보드의 awbms가 화이트리스트에 없는 IME 바인딩을 막습니다. Gboard(Google 서명, <code>com.google</code> 접두어)는 허용됩니다.</li>
+</ul>
+<h4 id="e24">E24. 일반상식 망각 측정</h4>
+<ul>
+<li><strong>왜 했나</strong>:</li>
+<li>월패드 문장만으로 SFT하면 원래 능력(상식, 잡담)을 잃는 망각이 생길 수 있습니다. 르엘·held-out은 둘 다 월패드 분포라 이를 잴 수 없습니다.</li>
+<li>사용자는 르엘 시나리오와 일반상식이 둘 다 되기를 원했습니다.</li>
+<li><strong>방법</strong>:</li>
+<li>일반상식 97문항을 직접 작성했습니다(<code>M6_candidates/work/gk/gk_eval.json</code>).<ul>
+<li>구성: 역사 15, 지리 14, 과학 14, 계산 10, 언어 8, 생활 12, 퀴즈 14, 잡담 10.</li>
+<li>문항마다 정답 키워드가 있습니다.</li>
+<li>르엘·학습 문장과의 최대 자카드는 르엘 0.27, 학습 0.71("안녕? 오늘 기분 어때?" 한 문항)이고, 나머지는 0.46 이하입니다.</li>
+</ul>
+</li>
+<li>생성은 각 모델의 실제 사용 형식으로 했습니다(<code>gen_rows.py</code>, greedy, 최대 96토큰).</li>
+<li>채점(<code>gk_score.py</code>):<ul>
+<li>상식 87문항: 키워드 포함 여부</li>
+<li>잡담 10문항: 거부하지 않고 잘리지 않으면 정답</li>
+</ul>
+</li>
+<li><strong>결과 (PC)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>모델</th>
+<th>상식 87</th>
+<th>"확인할 수 없다" 거부</th>
+<th>평균 길이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kanana-2-o 원본 (시스템 프롬프트 없음)</td>
+<td><strong>84 (97%)</strong></td>
+<td>0</td>
+<td>151자</td>
+</tr>
+<tr>
+<td>HCX 원본</td>
+<td>76 (87%)</td>
+<td>0</td>
+<td>159자</td>
+</tr>
+<tr>
+<td>Kanana-2-o + 시스템 프롬프트 v2 (SFT 교사)</td>
+<td>39 (45%)</td>
+<td>41</td>
+<td>38자</td>
+</tr>
+<tr>
+<td><strong>HCX SFT v4 (현재 보드 최선)</strong></td>
+<td><strong>26 (30%)</strong></td>
+<td>52</td>
+<td>40자</td>
+</tr>
+<tr>
+<td>Qwen2.5 SFT v4</td>
+<td>12 (14%)</td>
+<td>73</td>
+<td>41자</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>원인</strong>:</li>
+<li>SFT 데이터 3,477개가 전부 월패드 문장이고, 상식에 답하는 예가 0개입니다.</li>
+<li>교사부터 시스템 프롬프트의 "조회가 필요한 정보는 확인할 수 없다"가 상식까지 막습니다(97%에서 45%로).</li>
+<li>산수도 망가졌습니다("3 더하기 5" → "3 더하기 7는?"). 숫자 템플릿 1,200개가 원인으로 보입니다(미확인).</li>
+<li><strong>논의</strong>: 르엘·held-out 점수는 정답이 새어 들어가 부풀려진 것은 아닙니다(근접 중복 제거). 하지만 <strong>월패드 밖 질문에 대한 일반화를 전혀 재지 않아</strong> 실제 사용성을 과대평가했습니다.</li>
+</ul>
+<h4 id="e25-sft-v5">E25. SFT v5 — 일반 질문 리플레이 (자기 증류)</h4>
+<ul>
+<li><strong>왜 이렇게 했나</strong>:</li>
+<li>망각을 막는 표준 방법은 원래 분포의 데이터를 섞는 리플레이입니다.</li>
+<li>답을 <strong>HCX 원본 자신</strong>에게서 받은 이유(자기 증류): 원본이 이미 아는 것만 다시 확인시키므로 새 사실을 지어내도록 학습시키지 않습니다. 또 원본 점수(87%)가 상한이자 목표가 됩니다.</li>
+<li>길게 늘어지는 원본 말투는 앞 두 문장으로 잘라서 월패드 말투(짧게)에 맞췄습니다.</li>
+<li><strong>데이터</strong>:</li>
+<li>질문은 KULLM-v2(Apache-2.0)에서 골랐습니다. 조건은 입력 없는 한국어 질문형, 8~50자, 일반상식·르엘·held-out과 자카드 0.4 미만입니다. 219개 중 164개를 썼습니다.</li>
+<li>2배로 반복해 v4 데이터에 섞었습니다. 학습 설정은 v4와 같습니다.</li>
+<li><strong>결과 (PC)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>HCX 0.5B</th>
+<th>상식 87</th>
+<th>거부</th>
+<th>held-out 156</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT v4</td>
+<td>26 (30%)</td>
+<td>52</td>
+<td>135 (87%)</td>
+</tr>
+<tr>
+<td><strong>SFT v5</strong></td>
+<td><strong>59 (68%)</strong></td>
+<td>9</td>
+<td>133 (85%)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li>상식은 크게 회복됐고, 월패드 성능은 2문장 줄었습니다.</li>
+<li>남은 문제:<ul>
+<li>"대한민국의 수도는?"을 여전히 포괄 거부합니다.</li>
+<li>산수 붕괴가 남아 있습니다.</li>
+<li>미지원 기기 거절이 4/12에서 2/12로 줄었습니다.</li>
+<li>사실 오류가 있습니다("이순신 … 완도 출신"). 0.5B 원본 지식의 한계입니다.</li>
+</ul>
+</li>
+</ul>
+<h4 id="e26-sft-v6-1216">E26. SFT v6 (12/16)</h4>
+<ul>
+<li><strong>변경 (v5 대비)</strong>: 각 변경은 v5에서 남은 문제 하나를 겨냥합니다. 효과를 하나씩 분리하는 통제 실험은 아닙니다.</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>변경</th>
+<th>겨냥한 문제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>월패드 답 중 포괄 거부문("현재 시각과 날씨, 뉴스, 주가…") 148개 제거</td>
+<td>수도 같은 상식까지 막는 거부</td>
+</tr>
+<tr>
+<td>숫자 템플릿 1,200 → 300</td>
+<td>산수 붕괴</td>
+</tr>
+<tr>
+<td>코드로 계산한 산수 문답 150개 추가 (평가 문항 숫자 조합 제외)</td>
+<td>산수 붕괴</td>
+</tr>
+<tr>
+<td>리플레이 164 → 733</td>
+<td>상식 회복</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>결과 (PC)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>HCX 0.5B</th>
+<th>상식 87</th>
+<th>거부</th>
+<th>held-out 156</th>
+<th>제어 OK</th>
+<th>미지원 거절 (거짓처리)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT v4</td>
+<td>26 (30%)</td>
+<td>52</td>
+<td><strong>135 (87%)</strong></td>
+<td>62/75</td>
+<td>4/12 (5)</td>
+</tr>
+<tr>
+<td>SFT v5</td>
+<td>59 (68%)</td>
+<td>9</td>
+<td>133 (85%)</td>
+<td>63/75</td>
+<td>2/12 (8)</td>
+</tr>
+<tr>
+<td><strong>SFT v6</strong></td>
+<td><strong>68 (78%)</strong></td>
+<td>3</td>
+<td>129 (83%)</td>
+<td>58/75</td>
+<td>3/12 (7)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>논의</strong>:</li>
+<li><strong>포괄 거부문을 지우니 상식 거부가 사라졌습니다.</strong> "대한민국의 수도는?" → "서울입니다", "일본의 수도는?" → "도쿄입니다"로 답합니다.</li>
+<li>반대로 월패드 제어 정답이 63/75에서 58/75로 줄었습니다. 상식과 월패드 사이에 맞바꿈(trade-off)이 있습니다.</li>
+<li><strong>산수가 오히려 나빠졌습니다.</strong> "3 더하기 5는?" → "3 더하기"(3토큰 후 끝)입니다.<ul>
+<li>정답 형식("6 더하기 19 하면 25입니다")이 질문의 숫자를 다시 베끼도록 요구했는데, 0.5B는 숫자 복사에 약합니다(E18과 같은 원인으로 추정).</li>
+<li>그래서 형식을 "답은 25입니다."로 바꾼 v6b를 진행했습니다.</li>
+</ul>
+</li>
+<li>잡담은 여전히 거부합니다. "안녕? 오늘 기분 어때?" → "확인할 수 없습니다", "배고프다 뭐 먹지?" → 거부.</li>
+<li><strong>v6b (산수 정답 형식만 "답은 N입니다."로 변경)</strong>:</li>
+<li>상식 68 (78%)로 같습니다. held-out 130 (83%), 제어 59/75입니다.</li>
+<li>형식은 고쳐졌지만 <strong>값이 틀립니다.</strong> "3 더하기 5" → "답은 10", "15 빼기 7" → "답은 10", "12 곱하기 3" → "답은 72"입니다.</li>
+<li>150개 예시로는 계산을 배우지 못하고 숫자 하나를 찍습니다. 원본은 산수 6/10을 맞혔습니다.</li>
+<li><strong>결론</strong>: 산수는 SFT로 고칠 대상이 아닙니다. 원본 능력을 보존하는 쪽(산수 문항도 원본 답으로 리플레이)이나 호스트 계산이 맞습니다(추정, 미검증).</li>
+<li><strong>v7 (원본 HCX의 맞는 산수 답 74개 + 잡담 30개를 원본 답으로 리플레이)</strong>:</li>
+<li>상식 65 (75%), 잡담 9/10, held-out 125 (80%), 제어 55/75입니다.</li>
+<li>잡담은 좋아졌습니다. "배고프다 뭐 먹지?" → "어떤 음식을 드시고 싶으신가요?"</li>
+<li>산수는 여전히 깨집니다. "12 곱하기 3" → "12 곱하기Intialized은…"으로 E18의 깨진 토큰이 다시 나옵니다.</li>
+<li>숫자 복사 약점이 산수까지 망가뜨리는 것으로 봅니다(추정).</li>
+<li>v6b보다 전체 점수가 낮아 기각합니다.</li>
+<li><strong>v6c (v6b 데이터, lr 5e-6, 3 epoch)</strong>: 상식 69 (79%), held-out 127 (81%). v6b와 차이가 잡음 수준이라 lr은 주요 변수가 아닙니다.</li>
+<li><strong>v6d (v6b + 월패드 데이터 2배 가중)</strong>: 상식 65 (75%), held-out <strong>132 (85%)</strong>, 제어 <strong>65/75</strong>(v4는 62)입니다.</li>
+<li>상태 질문은 10/13으로 v4의 13보다 낮습니다.</li>
+<li><strong>시드 분산 확인 (v6d를 시드 0과 1로 학습)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>v6d</th>
+<th>상식 87</th>
+<th>held-out 156</th>
+<th>제어 75</th>
+<th>상태 13</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>시드 0</td>
+<td>65</td>
+<td>132</td>
+<td>65</td>
+<td>10</td>
+</tr>
+<tr>
+<td>시드 1</td>
+<td>68</td>
+<td>130</td>
+<td>60</td>
+<td>11</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>학습 무작위성만으로 상식 ±3, held-out ±2, 제어 ±5가 움직입니다.</li>
+<li>따라서 <strong>v6b·v6c·v6d 사이의 차이와 v4 대비 held-out 차이 2~5문장은 구분할 수 없습니다.</strong> 상식 30%에서 75~79%로 회복한 것은 잡음보다 훨씬 큰 차이라 확실합니다.</li>
+<li>그동안 시드 1회로 버전을 골랐는데(E18의 v1~v4 포함), 그 선택도 같은 한계를 가집니다. 앞으로 버전을 비교할 때는 시드 2~3개의 평균으로 해야 합니다.</li>
+<li><strong>v4도 시드 1로 다시 학습 (원래 설정 3 epoch, lr 2e-5)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>HCX 0.5B (PC)</th>
+<th>상식 87 (시드 0 / 1 → 평균)</th>
+<th>held-out 156 (시드 0 / 1 → 평균)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v4 (월패드만)</td>
+<td>26 / 23 → <strong>24.5 (28%)</strong></td>
+<td>135 / 130 → <strong>132.5 (85%)</strong></td>
+</tr>
+<tr>
+<td>v6d (+ 상식 리플레이, 월패드 2배)</td>
+<td>65 / 68 → <strong>66.5 (76%)</strong></td>
+<td>132 / 130 → <strong>131 (84%)</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>결론</strong>: 상식 리플레이는 상식을 2.7배로 되살리고, 월패드 점수 손실은 잡음 범위(평균 1.5문장) 안입니다. v4의 87%는 운 좋은 시드였습니다.</li>
+<li>남은 교란 변수: v4는 3 epoch·lr 2e-5, v6 계열은 2 epoch·lr 1e-5입니다. v6c(3 epoch·5e-6)가 비슷하게 나와 학습 설정의 영향은 작은 것으로 보지만, 따로 분리해 확인하지는 않았습니다.</li>
+<li><strong>v6b 보드 TF</strong>: 97.6% (3032/3108), 끝까지 맞은 문장 164/220입니다. v4(99.3%, 199/220)보다 낮습니다. 답이 다양해져 1등과 2등 후보의 차이가 줄어든 것으로 추정합니다(E22의 HCX 원본과 같은 경향).</li>
+<li><strong>르엘 220 (PC, 마지막 확인용)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>HCX 0.5B</th>
+<th>정보</th>
+<th>제어</th>
+<th>상태</th>
+<th>평균 길이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v4</td>
+<td>93%</td>
+<td>90%</td>
+<td>96%</td>
+<td>29.9자</td>
+</tr>
+<tr>
+<td>v6b</td>
+<td>88%</td>
+<td>85%</td>
+<td>96%</td>
+<td>27.2자</td>
+</tr>
+<tr>
+<td>v6d</td>
+<td>89%</td>
+<td>90%</td>
+<td>91%</td>
+<td>28.3자</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>v4와 v6d 사이에 판정이 바뀐 정보·상태 문장 6개를 직접 읽었습니다. 나빠진 것과 좋아진 것이 섞여 있습니다.<ul>
+<li>나빠진 것: "에어컨 되고 있나?" → "작동하지 않습니다"(상태를 지어냄), "특정 주제 뉴스만 들을 수 있나?" → "설정해 드렸습니다"(거짓 처리).</li>
+<li>좋아진 것: "매일 아침 7시 증시 뉴스 브리핑 해줘"에 v4는 "예약했습니다"(거짓)라고 했는데, v6d는 확인할 수 없다고 답합니다.</li>
+</ul>
+</li>
+<li>차이는 3~4문장으로 시드 잡음(±2~5)과 같은 크기입니다. 그래도 지어내기 사례가 실제로 생겼으므로 사람이 검토해야 합니다.</li>
+<li><strong>v6b 보드 이식 (르엘 220, 같은 스크립트·같은 정밀도)</strong>:</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>보드</th>
+<th>TF</th>
+<th>보드=PC 완전일치</th>
+<th>공통 앞부분</th>
+<th>규칙 점수 (정보·제어·상태)</th>
+<th>문장당</th>
+<th>전체 TPS</th>
+<th>초안 수락</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v4</td>
+<td>99.3%</td>
+<td>194/220</td>
+<td>93.9%</td>
+<td>93·90·96%</td>
+<td>2.98초</td>
+<td>5.04</td>
+<td>52%</td>
+</tr>
+<tr>
+<td>v6b</td>
+<td>97.6%</td>
+<td><strong>164/220</strong></td>
+<td>82.7%</td>
+<td>89·85·96% (PC 88·85·96%)</td>
+<td>3.08초</td>
+<td>4.63</td>
+<td>55%</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>속도는 같습니다.</li>
+<li>규칙 점수는 PC와 같습니다.</li>
+<li>하지만 PC와 토큰까지 같은 답은 194에서 164로 줄었습니다. 추측 검증을 켰을 때와 껐을 때 같은 답도 196/220뿐입니다.</li>
+<li>상식 리플레이로 답이 다양해져 1등과 2등 후보 점수가 가까워졌고, 양자화 오차에 더 쉽게 흔들리는 것으로 추정합니다.</li>
+<li><strong>현재 판단</strong>:</li>
+<li>시드 2개 평균으로 보면 상식 리플레이(v6 계열)가 v4보다 낫습니다. 월패드 점수는 같은 수준이고(85% 대 84%), 상식은 28%에서 76%로 올랐습니다. v4가 월패드에서 더 낫다고 본 것은 시드 하나의 결과였습니다.</li>
+<li>보드에는 v6b를 올렸습니다(앱 목록 "HCX SEED 0.5B + SFT v6b (상식 보존)").</li>
+<li>보드 충실도는 v4보다 낮습니다(PC와 같은 답 164 대 194).</li>
+<li>남은 문제:<ul>
+<li>산수</li>
+<li>잡담 일부 거부</li>
+<li>월패드 기기 상태를 지어내는 사례 ("에어컨 작동하지 않습니다")</li>
+<li>보드에서 상식 97문항은 아직 측정하지 않았습니다.</li>
+</ul>
+</li>
+</ul>
 <hr />
 <h2 id="5-220">5. 종합 결과 (보드 실측, 르엘 220)</h2>
 <p>문장당 시간과 전체 tok/s는 실행기 로그에서 220문장을 평균한 값입니다. 전체 tok/s는 생성 토큰 ÷ 입력 처리를 포함한 전체 시간입니다.</p>
@@ -1030,7 +1672,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 </ol>
 <h3 id="62">6.2 타당성 한계 (결과를 읽을 때 주의할 점)</h3>
 <ul>
-<li><strong>평가 세트가 하나</strong>: 르엘 220문장 하나로 평가했습니다. 다른 시나리오에서의 일반화는 확인하지 않았습니다.</li>
+<li><strong>평가 세트</strong>: 르엘 220은 양자화·SFT 버전 선택에 쓰여 사실상 개발셋입니다. held-out 156(E21)과 일반상식 97(E24)을 추가했지만 둘 다 PC에서만 쟀습니다. 일반상식에서 SFT 모델의 망각(87%→30%)이 드러났습니다.</li>
 <li><strong>반복 측정 없음</strong>: greedy 1회 실행이라 seed 분산은 없지만, 측정 반복도 하지 않았습니다. 속도는 220문장 평균입니다.</li>
 <li><strong>규칙 점수가 후할 수 있음</strong>: 채점 정규식이 SFT 데이터 필터와 같습니다. 사람 평가가 필요합니다.</li>
 <li><strong>교사 품질이 상한</strong>: SFT 정답은 Kanana가 생성한 것이라, 교사의 오류도 함께 학습됐을 수 있습니다.</li>
@@ -1083,7 +1725,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>E4</td>
 <td>bf16/qbf16 NB</td>
 <td>Fatal 64768</td>
-<td>INT8 하드웨어 전용</td>
+<td>부동소수점은 NPU에서 불가</td>
 </tr>
 <tr>
 <td>E5</td>
@@ -1226,6 +1868,117 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <ul>
 <li>공학 실험 보고서 구성(서론·방법·결과·논의·결론, 여러 실험이면 방법·결과·논의를 반복): Monash University, Washington State University, University of Sheffield 작성 지침</li>
 <li>ML 실험 관리(가설 단위 실험, 베이스라인 갱신, 실패 기록): Google ML "Managing ML projects: Experiments"</li>
+</ul>
+<h2 id="d">부록 D. 예상 질문과 답 (왜 이렇게 했나)</h2>
+<blockquote>
+<p>각 답에 근거 실험 번호를 달았습니다. 근거가 기록에 없는 것은 <strong>(기록 없음)</strong>, 추정은 <strong>(추정)</strong>으로 표시했습니다.</p>
+</blockquote>
+<h3 id="_2">목표·전체 방향</h3>
+<p><strong>Q. 왜 서버가 아니라 보드(온디바이스)에서 LLM을 돌리나? 서버 왕복이 더 빠르지 않나?</strong>
+- 서버 왕복보다 느릴 수 있다는 것은 알고 진행했습니다.
+- "2 TOPS NPU에서 한국어 LLM이 실사용 속도로 도는가"를 확인하는 것 자체가 목표였습니다(사용자 결정, 12-15).
+- 툴콜링(기기 제어 실행)은 NLU가 맡고, LLM은 응답 문장만 만듭니다(사용자 결정, 12-15).</p>
+<p><strong>Q. 성공 기준은 무엇이었나?</strong>
+- 생성 3 TPS 이상, 그리고 월패드 요청에 적절한 한국어 한 문장 응답입니다(<code>PLAN.md</code>, 1.2).
+- 현재 HCX SFT는 보드에서 생성 8.03 TPS, 문장당 2.98초입니다(E19).</p>
+<p><strong>Q. 공개된 성공 사례가 없는데 어떻게 시작했나?</strong>
+- 원인을 분리할 수 있도록 단계별로 나눴습니다. 연산 검증(M0) → 135M 영어 모델(M1) → 0.5B 한국어 모델(M2) → 큰 모델 순서입니다(3.1).
+- 참고 청사진은 A733에서 SmolLM2를 돌린 사례 하나였습니다.</p>
+<h3 id="_3">모델 선택</h3>
+<p><strong>Q. 왜 HCX SEED 0.5B인가? 왜 Kanana를 버렸나?</strong>
+- Kanana는 이틀을 들여도 문장당 9.7초, FP32와 같은 답 82/220에서 정체됐습니다(E15).
+- 통과당 시간이 NB 크기(메모리 대역폭)에 묶여 있어서(E23), 1.3B로는 더 빨라질 여지가 작습니다.
+- HCX 0.5B는 NB가 0.59GB로 Kanana 1.49GB의 약 40%이고, 표준 Llama 구조라 이식 위험이 낮습니다(3.3).
+- 원본의 규칙 위반(정보 지어내기 87%)은 데이터로 고칠 수 있는 종류였습니다. 실제로 SFT 후 93%가 지어내지 않았습니다(E18).</p>
+<p><strong>Q. Qwen2.5는 왜 기본이 아닌가?</strong>
+- 같은 데이터로 SFT하면 규칙 점수는 비슷합니다.
+- 하지만 보드 충실도(같은 답 134 대 194)와 held-out 점수(76% 대 87%)가 낮습니다. 미지원 기기 거짓처리도 더 많습니다(E20, E21).
+- 라이선스가 Apache-2.0이라 대안으로 남겨 뒀습니다.</p>
+<p><strong>Q. 왜 Qwen3.5에서 Kanana로 바꿨나?</strong>
+- 이식은 됐지만 FP32 원본부터 한국어 지식이 약했습니다("가장 높은 산 → 산맥산", E9).
+- 양자화는 원본보다 나아질 수 없으므로 원본 품질을 먼저 봐야 합니다(3.2).</p>
+<p><strong>Q. 다른 한국어 소형 모델은 검토했나?</strong>
+- kanana-2-1.3b-instruct, Tri-0.5B, Polyglot-Ko 1.3B를 FP32로 비교했습니다(E17).
+- Tri와 Polyglot은 Base 모델이라 지시를 따르지 않았습니다.
+- Kanana-2 0.9B는 공개되지 않았습니다.
+- Midm-2.0-Mini(2.3B)는 RAM 한계로 진행하지 않았습니다.
+- EXAONE과 kanana-nano는 비상업 라이선스라 제외했습니다.</p>
+<h3 id="_4">양자화·이식 방법</h3>
+<p><strong>Q. 왜 모델을 NB 하나로 만들지 않고 층마다 나눴나?</strong>
+- 모델 전체를 NB 하나로 만들면 여러 토큰을 생성할 때 오차가 쌓여 문맥을 잃었습니다(E2~E7, 시도 7가지 실패).
+- 층마다 나누면 층별 오차를 재고 통제할 수 있습니다. 민감한 계산(residual 덧셈, RMSNorm, lm_head)은 CPU fp32로 뺄 수 있습니다(E8, E10).</p>
+<p><strong>Q. 왜 어텐션은 uint8, MLP는 int16인가?</strong>
+- NPU는 8비트 정수가 기본 속도입니다(int16은 3~5배 느림). FP 계열은 소프트웨어 에뮬레이션이라 토큰당 7초입니다(E4).
+- MLP 출력이 특정 토큰에서 ±600까지 튀는 massive activation 때문에 uint8이 깨졌습니다. MLP만 int16으로 하면 TF가 86.9%에서 92.5%로 오릅니다(E13).
+- 전부 int16은 NB 1.82GB로 보드 로드 한계(약 1.8GB)를 넘고 느립니다(E13, E14).
+- HCX에서 어텐션을 int16으로 하면 층당 16.6ms로 uint8(3.1ms)보다 5배 느립니다(M6 README 한 층 실측).</p>
+<p><strong>Q. Qwen2.5는 왜 어텐션까지 int16인가?</strong>
+- 어텐션이 uint8이면 TF가 63%라 쓸 수 없었습니다. int16으로 하면 86.5%(원본 기준)입니다(E20).</p>
+<p><strong>Q. calib 데이터는 어디서 왔나? 르엘이 섞이지 않았나?</strong>
+- calib은 르엘을 뺀 문장에서만 뽑았습니다. 출처는 NLU 학습 발화와 일반 프롬프트입니다(2.3).
+- 양이 핵심이었습니다. Acuity 기본값 20샘플로는 범위가 ±10으로만 잡혔고, 288샘플로 늘려 해결했습니다(E13).</p>
+<p><strong>Q. 왜 4토큰 일괄(T=4)과 추측 검증인가?</strong>
+- NPU 호출마다 드는 고정 비용이 커서, 16토큰 NB 한 번이 1토큰 NB 16번보다 4.9~6.4배 빠릅니다(E15).
+- 1토큰 세트와 다토큰 세트를 함께 올리면 메모리를 넘습니다. 그래서 4토큰 세트 하나로 입력은 4개씩 처리하고, 생성 때 남는 3행에는 추측 초안을 넣습니다.
+- 초안은 프롬프트와 생성문의 n-gram에서 찾습니다(prompt-lookup). 작은 초안 모델이 필요 없습니다.</p>
+<p><strong>Q. 추측 검증은 결과를 바꾸지 않나?</strong>
+- 원리상으로는 바꾸지 않습니다. 하지만 4행 일괄과 1행 처리의 수치 차이 때문에 정확히 같지는 않았습니다. Qwen2.5 SFT는 1/220, 원본은 10/220 문장이 달라졌습니다(E22).</p>
+<p><strong>Q. ctx를 128로 줄인 이유는?</strong>
+- SFT 모델은 시스템 프롬프트가 없어 프롬프트가 14토큰 안팎이고, 답도 평균 15토큰이라 128이면 충분합니다.
+- 메모리와 속도도 줄어듭니다. 다만 속도 효과만 따로 재지는 않았습니다(E19 논의).</p>
+<h3 id="_5">데이터·학습</h3>
+<p><strong>Q. SFT 정답은 어디서 왔나? 사람이 썼나?</strong>
+- 사람이 쓰지 않았습니다. Kanana-2-o + 시스템 프롬프트 v2(교사)가 생성했습니다.
+- 이어서 NLU 라벨과 답의 종류가 어긋나는 636개를 버렸습니다. 예를 들어 제어 명령인데 "처리했다"가 아닌 답, 조회 질문인데 지어낸 답입니다(E18).
+- 사람 검수는 하지 않았습니다. 교사의 오류가 학습됐을 수 있습니다(6.2).</p>
+<p><strong>Q. 왜 시스템 프롬프트 없이 학습했나?</strong>
+- 보드 입력이 125토큰에서 약 14토큰으로 줄어 TTFT가 줄어듭니다(E18).
+- 대신 규칙은 모델 가중치에 들어가므로, 규칙을 바꾸려면 재학습이 필요합니다.</p>
+<p><strong>Q. 학습 데이터에 르엘 정답이 새어 들어가지 않았나? 점수가 부풀려진 것 아닌가?</strong>
+- 르엘과 비슷한 문장은 학습 발화에서 빼고 학습했습니다(정규화 완전일치 + 글자쌍 자카드 0.5 이상, 10,545개 제거).
+- 르엘 답이 교사와 글자까지 같은 69개 중 학습 문장과 비슷한(0.6 이상) 것은 0개입니다(E18).
+- 하지만 두 가지 이유로 점수는 낙관적입니다.
+  1. 르엘로 양자화와 SFT 버전을 골라서 르엘이 개발셋이 됐습니다. 그래서 held-out 156을 새로 만들었고, 거기서도 87%가 유지됐습니다(E21).
+  2. 르엘과 held-out 둘 다 월패드 분포라, 월패드 밖 질문에 대한 망각을 재지 못했습니다. 일반상식으로 재 보니 87%에서 30%로 떨어졌습니다(E24).</p>
+<p><strong>Q. 채점은 믿을 만한가?</strong>
+- 정규식 규칙 채점이라 거칩니다. SFT 데이터를 거를 때 쓴 정규식과 같은 계열이라 SFT 모델에 유리할 수 있습니다.
+- 대표 문장은 직접 읽어 보완했습니다. 사람 판정이나 LLM 판정 같은 독립 채점은 아직 하지 않았습니다(남은 과제).</p>
+<p><strong>Q. 숫자가 틀리는 문제는 어떻게 했나?</strong>
+- 0.5B는 숫자 복사를 잘 못 합니다. 템플릿을 1,200개로 4배 늘려도 "4시 → 7시"처럼 바꿨습니다(E18).
+- 그래서 호스트 후처리(<code>num_fix.py</code>)로, 발화의 숫자를 답에 순서대로 다시 넣습니다. 숫자 답 11/11이 맞았습니다.
+- 월패드는 NLU가 이미 숫자 슬롯을 뽑으므로 역할 분담이 자연스럽습니다.</p>
+<p><strong>Q. 일반상식 리플레이는 왜 원본 HCX의 답을 썼나? 더 큰 모델 답을 쓰면 더 좋지 않나?</strong>
+- 더 큰 모델의 지식을 0.5B에 넣으면, 0.5B가 모르는 내용을 그럴듯하게 지어내도록 배울 위험이 있습니다.
+- 자기 증류는 원래 아는 것을 잊지 않게만 합니다(E25).
+- Kanana 원본(97%)을 교사로 쓰는 실험은 아직 하지 않았습니다(후보).</p>
+<h3 id="_6">측정</h3>
+<p><strong>Q. TF(다음 토큰 일치)와 "같은 답"은 무엇이 다른가?</strong>
+- <strong>TF</strong>: 매 위치에 정답 토큰을 넣어 주고 다음 토큰만 비교합니다. 오차가 쌓이지 않습니다.
+- <strong>같은 답</strong>: 보드가 스스로 끝까지 생성한 답이 PC 답과 토큰까지 같은지 봅니다.
+- TF가 99.3%여도 같은 답은 88%입니다. 실사용 품질은 "같은 답" 쪽이 더 가깝습니다(E22).</p>
+<p><strong>Q. TTFT, TPS, 총 시간은 어떻게 쟀나?</strong>
+- 앱에서 쟀습니다.
+  - TTFT = 첫 토큰이 나온 시각 − 입력한 시각 + 토크나이저 시간
+  - TPS = (답 토큰 − 1) ÷ (총 시간 − TTFT)
+  - 총 시간 = 끝난 시각 − 입력한 시각 + 토크나이저 시간
+- 보드 일괄 측정은 실행기 로그의 문장별 시간입니다.
+- 반복 측정(여러 번 평균)은 하지 않았습니다.</p>
+<p><strong>Q. Kanana가 왜 이렇게 느린가?</strong>
+- NPU 통과당 시간이 NB 크기에 비례합니다(메모리 대역폭 약 2.1~2.4GB/s).
+- Kanana NB 1.49GB는 694ms, HCX 0.59GB는 246ms입니다(E23).</p>
+<p><strong>Q. 앱에서 "종료 코드 139"는 무엇인가?</strong>
+- 실행기가 메모리 오류로 죽은 것입니다. NPU를 두 프로세스가 동시에 쓰면 생깁니다(E23).
+- 측정 중에는 앱을 닫아야 합니다.</p>
+<h3 id="_7">아직 하지 않은 것 (물어보면 이렇게 답한다)</h3>
+<ul>
+<li>보드에서 held-out 156과 일반상식 97 측정 (PC만 함)</li>
+<li>사람 판정이나 LLM 판정을 통한 독립 채점</li>
+<li>속도 반복 측정</li>
+<li>STT와 메모리 공존 확인 (STT 약 150MB)</li>
+<li>실제 월패드에서의 시험</li>
+<li>정답지 검수</li>
+<li>HCX·Kanana 라이선스 협의</li>
+<li>calib 창 확대와 ctx 축소 각각의 단독 효과</li>
 </ul>
 </article></div></main>
 <footer class="band"><div class="w">원문: t527-llm/EXPERIMENT_REPORT.md · 생성: tools/build_report_html.py · 르엘 답변별 결과와 시간은 「르엘 시나리오 응답 비교」 페이지.</div></footer>
