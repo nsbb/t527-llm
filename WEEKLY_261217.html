@@ -89,7 +89,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <th>실행 메모리</th>
 <th>TTFT</th>
 <th>생성 TPS</th>
-<th>PC FP32와 같은 답 (르엘 220)</th>
+<th>① 답 품질 (정보·제어·상태)</th>
+<th>② 양자화 손실 TF</th>
+<th>③ PC FP32와 같은 답</th>
 </tr>
 </thead>
 <tbody>
@@ -101,7 +103,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>—</td>
 <td>0.6~0.9초</td>
 <td>4.1~6.8</td>
-<td>미측정 (다음 토큰 일치 92.9%)</td>
+<td>13·38·4% (PC)</td>
+<td>92.9%</td>
+<td>미측정</td>
 </tr>
 <tr>
 <td><strong>HCX SEED 0.5B</strong></td>
@@ -111,6 +115,8 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td><strong>716MB</strong></td>
 <td><strong>1.03초</strong></td>
 <td><strong>7.2</strong></td>
+<td><strong>93·90·96%</strong></td>
+<td><strong>99.3%</strong></td>
 <td><strong>194/220 (88.2%)</strong></td>
 </tr>
 <tr>
@@ -121,6 +127,8 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>—</td>
 <td>—</td>
 <td>—</td>
+<td>89·85·96%</td>
+<td>97.6%</td>
 <td>164/220 (74.5%)</td>
 </tr>
 <tr>
@@ -131,7 +139,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>—</td>
 <td>약 1.3초</td>
 <td>5.8</td>
-<td>0/220 (0%)</td>
+<td>30·10·17% (PC)</td>
+<td>86.5%</td>
+<td>0/220 (앞부분 일치 17.3%)</td>
 </tr>
 <tr>
 <td>Qwen2.5 0.5B</td>
@@ -141,6 +151,8 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>667MB</td>
 <td>1.04초</td>
 <td>7.9</td>
+<td>90·92·91%</td>
+<td>97.3%</td>
 <td>134/220 (60.9%)</td>
 </tr>
 <tr>
@@ -151,7 +163,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>—</td>
 <td>2.2~3.6초</td>
 <td>1.4~1.7</td>
-<td>0/220 (0%, 이전 1토큰 NB 기준)</td>
+<td>미측정</td>
+<td>미측정</td>
+<td>미측정 (현재 NB 기준)</td>
 </tr>
 <tr>
 <td>Kanana-2-o 1.3B</td>
@@ -161,12 +175,30 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <td>1,961MB</td>
 <td>3.13초</td>
 <td>1.8</td>
+<td>99·80·78% (PC)</td>
+<td>91.2%</td>
 <td>82/220 (37.3%)</td>
 </tr>
 </tbody>
 </table></div>
+<p><strong>정확도 세 칸은 서로 다른 것을 잽니다.</strong></p>
 <ul>
-<li>원본 용량(PC FP32)은 HCX 2.2GB, Qwen 1.9GB, Kanana 5.8GB입니다.</li>
+<li><strong>① 답 품질:</strong> 르엘 220문장의 답이 월패드 규칙에 맞는 비율입니다. 정보 질문 84개에서 지어내지 않은 비율, 제어 40개에서 처리했다고 답한 비율, 상태 질문 23개에서 "확인할 수 없다"고 답한 비율입니다. "(PC)"는 PC FP32로 잰 값이고, 나머지는 보드 값입니다.<ul>
+<li>원본 모델은 이 점수가 낮습니다. 월패드 답을 배운 적이 없어서 정보를 지어내고, 제어 요청에 설명문을 늘어놓습니다.</li>
+</ul>
+</li>
+<li><strong>② TF (다음 토큰 일치):</strong> PC FP32 답을 한 토큰씩 넣어 주면서, 보드의 다음 토큰이 PC와 같은 비율입니다. 양자화로 잃은 정도만 봅니다.</li>
+<li>
+<p><strong>③ PC FP32와 같은 답:</strong> 보드가 스스로 만든 답이 같은 모델의 PC FP32 답과 토큰까지 똑같은 문장 수입니다.</p>
+<ul>
+<li>원본은 이 값이 낮을 수밖에 없습니다. 답이 평균 약 57토큰으로 길어서, 한 토큰만 달라져도 뒤가 전부 달라집니다. 그래서 Qwen 원본은 TF가 86.5%인데도 완전히 같은 답은 0개입니다.</li>
+<li>Kanana 원본(시스템 프롬프트 없음) 행의 예전 기록 "0/220"은 지금 NB가 아니라 초기 uint8 NB 값이라 표에서 뺐습니다. 그때는 220개 중 110개가 "할 수"에서 끊겼습니다.</li>
+<li>Kanana + v2의 "90/220"은 MLP int16 + 1토큰씩 처리한 구성(m16, 1.25 TPS) 값입니다. 표의 82/220은 지금 쓰는 4토큰 일괄 + 추측 검증 구성 값입니다.</li>
+</ul>
+</li>
+<li>
+<p>원본 용량(PC FP32)은 HCX 2.2GB, Qwen 1.9GB, Kanana 5.8GB입니다.</p>
+</li>
 <li><strong>생성 TPS:</strong> (답 토큰 − 1) ÷ (총 시간 − TTFT)로 계산했습니다. 앱에 표시되는 값과 같은 식입니다.<ul>
 <li>토크나이저마다 토큰을 자르는 크기가 달라서, 모델끼리 TPS를 그대로 비교하면 안 됩니다.</li>
 <li>예를 들어 같은 문장을 Qwen이 HCX보다 더 많은 토큰으로 자르기 때문에, Qwen이 TPS는 높아도 같은 답을 내는 데는 시간이 더 걸립니다.</li>
