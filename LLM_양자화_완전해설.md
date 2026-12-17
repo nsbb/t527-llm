@@ -249,7 +249,7 @@ SiLU(z) = z × sigmoid(z) = z / (1 + e^(−z))
 #### 왜 하나
 
 - 원래 모델의 숫자는 **fp32**(32비트 부동소수점 실수)입니다. 숫자 하나에 4바이트입니다.
-- T527 NPU는 **8비트 정수(int8/uint8) 계산이 기본 속도**입니다. int16은 되지만 느리고(층당 2~5배), 실수 계산은 사실상 못 합니다(fp32 NB를 돌려 보니 토큰 하나에 7.28초, 2.2절).
+- T527 NPU는 **8비트 정수(int8/uint8) 계산이 기본 속도**입니다. int16은 되지만 느리고(층당 3~5배), 실수 계산은 사실상 못 합니다(fp32 NB를 돌려 보니 토큰 하나에 7.28초, 2.2절).
 - 그래서 NPU에서 돌리려면 숫자를 정수로 바꿔야 합니다. 이것이 **양자화(quantization)** 입니다. 메모리도 4분의 1(uint8) 또는 절반(int16)으로 줄어듭니다.
 - **PTQ(Post-Training Quantization):** 다 학습된 모델을 그대로 두고 숫자만 바꾸는 방식입니다. 우리가 한 것은 전부 PTQ입니다. 학습 중에 양자화를 흉내 내는 QAT(Quantization-Aware Training)는 하지 않았습니다.
 - **W8A8:** 가중치(Weight)와 중간값(Activation) 둘 다 8비트라는 뜻입니다. 가중치만 줄이는 W4A16 같은 방식은 계산을 실수로 해야 해서 이 NPU에서는 이득이 없습니다.
@@ -313,7 +313,7 @@ zp    = round(−min / scale)
   - **uint8로 넓게 잡았을 때 한 칸 2.36과 비교하면 75배 촘촘합니다.** 600도 담고 보통 값도 삽니다.
 - 최댓값이 10이면 fl = 11 → 한 칸 0.00049
 - "dynamic"은 텐서마다 fl을 따로 정한다는 뜻입니다.
-- 대가: NPU에서 느립니다. HCX 한 층 실측(4토큰): 어텐션 uint8 3.11ms, 어텐션 int16 16.6ms(5.3배), MLP int16 9.73ms. 메모리도 2배입니다.
+- 대가: NPU에서 느립니다. HCX 한 층 실측(4토큰 NB): 어텐션 uint8 3.50ms, 어텐션 int16 15.9ms(4.5배), MLP uint8 2.92ms, MLP int16 11.06ms(3.8배). 메모리도 2배입니다.
 - **Acuity에서 int16은 dynamic_fixed_point로만 됩니다.** asymmetric_affine int16, symmetric_affine int16, perchannel int16은 지원하지 않습니다(PROGRESS.md 기록).
 
 #### NPU 안에서 정수 행렬 곱은 어떻게 계산되나
@@ -350,12 +350,14 @@ qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
 
 | 중간값 | 범위 | uint8 한 칸 |
 |---|---|---|
-| 어텐션 점수 q·kᵀ/√d (마스크 더하기 전) | −87.1 ~ 72.7 | 0.627 |
+| 어텐션 점수 q·kᵀ (√d로 나누기 전) | −87.1 ~ 72.7 | 0.627 |
+| 어텐션 점수 q·kᵀ/√d | −7.70 ~ 6.43 | 0.0554 |
+| 점수 + 마스크 (softmax 입력) | −37.4 ~ 6.43 | 0.172 |
 | softmax 출력 | 0 ~ 0.994 | 0.0039 |
 | 어텐션 가중합 (o 곱 입력) | −1.36 ~ 1.36 | 0.0107 |
 | 입력 h (RMSNorm 후) | −16.9 ~ 12.0 | 0.113 |
 
-어텐션 점수는 범위가 넓어 한 칸이 0.63이나 됩니다. 하지만 softmax는 큰 점수 몇 개가 결과를 거의 정하기 때문에, 작은 점수 차이가 뭉개져도 결과(softmax 출력)는 크게 바뀌지 않습니다. 그래서 어텐션 NB는 uint8로도 블록 cos 0.9999 이상이 나옵니다.
+√d로 나누기 전 점수는 범위가 넓어 한 칸이 0.63이나 됩니다. 나눈 뒤에도 한 칸 0.055입니다. 하지만 softmax는 큰 점수 몇 개가 결과를 거의 정하기 때문에, 작은 점수 차이가 뭉개져도 결과(softmax 출력)는 크게 바뀌지 않습니다. 그래서 어텐션 NB는 uint8로도 블록 cos 0.9999 이상이 나옵니다.
 
 #### 그 밖의 방식 (우리가 시도했거나 검토한 것)
 
@@ -404,7 +406,7 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 
 | 용어 | 뜻 |
 |---|---|
-| **T527** | Allwinner의 칩(SoC). CPU 8코어(Cortex-A55) + NPU. 월패드에 들어감 |
+| **T527** | Allwinner의 칩(SoC). CPU Cortex-A55 (우리 기록에는 4코어로 적혀 있음) + NPU. 월패드에 들어감 |
 | **NPU** | 신경망 전용 계산기. T527은 VeriSilicon VIP9000NANOSI_PLUS, 약 2 TOPS(초당 2조 번 정수 연산) |
 | **ONNX** | 신경망 계산 그래프를 저장하는 표준 파일 형식. "어떤 연산을 어떤 순서로" + 가중치 |
 | **Acuity Toolkit (pegasus)** | VeriSilicon이 주는 변환 도구. ONNX를 읽어(import) 양자화하고(quantize) NB로 만듦(export). 우리는 6.12 버전, Docker `t527-npu:v1.2` 안에서 실행 |
@@ -425,9 +427,9 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 
 **T527 NPU의 제약 (전부 실험으로 확인):**
 
-1. 빠른 길은 **8비트 정수**뿐입니다. int16은 2~5배 느리고, 실수(fp32)는 소프트웨어 흉내라 토큰당 7초입니다.
+1. 빠른 길은 **8비트 정수**뿐입니다. int16은 3~5배 느리고, 실수(fp32)는 소프트웨어 흉내라 토큰당 7초입니다.
 2. NB 입력 모양이 **고정**입니다. 문장 길이가 바뀌어도 같은 모양으로 넣어야 해서, 빈 칸은 0으로 채우고 마스크로 가립니다.
-3. 한 프로세스가 올릴 수 있는 **NB 총량은 약 1.75GB**입니다. Kanana 어텐션·MLP 전부 int16(1.82GB)은 로드 중 멈췄습니다(E13).
+3. 한 프로세스가 올릴 수 있는 **NB 총량은 약 1.8GB 미만**입니다. Kanana 어텐션·MLP 전부 int16(1.82GB)은 로드 중 멈췄습니다(E13).
 4. NB 호출 한 번마다 **고정 비용**이 있습니다. 16토큰 NB 한 번이 1토큰 NB 16번보다 4.9~6.4배 빨랐습니다(E15).
 5. CPU와 NPU는 **같은 DRAM을 같이 씁니다.** 데이터를 "보내는" 복사는 없고, CPU가 쓴 메모리를 NPU가 읽도록 캐시를 비우는(flush) 정도입니다.
 
@@ -439,12 +441,12 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 
 ### 2.1 출발점: 같은 계열 NPU에서 이미 한 사례를 따라 함
 
-- 참고한 것: GitHub `petayyyy/a733_npu_driver`. Allwinner A733 칩(같은 VeriSilicon VIP 계열 NPU)에 SmolLM2-360M을 통짜 NB로 올린 공개 프로젝트입니다. 공개된 것 중 우리 칩과 가장 가까운 사례였습니다(`research_allwinner.md`).
+- 참고한 것: GitHub `petayyyy/a733_npu_driver`. Allwinner A733 칩(같은 VeriSilicon VIP 계열 NPU)에 SmolLM2(135M·360M)를 통짜 NB로 올린 공개 프로젝트입니다(135M 21 TPS 보고). 공개된 것 중 우리 칩과 가장 가까운 사례였습니다(`research_allwinner.md`).
 - 그 프로젝트의 `make_real_llm_onnx.py`로 ONNX를 만들었습니다. 특징:
   - **입력 길이 32로 고정** (`token_ids [1, 32]`). NB는 입력 모양이 고정이라서입니다.
   - **KV 캐시 없음.** 토큰 하나를 만들 때마다 32칸 창 전체를 처음부터 다시 계산합니다.
   - RoPE의 cos·sin을 상수 표로 미리 넣음 (Acuity에 Cos 연산이 없어서)
-  - RMSNorm을 Pow → ReduceMean → Sqrt → Reciprocal → Mul 기본 연산으로 풀어 씀
+  - RMSNorm을 Mul(x·x) → ReduceMean → Add ε → Sqrt → Reciprocal → Mul 기본 연산으로 풀어 씀
 - 그 전에 **연산 지원부터 확인**했습니다(E1, 7/15). Transformer에 필요한 연산 33개를 하나씩 담은 작은 ONNX를 각각 Acuity에 넣어 봤습니다. 30개는 그대로 됐고, Cos·LayerNorm(opset17)·Gelu(opset20)는 안 돼서 다른 연산 조합으로 바꿨습니다(Cos(x) = Sin(π/2 − x) 등).
 
 <figure>
@@ -533,7 +535,7 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 | Acuity `--MLE` (층별 오차 최소화) | Acuity 내부 오류로 중단 |
 
 - **첫 토큰은 보정으로 꽤 살아났지만, 여러 토큰을 생성하면 오차가 쌓여 문맥을 잃었습니다.** 층이 깊을수록 나빠졌습니다.
-- 7/20 기록(CHANGELOG v0.11)에 남은 방향 네 가지를 적고 멈췄습니다.
+- 7/20 v0.11에 대안 방향 네 가지를 적어 두었고, 위 표의 보정 실험(7/22~8/11)까지 해 본 뒤 통짜 방식을 멈췄습니다.
   1. **층별 NB + 층 사이 host fp32** ← 12월에 이것을 택함
   2. QAT (학습 중 양자화 흉내, 인프라 투자 큼)
   3. 새 Acuity 버전
@@ -581,7 +583,7 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 | **mllm-NPU / llm.npu** (Xu et al., ASPLOS'25, arXiv:2407.05858) | 스마트폰 NPU에서 LLM을 돌린 연구. NPU는 고정 모양과 텐서당 scale 하나만 되므로, **큰 정수 행렬 곱만 NPU에 두고 정규화·softmax·튀는 채널(약 0.1%)은 CPU에서** 처리. 프롬프트를 고정 길이 조각으로 잘라 넣음 | "NPU = 행렬 곱 담당, CPU = 민감한 계산 담당"으로 나누는 구조, 고정 길이 조각 처리(우리 4토큰 NB) |
 | **RK3588 + llama.cpp 실험** (clehaxze, 2023) | Rockchip NPU에서 **모든 층을 INT8로 돌리자 gibberish**(말이 안 되는 출력). 행렬 곱만 NPU로 보내는 부분 오프로드만 동작 | 통짜 INT8은 다른 칩에서도 실패한다는 증거 |
 | **NXP i.MX 8M Plus `vsi_npu`** (같은 VeriSilicon Vivante NPU) | ONNX Runtime 실행 시 Mul, Div, Reshape, Cast 등 Transformer에 많은 연산이 CPU로 떨어짐. NXP는 결국 생성형 AI를 이 NPU가 아닌 다음 세대 칩으로 넘김 | 같은 계열 NPU는 Transformer 전체를 한 그래프로 못 돌린다는 신호, "처음부터 CPU/NPU 혼합으로 설계하라" |
-| **VeriSilicon `acuity-models`** (`qwen2.5_7b_decode.json`, `llama2_7b_prefill.json`) | 칩 제조사가 직접 LLM을 prefill용과 decode용 그래프로 **나눠서** 올림 | 그래프를 쪼개는 것이 제조사도 하는 정상적인 방법 |
+| **VeriSilicon `acuity-models`** (`qwen2.5_7b_decode.json`, `llama2_7b_prefill.json`) | 칩 제조사가 LLM 그래프를 prefill용과 decode용으로 **나눠서** 공개함 (그래프 구조 JSON만, 실행 가능한 NB는 없음) | 그래프를 쪼개는 것이 제조사도 하는 정상적인 방법 |
 | **Rockchip RKLLM** | 고정 크기 KV 버퍼를 로드할 때 한 번 잡고 재사용 | KV 캐시를 NB 입력 버퍼 안에 고정 크기로 둠(7장) |
 
 ### 3.2 우리 실험에서 이어진 흐름
@@ -703,7 +705,7 @@ for 텐서 in ["x", "h_in", "q", "k", "v", "scores", "probs", "attn_o", "o_proj"
 2. **어텐션과 MLP는 필요한 정밀도가 다릅니다.**
    - 어텐션 내부는 uint8로도 cos 0.9999 이상이었습니다(E10).
    - MLP 출력은 massive activation 때문에 int16이 필요했습니다(E13, 5.2절).
-   - 한 NB 안에서는 정밀도를 하나만 고를 수 있어서(Acuity `--hybrid`가 고장), 둘을 나눠야 각각 다른 정밀도를 줄 수 있습니다. 어텐션까지 int16으로 하면 층당 5배 느려지고 NB 총량 한계(1.75GB)도 넘깁니다.
+   - 한 NB 안에서는 정밀도를 하나만 고를 수 있어서(Acuity `--hybrid`가 고장), 둘을 나눠야 각각 다른 정밀도를 줄 수 있습니다. 어텐션까지 int16으로 하면 어텐션이 4~5배 느려지고, Kanana(1.3B)는 NB 총량 상한(약 1.8GB)도 넘깁니다(1.82GB, E13).
 3. **블록마다 PC와 비교할 수 있게 됩니다.** NB 하나의 입력과 출력을 PC 원본과 바로 비교할 수 있어서, 어느 층의 어느 부분이 나쁜지 숫자로 바로 보입니다. 통짜에서는 불가능했습니다.
 4. **NB가 작아져서 도구 버그를 덜 밟습니다.** 블록 하나의 그래프는 수십 개 연산뿐이라 Acuity import·export가 안정적이고 빠릅니다(블록 하나 약 1~2분, 8개 병렬).
 5. **나누는 대가가 작습니다.** CPU와 NPU가 같은 메모리를 쓰므로 왕복 비용은 "정수로 바꿔 쓰기 + 캐시 비우기 + 호출"뿐입니다. HCX 실측으로 토큰 4개 처리 한 번(48번 호출)에 NPU 약 240ms, CPU 계산 약 16ms입니다(7장).
@@ -882,7 +884,7 @@ d = MatMul(s × u, W_down) → [1,4,1024]  (출력)
 - 왼쪽 0~9: 이미 저장된 과거 10토큰 → 봄(0)
 - 10~123: 아직 비어 있는 KV 칸 → 가림
 - 124~127: 이번에 넣는 4토큰. **자기보다 뒤 토큰은 가림**(미래를 보면 안 되므로)
-- "−30"은 softmax 뒤 e^(−30) ≈ 10⁻¹³이라 사실상 0입니다. 더 큰 음수(−1e9)를 쓰지 않는 이유: mask도 uint8로 양자화되는데, −1e9를 담으면 범위가 터져 0과 −30을 구분 못 합니다. `make_board.py`는 층마다 calib에서 실제 점수 최솟값을 보고 그보다 30 낮은 값을 골라 기록합니다(`MASK_NEG`).
+- "−30"은 softmax 뒤 e^(−30) ≈ 10⁻¹³이라 사실상 0입니다. 더 큰 음수(−1e9)를 쓰지 않는 이유: mask도 uint8로 양자화되는데, −1e9를 담으면 범위가 터져 0과 −30을 구분 못 합니다. `make_board.py`는 층마다 `min(−30, floor(calib 행별 최대 점수 중 가장 작은 값 − 30))`을 마스크 값으로 기록합니다. 보통은 −30이고, 점수가 크게 음수인 층만 더 낮아집니다. 실행기는 `KMASKCLIP=1`이면 −1e9를 넣되 NB마다 calib된 mask 최솟값으로 잘라서 씁니다.
 
 ### 4.5 생성 직후 검증: 내가 짠 그래프가 원본과 같은가
 
@@ -898,7 +900,7 @@ CPU fp32로 흉내 낸 한 층:
 - HCX: 24층 모두 최악 cos **1.000000** (E19)
 - Kanana: numpy 재구현과 HF 비교 greedy 100%, logits cos 0.99999999992 (E10)
 - 4토큰 그래프는 검증된 1토큰 그래프와 행마다 다시 비교했습니다(`make_prefill_onnx.py` `one_layer`).
-- **이 단계가 1.0이 아니면 양자화로 넘어가지 않습니다.** 2.2절 축 버그의 교훈입니다.
+- **이 단계가 0.9999 이상(사실상 1.0)이 아니면 양자화로 넘어가지 않습니다.** 2.2절 축 버그의 교훈입니다.
 
 ---
 
@@ -939,7 +941,7 @@ CPU fp32로 흉내 낸 한 층:
 | 대안 | 결과 | 판정 | 왜 |
 |---|---|---|---|
 | uint8을 튀는 값이 든 calib으로 다시 양자화 | 체인 일치 63% | ✗ | 범위 ±600 → 한 칸 4.7 → 보통 값 전부 뭉개짐 (그림 1-3 위) |
-| 평소 uint8, 잘림이 생기면 그 층만 int16 NB로 다시 계산 | TF 86.3%, 같은 답 43 | ✗ | 잘림 감지가 늦고 NB 총량 1.80GB로 불안정 |
+| 평소 uint8, 잘림이 생기면 그 층만 int16 NB로 다시 계산 | TF 86.3%, 같은 답 43 | ✗ | uint8은 잘림이 없을 때도 오차가 있어 폴백만으로 부족. NB 총량 1.80GB로 불안정 |
 | 어텐션·MLP 전부 int16 | NB 1.82GB → 로드 중 멈춤 | ✗ | 메모리 상한 발견 |
 | MLP 17층만 int16 | 체인 80.6% | ✗ | 튀는 층이 고르게 퍼져 있음 |
 | **MLP 32개 전부 int16 + calib2 (288개)** | TF 86.9 → **92.5%**, 같은 답 45 → **90/220**, 블록 cos 32층 모두 **1.0000** | ✓ | int16 한 칸 0.031이라 600도 담고 0.5도 삶 |
@@ -968,7 +970,7 @@ CPU fp32로 흉내 낸 한 층:
 
 **만드는 순서 (`make_board.py`):**
 
-1. **발화 고르기:** 파인튜닝 학습 발화(`M6_candidates/work/sft/train.json`)에서 무작위 40개 (`--nseq 40`, seed 3). 이 발화들은 처음부터 **르엘 220과 비슷한 문장을 제거한** 것입니다(정규화 완전일치 + 글자 bigram 자카드 0.5 이상 제거, 19,116개 중 10,545개 제거).
+1. **발화 고르기:** 파인튜닝 학습 발화(`M6_candidates/work/sft/train.json`)에서 무작위 40개 (`--nseq 40`, seed 3). HCX v4는 이전 스크립트 `make_hcx_board.py`로 만들어 train.json 32개 + 숫자 보강 데이터(train_digits1200.json) 8개를 썼습니다. 이 발화들은 처음부터 **르엘 220과 비슷한 문장을 제거한** 것입니다(정규화 완전일치 + 글자 bigram 자카드 0.5 이상 제거, 19,116개 중 10,545개 제거).
 2. **모델 자신의 답 붙이기:** 각 발화를 채팅 형식으로 만들고, PC에서 그 모델이 greedy로 답 40토큰을 만들어 뒤에 붙입니다. 답을 만드는 동안 들어오는 값까지 calib에 들어가게 하려는 것입니다.
 3. **모든 층의 hidden 저장:** PC fp32로 한 번 돌려 층마다 입력 x를 저장합니다(`output_hidden_states=True`).
 4. **창(window) 깔기:** 문장마다 고정 앞부분 다음부터 **6토큰 간격**으로 4토큰 창을 만듭니다. 시작 위치를 문장마다 조금씩 어긋나게 해서(`PFX + i % 6`), 전체적으로 모든 위치를 덮습니다.
@@ -1026,8 +1028,8 @@ CPU fp32로 흉내 낸 한 층:
 ### 5.5 NB 총량 상한 지키기
 
 - 실측: 보드 한 프로세스의 NB 총량이 **1.80GB는 불안정, 1.82GB·1.87GB는 로드 중 segfault**(E13).
-- 그래서 **약 1.75GB 이하**로 정밀도를 배정합니다. HCX 0.59GB, Qwen2.5 0.56GB(어텐션도 int16이지만 모델 폭이 작음), Kanana 1.49GB (각각 NB 폴더 실측 크기).
-- 4토큰 NB와 1토큰 NB를 함께 올리면 이 상한을 넘어서, 4토큰 세트 하나만 쓰고 생성 때도 4토큰 NB를 씁니다(7.3절).
+- 그래서 **약 1.8GB 미만**(1.49GB는 정상, 1.80GB는 불안정, 1.82GB는 로드 실패)으로 정밀도를 배정합니다. HCX 0.59GB, Qwen2.5 0.56GB(어텐션도 int16이지만 모델 폭이 작음), Kanana 1.49GB (각각 NB 폴더 실측 크기).
+- Kanana는 4토큰 NB와 1토큰 NB를 함께 올리면 이 상한을 넘어서, 4토큰 세트 하나만 쓰고 생성 때도 4토큰 NB를 씁니다(E15). HCX는 두 세트를 함께 올려도 약 1.38GB로 상한 안이지만, 같은 실행기를 써서 4토큰 세트 하나로 통일했습니다(7.3절).
 
 ### 5.6 다른 방법으로 보존을 시도했다가 버린 것
 
@@ -1241,7 +1243,7 @@ python3 port/stage.py hcx6b 4     # → /data/local/tmp/hcx6b_pf4 로 adb push
 
 1. `host.bin`을 읽어 모델 크기, Norm 가중치, RoPE 표, 고정 앞부분 K/V, fp16 임베딩을 메모리에 올립니다.
 2. 임베딩 표를 줄마다 int8로 바꿔 lm_head 후보 추리기용 사본을 만듭니다.
-3. **NB 48개를 전부 메모리에 올리고 준비시킵니다** (`vip_create_network` + `vip_prepare_network`). 이후 생성 중에는 NB를 내리거나 다시 올리지 않습니다. HCX 로드 약 2~5초.
+3. **NB 48개를 전부 메모리에 올리고 준비시킵니다** (`vip_create_network` + `vip_prepare_network`). 이후 생성 중에는 NB를 내리거나 다시 올리지 않습니다. HCX 로드 실측 약 2초(로그 "loaded 48 NBs").
 4. NB마다 입력·출력 버퍼를 만들고, 각 버퍼의 정밀도(uint8/int16)·scale·zero point·fl을 VIPLite에 물어 저장합니다(`query`).
 5. 고정 앞부분 K/V(fp32)를 각 어텐션 NB의 `past_k`, `past_v` 입력 버퍼 앞칸에 정수로 바꿔 써 둡니다.
 
@@ -1288,7 +1290,7 @@ x = (q − zp) * scale     또는     x = q / 2^fl
 
 ### 7.3 4토큰 일괄 처리와 추측 검증
 
-**왜 4토큰인가:** NPU 호출 한 번에는 고정 비용이 있습니다. 16토큰 NB 한 번이 1토큰 NB 16번보다 4.9~6.4배 빨랐습니다(E15). 그런데 1토큰 NB 세트와 다토큰 NB 세트를 함께 올리면 메모리 상한(1.75GB)을 넘습니다. 그래서 **4토큰 NB 한 세트로 입력 처리와 생성을 모두** 합니다.
+**왜 4토큰인가:** NPU 호출 한 번에는 고정 비용이 있습니다. 16토큰 NB 한 번이 1토큰 NB 16번보다 4.9~6.4배 빨랐습니다(E15). 그런데 Kanana는 1토큰 NB 세트와 다토큰 NB 세트를 함께 올리면 메모리 상한(약 1.8GB)을 넘었습니다. 그래서 **4토큰 NB 한 세트로 입력 처리와 생성을 모두** 합니다.
 
 - **입력 처리(prefill):** 질문 토큰을 4개씩 넣습니다. 14토큰 질문이면 (고정 앞부분 3개 제외) 약 3번.
 - **생성(decode):** 한 번에 실제 토큰은 1개만 확정됩니다. 남는 3칸이 아까우니 **추측 초안**을 넣습니다.
@@ -1352,7 +1354,7 @@ NB 결과로 각 칸의 다음 토큰을 확인:
 
 | 구간 | 시간 |
 |---|---|
-| NB 48개 로드 | 약 2~5초 (앱 시작 시 한 번) |
+| NB 48개 로드 | 약 2초 (앱 시작 시 한 번) |
 | 4토큰 처리 한 번의 NPU | 약 240ms (어텐션 24개 + MLP 24개) |
 | 4토큰 처리 한 번의 CPU (Norm, 덧셈, 변환) | 약 16ms |
 | lm_head (행 하나) | 약 24ms |
@@ -1430,18 +1432,18 @@ NB 결과로 각 칸의 다음 토큰을 확인:
 | 2 | (선택) 파인튜닝 | `M6_candidates/scripts/sft_*.py` | 르엘과 겹치는 학습 문장 제거 | 2~5분 |
 | 3 | 층별 ONNX + calib + host.bin | `docker run --gpus all … qwen35-env:gpu python3 make_board.py --name X --model …` | 로그의 층마다 `onnx_vs_hf_worst_cos`가 0.9999 이상, ITER 수 | 약 10분 |
 | 4 | NB 빌드 | `NAME=X ./port/build_all.sh` (어텐션 int16이 필요하면 `ATT16=…`) | 블록마다 `OK`, `FAIL` 0개 | 약 8분 (48개) |
-| 5 | 보드에 올리기 | `python3 port/stage.py X 4` | NB 총량 1.75GB 이하 | 1~2분 |
+| 5 | 보드에 올리기 | `python3 port/stage.py X 4` | NB 총량 약 1.8GB 미만 | 1~2분 |
 | 6 | 보드 측정 | `port/board_test.sh X <토크나이저 경로>` | TF, 자유 생성 일치, 문장당 시간 | 약 30분 |
 | 7 | 판정 | `tf_tool.py score`, `agree.py`, 규칙 채점 | TF 97% 이상, 같은 답 비율 | — |
 
 **문제가 생기면 이 순서로 의심합니다 (실제로 겪은 순서):**
 
-1. **fp32 경로부터:** 3단계 cos가 1.0이 아니면 그래프를 잘못 짠 것입니다. 양자화 문제가 아닙니다.
+1. **fp32 경로부터:** 3단계 cos가 0.9999 이상이 아니면 그래프를 잘못 짠 것입니다. 양자화 문제가 아닙니다.
 2. **입력 순서와 설정:** `blocks.txt`의 역할 번호, inputmeta의 `reverse_channel: false`, calib 파일 줄의 입력 순서.
 3. **calib:** ITER가 20(기본값)으로 들어가지 않았는지, 창이 모든 위치를 덮는지, 튀는 토큰(공백·마침표·숫자)이 들어 있는지.
 4. **블록 cos로 범인 층 찾기:** 어느 층의 어텐션/MLP가 나쁜지 보고, 그 블록만 정밀도를 올림(`ATT16`).
 5. **가짜 양자화:** PC에서 텐서 하나씩 uint8로 바꿔 보며 어느 텐서가 민감한지 찾음.
-6. **메모리:** NB 총량이 1.75GB를 넘으면 로드 중 멈춤.
+6. **메모리:** NB 총량이 약 1.8GB를 넘으면 로드 중 멈춤(1.82GB 실패).
 
 **흔한 오류:**
 
@@ -1485,7 +1487,7 @@ NB 결과로 각 칸의 다음 토큰을 확인:
 아니요. 양자화(scale 결정, 가중치 정수화)는 전부 Acuity 6.12 `pegasus quantize`가 했습니다. 우리가 짠 것은 ① 모델을 블록으로 자르는 ONNX 그래프, ② calib 입력, ③ 보드에서 CPU 몫을 계산하고 NB를 부르는 C 실행기입니다.
 
 **Q. int16이 정말 보드에서 도나요? 예전에 int16이 안 됐던 것 같은데요.**
-LLM NB에서는 됩니다. HCX MLP int16 NB가 보드에서 52,752번, Qwen이 65,160번 오류 없이 돌았고 TF 99.3%·97.3%가 나왔습니다. 앱(APK) 안에서도 돌았습니다. 예전에 안 됐던 것은 Wav2Vec2(음성)입니다. 그 모델의 LayerNorm·Softmax·Erf를 int16으로 컴파일하는 부분이 실패했습니다. 우리 LLM NB 안에는 LayerNorm·GELU가 없고(RMSNorm은 CPU), int16은 MLP 행렬 곱과 SiLU뿐이라 문제가 없었습니다. 실제 월패드 기기와 awnn 경로에서는 아직 확인하지 않았습니다.
+LLM NB에서는 됩니다. HCX MLP int16 NB가 보드에서 52,752번, Qwen이 65,160번 오류 없이 돌았고 TF 99.3%·97.3%가 나왔습니다. 앱(APK) 안에서도 돌았습니다. 예전에 안 됐던 것은 Wav2Vec2(음성)입니다. VivanteIDE 5.7.2로 만든 NB는 `layer_norm` int16 셰이더 컴파일이 실패해 멈췄고, 5.8.2로 만든 NB는 실행은 됐지만 Softmax·Erf(GELU) int16 결과가 틀렸습니다(일치 1.2%). 우리 LLM NB 안에는 LayerNorm·GELU가 없습니다(RMSNorm은 CPU). int16으로 들어간 것은 행렬 곱, SiLU, RoPE 곱셈·덧셈, 그리고 Qwen2.5 어텐션의 Softmax이고, 모두 정상 동작했습니다(Qwen2.5 TF 97.3%). 실제 월패드 기기와 awnn 경로에서는 아직 확인하지 않았습니다.
 
 **Q. CPU와 NPU가 데이터를 계속 주고받으면 느리지 않나요?**
 같은 메모리를 쓰므로 복사가 없습니다. HCX 실측으로 4토큰 처리 한 번에 NPU 240ms, CPU 16ms입니다. 느린 쪽은 NPU 계산 자체입니다.
@@ -1494,13 +1496,13 @@ LLM NB에서는 됩니다. HCX MLP int16 NB가 보드에서 52,752번, Qwen이 6
 아니요. 시작할 때 48개(또는 64개)를 전부 올리고 끝날 때까지 둡니다. KV 캐시도 어텐션 NB의 입력 버퍼 안에 있습니다.
 
 **Q. 어텐션도 int16으로 하면 더 정확하지 않나요?**
-조금 더 정확합니다(Kanana TF 92.5 → 93.4%). 하지만 층당 5배 느리고 메모리 상한을 넘깁니다. HCX는 uint8로도 99.3%라 필요 없었고, Qwen2.5는 uint8이 63%라 int16을 썼습니다.
+조금 더 정확합니다(Kanana TF 92.5 → 93.4%). 하지만 어텐션이 4~5배 느려지고, Kanana는 메모리 상한을 넘깁니다(HCX는 전부 int16이어도 약 0.8GB라 상한 안). HCX는 uint8로도 99.3%라 필요 없었고, Qwen2.5는 uint8이 63%라 int16을 썼습니다.
 
 **Q. 왜 softmax는 NPU에서 해도 되나요?**
-어텐션 안의 softmax는 입력(점수)이 마스크 −30 ~ 수십 범위로 좁고, 출력이 0~1이라 uint8로 담기 좋습니다. 블록 cos 0.9999 이상으로 확인했습니다. 마지막 출력의 softmax(어휘 확률)는 계산하지 않습니다(argmax만 필요).
+어텐션 안의 softmax는 입력(점수 + 마스크)이 HCX 12층 실측 −37.4 ~ 6.43 범위로 좁고, 출력이 0~1이라 uint8로 담기 좋습니다. 블록 cos 0.9999 이상으로 확인했습니다. 마지막 출력의 softmax(어휘 확률)는 계산하지 않습니다(argmax만 필요).
 
 **Q. 더 큰 모델(3B, 7B)도 이렇게 되나요?**
-NB 총량 상한(약 1.75GB) 때문에 1.3B(Kanana, 1.49GB)가 사실상 한계입니다. 속도도 Kanana가 1.8 TPS로 느렸습니다.
+NB 총량 상한(약 1.8GB) 때문에 1.3B(Kanana, 1.49GB)가 사실상 한계입니다. 속도도 Kanana가 1.8 TPS로 느렸습니다.
 
 **Q. 이 방법의 출처를 한 줄로 말하면?**
 "정수 행렬 곱만 NPU, 민감한 계산은 CPU"라는 mllm-NPU(ASPLOS'25) 류의 혼합 구조를, 우리 실험(lm_head 분리 → 층 분할 → 어텐션/MLP 분할)으로 T527과 Acuity 제약에 맞춘 것입니다.
@@ -1599,3 +1601,37 @@ for name, v in (("고른 텐서", x), ("튀는 칸 1개", x_out)):
   - 넓게 잡으면 600은 살지만(599.59), **나머지 1023개의 정보가 사라집니다**(보통 값 cos 0.40). 그런데 이 블록의 출력 cos는 0.9997로 멀쩡해 보입니다. 출력이 600짜리 칸 하나에 지배되기 때문입니다. **블록 하나의 cos만 보면 속기 쉽고**, 사라진 보통 값의 정보는 다음 층들에서 문제가 됩니다. 그래서 우리는 TF와 자유 생성 일치까지 봅니다(8장).
   - 좁게 잡으면 보통 값은 살지만(0.9999), 600이 2.99로 잘려 출력이 완전히 틀립니다(cos 0.16). Kanana에서 " 수" 토큰의 MLP 출력 566이 18로 잘려 문장이 끊긴 것이 이 경우입니다(5.2절).
 - **int16**은 둘 다 지킵니다(보통 값 0.9998, 600.00, 출력 1.0000). 그래서 MLP를 int16으로 했습니다.
+
+## 부록 D. 새 모델에 적용할 때 정밀도를 정하는 순서
+
+<figure>
+<svg role="img" aria-label="새 모델은 먼저 fp32 블록 그래프가 원본과 cos 1인지 확인하고, 어텐션 uint8 MLP int16 기본 구성으로 TF를 잰다. TF가 97% 미만이면 블록 cos가 낮은 어텐션 층만 int16으로 올리고, NB 총량이 약 1.8GB를 넘으면 모델이 이 칩에 너무 큰 것이다" viewBox="0 0 960 420" style="max-width:100%;height:auto;font-family:inherit" fill="none" stroke="currentColor">
+<defs><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" stroke="none"/></marker></defs>
+<rect x="300" y="10" width="360" height="40" rx="6"/><text x="480" y="35" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">make_board.py: 층마다 onnx_vs_hf_worst_cos</text>
+<line x1="480" y1="50" x2="480" y2="74" marker-end="url(#ad)"/>
+<rect x="330" y="74" width="300" height="40" rx="20"/><text x="480" y="99" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">0.9999 이상인가?</text>
+<line x1="630" y1="94" x2="700" y2="94" marker-end="url(#ad)"/><text x="664" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">아니오</text>
+<rect x="700" y="74" width="250" height="40" rx="6" style="stroke:#c62828"/><text x="825" y="92" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">그래프 오류: bias, q/k norm,</text><text x="825" y="107" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">RoPE 방식, 축부터 확인</text>
+<line x1="480" y1="114" x2="480" y2="140" marker-end="url(#ad)"/><text x="494" y="132" fill="currentColor" stroke="none" font-size="11">예</text>
+<rect x="280" y="140" width="400" height="40" rx="6" style="stroke:#00a862;stroke-width:2"/><text x="480" y="165" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">기본: 어텐션 uint8 + MLP int16, calib 창 전부 → 보드 TF</text>
+<line x1="480" y1="180" x2="480" y2="206" marker-end="url(#ad)"/>
+<rect x="330" y="206" width="300" height="40" rx="20"/><text x="480" y="231" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">TF 97% 이상인가?</text>
+<line x1="330" y1="226" x2="240" y2="226" marker-end="url(#ad)"/><text x="286" y="220" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">예</text>
+<rect x="20" y="206" width="220" height="40" rx="6" style="stroke:#00a862;stroke-width:2"/><text x="130" y="224" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">자유 생성 일치·답 품질로</text><text x="130" y="239" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">최종 확인 (HCX 99.3%)</text>
+<line x1="480" y1="246" x2="480" y2="272" marker-end="url(#ad)"/><text x="500" y="264" fill="currentColor" stroke="none" font-size="11">아니오</text>
+<rect x="250" y="272" width="460" height="40" rx="6"/><text x="480" y="290" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">블록 cos·가짜 양자화로 나쁜 층 찾기 → 그 층 어텐션만 int16 (ATT16)</text><text x="480" y="305" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">Kanana: 4개 층 · Qwen2.5: 24개 전부 (uint8 TF 63%)</text>
+<line x1="480" y1="312" x2="480" y2="338" marker-end="url(#ad)"/>
+<rect x="330" y="338" width="300" height="40" rx="20"/><text x="480" y="363" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">NB 총량 약 1.8GB 미만인가?</text>
+<line x1="630" y1="358" x2="700" y2="358" marker-end="url(#ad)"/><text x="664" y="352" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">아니오</text>
+<rect x="700" y="338" width="250" height="40" rx="6" style="stroke:#c62828"/><text x="825" y="356" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">이 칩에 모델이 큼:</text><text x="825" y="371" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">int16 층 줄이거나 더 작은 모델</text>
+<path d="M330 358 C 200 358, 200 300, 250 292" marker-end="url(#ad)"/><text x="210" y="336" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">예 → 다시 TF</text>
+<text x="480" y="410" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">MLP를 uint8로 낮추는 것은 권하지 않음: Kanana에서 13층만 낮춰도 같은 답 90 → 69 (E14)</text>
+</svg>
+<figcaption>그림 D-1. 새 모델의 정밀도 배정 순서. 우리가 세 모델에서 실제로 밟은 경로를 일반화한 것이다.</figcaption>
+</figure>
+
+**모델 크기로 미리 가늠하기 (어텐션 uint8 + MLP int16 기준, 실측 비례 추정):**
+
+- HCX 0.5B(층 24, D 1024, MLP 4096)는 NB 0.59GB, Kanana 1.3B(층 32, D 1280, MLP 5760, 어텐션 4층 int16)는 1.49GB였습니다.
+- NB 크기는 대략 "층 수 × (어텐션 가중치 × 1바이트 + MLP 가중치 × 2바이트)"에 비례합니다. 실측 HCX 12층: 어텐션 NB 4.8MB(가중치 약 630만 개 × 1바이트 = 6.3MB), MLP NB 20.0MB(가중치 약 1,260만 개 × 2바이트 = 25MB). 둘 다 단순 계산보다 작아서, NB 안에서 가중치가 압축되는 것으로 추정합니다(확인 안 함).
+- 그래서 1.3B보다 큰 모델(예: 3B)은 MLP를 int16으로 두면 상한 약 1.8GB를 넘을 가능성이 큽니다(추정, 해 보지 않음).
