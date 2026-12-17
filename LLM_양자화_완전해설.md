@@ -65,21 +65,28 @@
 
 LLM(Large Language Model, 대규모 언어 모델)은 **지금까지의 글을 보고 다음에 올 글자 조각 하나를 고르는 계산**을 반복합니다. 문장 하나를 한 번에 만드는 것이 아니라, 한 조각씩 이어 붙입니다.
 
-**토큰(token):** 모델이 다루는 글자 조각입니다. 단어보다 작을 수도, 클 수도 있습니다. 예를 들어 HCX 토크나이저는 "거실 조명을 켜 드렸습니다."를 9개 토큰으로 자릅니다. 같은 문장을 Qwen은 14개, Kanana는 7개로 자릅니다. 토크나이저(tokenizer)는 글을 토큰 번호 목록으로 바꾸는 프로그램이고, 모델마다 다릅니다.
+**토큰(token):** 모델이 다루는 글자 조각입니다. 단어보다 작을 수도, 클 수도 있습니다. 예를 들어 HCX 토크나이저는 "거실 조명을 켜 드렸습니다."를 끝 토큰 포함 9개로 자릅니다(아래 예시). 같은 문장을 Qwen은 14개, Kanana는 7개로 자릅니다. 토크나이저(tokenizer)는 글을 토큰 번호 목록으로 바꾸는 프로그램이고, 모델마다 다릅니다.
 
 **어휘(vocabulary):** 모델이 아는 토큰 전체 목록입니다. HCX는 110,592개, Qwen2.5는 151,936개, Kanana는 128,263개입니다.
 
-예시로 "거실 조명 켜 줘"에 답하는 과정을 보면:
+예시로 "거실 조명 켜 줘"에 답하는 과정을 보면 (HCX 토크나이저로 실제로 자른 결과):
 
 ```
-입력:  <|im_start|>user⏎거실 조명 켜 줘<|im_end|>⏎<|im_start|>assistant⏎   (약 14토큰, ⏎ = 줄바꿈 토큰)
-1회차: 모델 계산 → 다음 토큰 = "거실"
-2회차: (입력 + "거실") → 다음 토큰 = " 조명"
-3회차: (입력 + "거실 조명") → 다음 토큰 = "을"
-...
-9회차: → "."
-10회차: → <|im_end|>  (끝 표시 토큰, EOS)  → 멈춤
+입력 14토큰:  <|im_start|> | user | ⏎ | 거 | 실 | ␣조명 | ␣켜 | (줘의 앞 바이트) | (줘의 뒤 바이트) | <|im_end|> | ⏎ | <|im_start|> | assistant | ⏎
+1회차: 모델 계산 → 다음 토큰 = "거"
+2회차: (입력 + "거") → "실"
+3회차: (입력 + "거실") → "␣조"
+4회차: → "명을"
+5회차: → "␣켜"
+6회차: → "␣드"
+7회차: → "렸습니다"
+8회차: → "."
+9회차: → <|im_end|>  (끝 표시 토큰, EOS) → 멈춤
 ```
+
+- ⏎는 줄바꿈 토큰, ␣는 앞에 공백이 붙은 토큰이라는 표시입니다.
+- "줘"처럼 드문 글자는 글자 하나가 바이트 토큰 2개로 쪼개지기도 합니다.
+- "거실"이 한 토큰이 아니라 "거" + "실"인 것처럼, 토큰 경계는 사람이 생각하는 단어 경계와 다릅니다.
 
 `<|im_start|>`, `<|im_end|>` 같은 것은 **채팅 형식(chat template)** 토큰입니다. "여기서부터 사용자 말", "여기서부터 모델 답"을 표시합니다. 모델은 학습할 때 이 형식을 봤기 때문에, 형식이 다르면 엉뚱하게 답합니다.
 
@@ -308,6 +315,47 @@ zp    = round(−min / scale)
 - "dynamic"은 텐서마다 fl을 따로 정한다는 뜻입니다.
 - 대가: NPU에서 느립니다. HCX 한 층 실측(4토큰): 어텐션 uint8 3.11ms, 어텐션 int16 16.6ms(5.3배), MLP int16 9.73ms. 메모리도 2배입니다.
 - **Acuity에서 int16은 dynamic_fixed_point로만 됩니다.** asymmetric_affine int16, symmetric_affine int16, perchannel int16은 지원하지 않습니다(PROGRESS.md 기록).
+
+#### NPU 안에서 정수 행렬 곱은 어떻게 계산되나
+
+양자화는 "입력"만 정수로 바꾸는 것이 아닙니다. **가중치도 정수로 바뀌고, 곱셈과 덧셈도 정수로 합니다.** Acuity는 ONNX의 `MatMul(입력, 가중치 상수)`를 `fullconnect`라는 연산으로 바꾸고, 가중치 행렬 전체에 scale·zero point 하나씩을 정합니다(텐서당 하나, per-tensor).
+
+실수 행렬 곱 `y = Σ_k x_k × w_k` 를 정수로 하면:
+
+```
+x_k ≈ (qx_k − zx) × sx          (입력: uint8)
+w_k ≈ (qw_k − zw) × sw          (가중치: uint8)
+y   ≈ sx × sw × Σ_k (qx_k − zx)(qw_k − zw)      ← Σ 부분은 정수 곱셈·덧셈만 (int32 누적기)
+qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
+    = round( (sx × sw / sy) × 정수합 ) + zy
+```
+
+- NPU가 실제로 하는 일은 **8비트 × 8비트 곱을 int32에 계속 더하고**, 마지막에 배율 `sx × sw / sy` 한 번 곱해 다시 8비트로 줄이는 것입니다. 이것이 8비트가 빠른 이유입니다.
+- **bias(더하는 상수)는 int32**이고, scale이 `sx × sw`로 정해집니다. 누적기에 그대로 더하기 위해서입니다.
+- int16(dynamic fixed point)도 같은 원리입니다. 16비트 × 16비트를 더 넓은 누적기에 더하고, 소수점 위치(fl)만 맞춰 줍니다.
+
+**실제 파일로 확인 (HCX v6b 12층 어텐션 NB의 `blk_uint8.quantize`):**
+
+| 텐서 | 정밀도 | 범위 | scale | zero point |
+|---|---|---|---|---|
+| o 행렬 곱의 입력 (어텐션 가중합 결과) | u8 | −1.36 ~ 1.36 | 0.01066 | 128 |
+| o 행렬 곱의 **가중치** Wo (2048 × 1024) | u8 | −0.387 ~ 0.391 | 0.003049 | 127 |
+| o 행렬 곱의 bias | **i32** | — | 3.2499 × 10⁻⁵ | 0 |
+| o 행렬 곱의 출력 | u8 | −0.56 ~ 1.00 | 0.00613 | 92 |
+
+- bias scale 3.2499 × 10⁻⁵ = 입력 scale 0.01066 × 가중치 scale 0.003049 입니다. 위 공식 그대로입니다.
+- 가중치 2백만 개(2048 × 1024)가 **scale 하나**를 같이 씁니다. 가중치 범위가 ±0.39라서 한 칸 0.003입니다. 우리 결과(TF 99.3%)를 보면 가중치 쪽 손실은 크지 않았습니다. 문제는 늘 activation(중간값) 쪽이었습니다.
+
+**같은 NB 안의 다른 중간값들 (어디가 넓고 어디가 좁은지):**
+
+| 중간값 | 범위 | uint8 한 칸 |
+|---|---|---|
+| 어텐션 점수 q·kᵀ/√d (마스크 더하기 전) | −87.1 ~ 72.7 | 0.627 |
+| softmax 출력 | 0 ~ 0.994 | 0.0039 |
+| 어텐션 가중합 (o 곱 입력) | −1.36 ~ 1.36 | 0.0107 |
+| 입력 h (RMSNorm 후) | −16.9 ~ 12.0 | 0.113 |
+
+어텐션 점수는 범위가 넓어 한 칸이 0.63이나 됩니다. 하지만 softmax는 큰 점수 몇 개가 결과를 거의 정하기 때문에, 작은 점수 차이가 뭉개져도 결과(softmax 출력)는 크게 바뀌지 않습니다. 그래서 어텐션 NB는 uint8로도 블록 cos 0.9999 이상이 나옵니다.
 
 #### 그 밖의 방식 (우리가 시도했거나 검토한 것)
 
@@ -594,6 +642,40 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 - perchannel int8(pcq)은 0.9425로 효과가 없었고, int16은 1.0이지만 층당 32ms로 느렸습니다.
 - 이후 HCX, Qwen2.5도 같은 구조를 씁니다.
 
+### 3.3 "범인 텐서"를 찾은 방법: 가짜 양자화 (fake quantization)
+
+**아이디어:** 보드에서는 중간값을 꺼내 볼 수 없습니다. 그래서 PC에서 층 하나를 fp32로 계산하면서, **중간 텐서 하나만** "uint8로 바꿨다가 바로 실수로 되돌리는" 흉내를 냅니다. 그 텐서 하나 때문에 결과가 얼마나 망가지는지 보면, 정수로 바꾸면 안 되는 텐서가 어디인지 보입니다.
+
+```python
+# M5_kanana/scripts/diag_fakequant.py 핵심 (요약)
+def fake_quant(v, lo, hi):              # lo, hi = calib에서 본 그 텐서의 최솟값, 최댓값
+    sc = (hi - lo) / 255; zp = round(-lo / sc)
+    return (clip(round(v / sc) + zp, 0, 255) - zp) * sc   # uint8로 갔다가 돌아온 값
+
+for 텐서 in ["x", "h_in", "q", "k", "v", "scores", "probs", "attn_o", "o_proj", "x1", "h_post", "gu", "down", "y"]:
+    y_fq = 층_계산(나머지는 fp32, 이 텐서만 fake_quant)
+    Δcos = cos(y_fq − x, y_정답 − x)       # 층이 더한 "변화량"끼리 비교
+```
+
+- **Δcos를 쓰는 이유:** y와 x는 residual 덕분에 원래 비슷해서, `cos(y, y_정답)`은 층이 망가져도 0.99가 나옵니다. 층이 **더한 부분**(y − x)끼리 비교해야 차이가 보입니다.
+
+**Kanana 3층 결과 (`M5_kanana/README.md` 3.2절):**
+
+| 이 텐서 하나만 uint8로 | 범위 | 중앙값 크기 | Δcos |
+|---|---|---|---|
+| **x (층 입력 residual)** | −18.9 ~ **46.9** | 0.50 | **0.9888** |
+| **x1 (어텐션 후 residual)** | −12.7 ~ 32.7 | 0.52 | **0.9946** |
+| **y (층 출력 residual)** | −15.9 ~ 40.2 | 0.54 | **0.9915** |
+| o_proj 출력 | −19.6 ~ 8.7 | 0.21 | 0.9979 |
+| gate·up, down | — | — | 0.9986 |
+| q, k, v, scores, probs, attn_o | — | — | 0.9999 이상 |
+
+- residual 세 개(x, x1, y)만 눈에 띄게 낮습니다. 범위는 ±47인데 값 대부분은 0.5 근처라서, 한 칸(약 0.26)이 보통 값의 절반입니다.
+- 어텐션 내부 계산(q, k, v, 점수, softmax)은 uint8로 바꿔도 거의 그대로입니다.
+- 0층은 x 범위가 ±0.4로 작아서 통째 uint8로도 괜찮았습니다. **층이 깊어질수록 residual이 커진다**는 것과 맞습니다.
+- 같은 3층을 채널별 양자화(pcq)로 바꿔도 0.9404 → 0.9425로 거의 그대로였습니다. 가중치 문제가 아니라 activation(중간값) 문제라는 뜻입니다.
+- **결론:** residual 세 개가 NB 안에 있지 않도록 자르면 된다 → 4장의 분할.
+
 ---
 
 ## 4. 어떻게 나눴나
@@ -696,6 +778,95 @@ d = MatMul(s × u, W_down) → [1,4,1024]  (출력)
 | | 출력 `k_new`, `v_new` | [1, 8, 4, 128] | 이번 4토큰의 k, v (CPU가 past에 써 넣음) |
 | MLP | `hh` | [1, 4, 1024] | RMSNorm을 지난 x1 |
 | | 출력 `d` | [1, 4, 1024] | MLP 결과 (x1에 더할 값) |
+
+<figure>
+<svg role="img" aria-label="어텐션 NB의 past_k 버퍼는 124칸이다. 앞 3칸은 시작할 때 고정 앞부분의 fp32 K로 채우고, 처리마다 새로 계산한 k를 다음 칸에 써 넣는다. 이번에 넣는 4토큰의 k는 버퍼가 아니라 NB 안에서 맨 뒤 4칸에 붙는다" viewBox="0 0 960 250" style="max-width:100%;height:auto;font-family:inherit" fill="none" stroke="currentColor">
+<text x="150" y="22" fill="currentColor" stroke="none" font-size="12">past_k 입력 버퍼 (124칸, 칸 하나 = 토큰 하나의 k: 8머리 × 128)</text>
+<text x="790" y="22" fill="currentColor" stroke="none" font-size="12">k_new (NB 안에서 붙음)</text>
+<text x="20" y="53" fill="currentColor" stroke="none" font-size="11">시작</text>
+<rect x="150" y="36" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="180" y="36" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="210" y="36" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="240" y="36" width="26" height="24"/>
+<rect x="270" y="36" width="26" height="24"/>
+<rect x="300" y="36" width="26" height="24"/>
+<rect x="330" y="36" width="26" height="24"/>
+<rect x="360" y="36" width="26" height="24"/>
+<rect x="390" y="36" width="26" height="24"/>
+<rect x="420" y="36" width="26" height="24"/>
+<rect x="450" y="36" width="26" height="24"/>
+<rect x="480" y="36" width="26" height="24"/>
+<rect x="510" y="36" width="26" height="24"/>
+<rect x="540" y="36" width="26" height="24"/>
+<rect x="570" y="36" width="26" height="24"/>
+<rect x="600" y="36" width="26" height="24"/>
+<rect x="630" y="36" width="26" height="24"/>
+<rect x="660" y="36" width="26" height="24"/>
+<rect x="690" y="36" width="26" height="24"/>
+<rect x="720" y="36" width="26" height="24"/>
+<text x="760" y="53" fill="currentColor" stroke="none" font-size="12">…</text>
+<rect x="790" y="36" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="826" y="36" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="862" y="36" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="898" y="36" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<text x="20" y="93" fill="currentColor" stroke="none" font-size="11">입력 처리 후</text>
+<rect x="150" y="76" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="180" y="76" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="210" y="76" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="240" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="270" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="300" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="330" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="360" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="390" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="420" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="450" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="480" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="510" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="540" y="76" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="570" y="76" width="26" height="24"/>
+<rect x="600" y="76" width="26" height="24"/>
+<rect x="630" y="76" width="26" height="24"/>
+<rect x="660" y="76" width="26" height="24"/>
+<rect x="690" y="76" width="26" height="24"/>
+<rect x="720" y="76" width="26" height="24"/>
+<text x="760" y="93" fill="currentColor" stroke="none" font-size="12">…</text>
+<rect x="790" y="76" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="826" y="76" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="862" y="76" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="898" y="76" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<text x="20" y="133" fill="currentColor" stroke="none" font-size="11">생성 1번 후(예)</text>
+<rect x="150" y="116" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="180" y="116" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="210" y="116" width="26" height="24" style="fill:currentColor;fill-opacity:.25"/>
+<rect x="240" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="270" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="300" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="330" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="360" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="390" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="420" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="450" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="480" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="510" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="540" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="570" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="600" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="630" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="660" y="116" width="26" height="24" style="fill:#00a862;fill-opacity:.35;stroke:#00a862"/>
+<rect x="690" y="116" width="26" height="24"/>
+<rect x="720" y="116" width="26" height="24"/>
+<text x="760" y="133" fill="currentColor" stroke="none" font-size="12">…</text>
+<rect x="790" y="116" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="826" y="116" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="862" y="116" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<rect x="898" y="116" width="32" height="24" style="stroke:#c62828;stroke-width:2"/>
+<text x="150" y="172" fill="currentColor" stroke="none" font-size="11">회색 = 고정 앞부분 3칸 (host.bin의 fp32 K를 정수로 써 둠) · 초록 = 처리할 때마다 CPU가 k_new를 받아 써 넣은 칸 · 빈칸 = 마스크로 가림</text>
+<text x="150" y="192" fill="currentColor" stroke="none" font-size="11">빨강 = 이번 호출의 4토큰. NB 안에서 Concat(past_k, k_new)로 128칸이 되고, 마스크가 "자기보다 뒤"를 가림</text>
+<text x="150" y="216" fill="currentColor" stroke="none" font-size="11">추측 초안이 틀려 버린 칸은 다음 호출에서 덮어씀. 문맥 128 = past 124 + 새 4 → 질문 + 답이 약 120토큰을 넘으면 멈춤</text>
+</svg>
+<figcaption>그림 4-1. KV 캐시가 어텐션 NB 입력 버퍼 안에서 채워지는 순서 (HCX, 칸 수는 일부만 그림).</figcaption>
+</figure>
 
 **마스크가 어떻게 생겼나 (예: 앞에 10토큰이 있고, 새 토큰 4개를 넣을 때):**
 
@@ -1125,25 +1296,59 @@ x = (q − zp) * scale     또는     x = q / 2^fl
 **prompt-lookup 추측 검증 (`draft`, 실행기 330~347줄):**
 
 ```
-지금까지: "… 거실 조명을 켜"
-초안 찾기: 마지막 2토큰("조명을 켜")이 앞에서 나온 적 있나?
-   → 질문이나 지금까지 답, 또는 draft.bin(전형적인 답 문장 모음)에서 찾음
-   → 그 뒤에 왔던 3토큰을 초안으로: " 드렸", "습니다", "."
-NB 한 번에 넣음: [ "켜"(확정) | " 드렸" | "습니다" | "." ]
+지금까지 확정: "거 | 실 | ␣조 | 명을 | ␣켜"
+초안 찾기: 마지막 토큰들("명을 ␣켜")이 앞에서 나온 적 있나?
+   → 질문, 지금까지의 답, 또는 draft.bin(전형적인 답 문장 모음)에서 찾음
+   → draft.bin의 "…명을 ␣켜 ␣드 렸습니다 ." 에서 뒤 3토큰을 초안으로: "␣드", "렸습니다", "."
+NB 한 번에 넣음: [ "␣켜"(확정) | "␣드" | "렸습니다" | "." ]
 NB 결과로 각 칸의 다음 토큰을 확인:
-   "켜" 다음 = " 드렸" ✓  → 채택
-   " 드렸" 다음 = "습니다" ✓ → 채택
-   "습니다" 다음 = "." ✓ → 채택
-   "." 다음 = <|im_end|> → 이것도 새로 얻음
-→ 한 번에 4토큰 진행 (평소 1토큰)
+   "␣켜" 다음 = "␣드" ✓        → 채택
+   "␣드" 다음 = "렸습니다" ✓    → 채택
+   "렸습니다" 다음 = "." ✓      → 채택
+   "." 다음 = <|im_end|>        → 이것도 새로 얻음
+→ 한 번에 4토큰 진행 (추측 없으면 1토큰)
 ```
+(설명용 예시입니다. 실제 이 문장에서 처리마다 몇 개가 채택됐는지는 기록하지 않았고, 합계 5개 채택만 기록돼 있습니다. 7.4절)
 
 - 초안이 틀리면 틀린 칸부터 버립니다. 버린 칸의 KV는 마스크로 가려지고 다음에 덮어써집니다.
 - **결과가 바뀌지 않습니다(원리상):** 채택 기준이 "NB가 직접 고른 토큰과 같은가"라서, 초안이 없을 때와 같은 답이 나와야 합니다. 실측으로는 4칸 일괄 계산과 1칸 계산의 미세한 수치 차이 때문에 Qwen 파인튜닝 220문장 중 1문장, Qwen 원본 10문장이 달라졌습니다(E22).
 - 초안 수락률: HCX 파인튜닝 52%, Kanana 28%. 파인튜닝으로 답 형식이 일정해지면 초안이 잘 맞습니다.
 - 효과 (HCX): 문장당 4.82초 → 2.98초 (220문장 평균, E19)
 
-### 7.4 시간이 어디에 쓰이나 (HCX 파인튜닝 v4, 보드 실측)
+### 7.4 한 문장을 처음부터 끝까지 따라가기 ("거실 조명 켜 줘", HCX 파인튜닝 v4, 보드 실측)
+
+<figure>
+<svg role="img" aria-label="거실 조명 켜 줘 한 문장은 고정 앞부분 3토큰을 미리 계산해 두고, 나머지 11토큰을 4토큰 NB 세 번으로 처리해 0.84초에 첫 토큰을 내고, 이후 네 번의 처리에서 추측 초안 5개가 채택되어 총 9토큰을 2.05초에 만든다" viewBox="0 0 960 250" style="max-width:100%;height:auto;font-family:inherit" fill="none" stroke="currentColor">
+<text x="20" y="22" fill="currentColor" stroke="none" font-size="13" font-weight="700">입력 14토큰</text>
+<rect x="20" y="34" width="90" height="34" rx="4" style="fill:currentColor;fill-opacity:.12"/><text x="65" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">앞 3토큰</text>
+<rect x="114" y="34" width="120" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="174" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 1 (4토큰)</text>
+<rect x="238" y="34" width="120" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="298" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 2 (4토큰)</text>
+<rect x="362" y="34" width="100" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="412" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 3 (3토큰)</text>
+<text x="65" y="88" text-anchor="middle" fill="currentColor" stroke="none" font-size="10">PC에서 fp32로</text><text x="65" y="101" text-anchor="middle" fill="currentColor" stroke="none" font-size="10">미리 계산 (0초)</text>
+<text x="288" y="92" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">입력 처리 = TTFT 0.84초 → 첫 토큰 "거"</text>
+<line x1="20" y1="124" x2="940" y2="124" stroke-dasharray="2 4"/>
+<text x="20" y="150" fill="currentColor" stroke="none" font-size="13" font-weight="700">생성: 처리 4번, 한 번에 실제 1토큰 + 초안 최대 3토큰</text>
+<rect x="20" y="162" width="200" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="120" y="184" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 4</text>
+<rect x="226" y="162" width="200" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="326" y="184" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 5</text>
+<rect x="432" y="162" width="200" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="532" y="184" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 6</text>
+<rect x="638" y="162" width="200" height="34" rx="4" style="stroke:#00a862;stroke-width:2"/><text x="738" y="184" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">처리 7</text>
+<text x="480" y="222" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">초안 5개 채택 → 4번 처리로 8토큰 ("실 조명을 켜 드렸습니다." + 끝 토큰) · 생성 1.21초</text>
+<text x="480" y="242" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">총 2.05초, 9토큰, 처리 7번 = NB 호출 336번 (7 × 48)</text>
+</svg>
+<figcaption>그림 7-2. 한 문장의 실제 처리 순서. 추측 검증이 없었다면 생성에 처리 8번이 필요했다.</figcaption>
+</figure>
+
+실행기 출력 마지막 줄 `E 9 2.049 7 5 14 0.842` 의 뜻: 답 9토큰, 총 2.049초, 처리 7번, 초안 채택 5개, 입력 14토큰, 입력 처리 0.842초.
+
+| 구간 | 내용 | 시간 |
+|---|---|---|
+| 고정 앞부분 | `<|im_start|>user⏎` 3토큰의 K/V는 host.bin에 이미 있음 | 0 |
+| 입력 처리 | 나머지 11토큰을 4 + 4 + 3으로 세 번 처리. 마지막 행의 lm_head로 첫 토큰 "거" | 0.842초 (TTFT) |
+| 생성 | 처리 4번. 매번 [확정 토큰 + 초안 3개]를 넣고, NB 결과와 초안이 맞는 만큼 채택. 초안 5개가 맞음 | 1.207초 |
+| 합계 | "거실 조명을 켜 드렸습니다." + 끝 토큰 = 9토큰 | 2.049초 |
+| 생성 TPS | (9 − 1) ÷ (2.049 − 0.842) | 6.6 |
+
+### 7.5 시간이 어디에 쓰이나 (HCX 파인튜닝 v4, 보드 실측)
 
 | 구간 | 시간 |
 |---|---|
@@ -1151,6 +1356,7 @@ NB 결과로 각 칸의 다음 토큰을 확인:
 | 4토큰 처리 한 번의 NPU | 약 240ms (어텐션 24개 + MLP 24개) |
 | 4토큰 처리 한 번의 CPU (Norm, 덧셈, 변환) | 약 16ms |
 | lm_head (행 하나) | 약 24ms |
+| 4토큰 처리 한 번 전체 (NPU + CPU + lm_head) | 약 0.3초 (E19 실측 0.298초) |
 | TTFT (220문장 평균) | 1.03초 (0.62~1.92) |
 | 생성 TPS (220문장 평균) | 7.2 |
 | "거실 조명 켜 줘" → "거실 조명을 켜 드렸습니다." | TTFT 0.84초, 총 2.05초 |
@@ -1324,7 +1530,8 @@ NB 총량 상한(약 1.75GB) 때문에 1.3B(Kanana, 1.49GB)가 사실상 한계�
 | SiLU, SwiGLU, MLP | 1.3 |
 | TF (teacher forcing) | 8.1 |
 | 추측 검증 (prompt-lookup) | 7.3 |
-| 가짜 양자화 (fake quantization) | 3.2 |
+| 가짜 양자화 (fake quantization) | 3.2, 3.3 |
+| 직접 해 보는 실습 | 부록 C |
 
 ## 부록 B. 자료 위치
 
@@ -1339,3 +1546,56 @@ NB 총량 상한(약 1.75GB) 때문에 1.3B(Kanana, 1.49GB)가 사실상 한계�
 | Acuity 호출 | `M5_kanana/scripts/acuity.sh`, `build_block.sh` |
 | 보드 실행기 | `M5_kanana/scripts/board/kanana_runner.c` |
 | 블록 결과물 예 | `M5_kanana/work/chain/onnx_hcx6bpf4/L12a/` (block.onnx, blk.json, blk_inputmeta.yml, blk_uint8.quantize, wksp_uint8_nbg_unify/). calib npy·blk.data·컴파일 중간 폴더는 12/17 용량 정리 때 지웠습니다. `make_board.py`와 `build_all.sh`를 다시 돌리면 생깁니다. |
+
+## 부록 C. 직접 해 보기: 튀는 값 하나가 8비트를 망치는 것을 30초 만에 보기
+
+`numpy`만 있으면 됩니다(프레임워크 불필요). 파일: `t527-llm/tools/toy_quant.py`
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+
+def q_u8(v, lo, hi):                       # uint8 asymmetric affine 왕복
+    sc = (hi - lo) / 255; zp = np.round(-lo / sc)
+    return (np.clip(np.round(v / sc) + zp, 0, 255) - zp) * sc
+
+def q_i16(v, amax):                        # int16 dynamic fixed point 왕복
+    fl = int(np.floor(np.log2(32767 / amax)))
+    return np.clip(np.round(v * 2**fl), -32768, 32767) / 2**fl, fl
+
+def cos(a, b): return float(a @ b / np.linalg.norm(a) / np.linalg.norm(b))
+
+x = rng.normal(0, 0.5, 1024)               # 보통 값: 대부분 ±1
+x_out = x.copy(); x_out[7] = 600.0         # 한 칸만 600으로 튐 (massive activation)
+W = rng.normal(0, 0.03, (1024, 1024))
+
+m = np.arange(1024) != 7                   # 튀는 칸을 뺀 "보통 값" 1023개
+for name, v in (("고른 텐서", x), ("튀는 칸 1개", x_out)):
+    a = q_u8(v, v.min(), v.max())          # 범위를 본 값 전체로 (넓게)
+    b = q_u8(v, -3, 3)                     # 범위를 ±3으로 (좁게, 600은 잘림)
+    c, fl = q_i16(v, np.abs(v).max())
+    print(f"{name}")
+    for t, z in (("uint8 넓게", a), ("uint8 좁게", b), (f"int16 fl={fl}", c)):
+        print(f"  {t:12s} 보통 값 cos {cos(z[m], v[m]):.4f} | 튀는 칸 {z[7]:8.2f} (원래 {v[7]:.2f}) | 출력 W@x cos {cos(W@z, W@v):.4f}")
+```
+
+실행 결과 (`python3 tools/toy_quant.py`, 실제 출력):
+
+```
+고른 텐서
+  uint8 넓게     보통 값 cos 1.0000 | 튀는 칸     0.48 (원래 0.47) | 출력 W@x cos 1.0000
+  uint8 좁게     보통 값 cos 0.9999 | 튀는 칸     0.47 (원래 0.47) | 출력 W@x cos 0.9999
+  int16 fl=14  보통 값 cos 1.0000 | 튀는 칸     0.47 (원래 0.47) | 출력 W@x cos 1.0000
+튀는 칸 1개
+  uint8 넓게     보통 값 cos 0.3961 | 튀는 칸   599.59 (원래 600.00) | 출력 W@x cos 0.9997
+  uint8 좁게     보통 값 cos 0.9999 | 튀는 칸     2.99 (원래 600.00) | 출력 W@x cos 0.1613
+  int16 fl=5   보통 값 cos 0.9998 | 튀는 칸   600.00 (원래 600.00) | 출력 W@x cos 1.0000
+```
+
+읽는 법:
+
+- **고른 텐서**(값이 전부 ±1 근처)는 uint8로 바꿔도 거의 그대로입니다(cos 1.0000). CNN이나 어텐션 내부가 이런 경우입니다.
+- **튀는 칸이 하나 있으면** uint8로는 둘 중 하나를 잃습니다.
+  - 넓게 잡으면 600은 살지만(599.59), **나머지 1023개의 정보가 사라집니다**(보통 값 cos 0.40). 그런데 이 블록의 출력 cos는 0.9997로 멀쩡해 보입니다. 출력이 600짜리 칸 하나에 지배되기 때문입니다. **블록 하나의 cos만 보면 속기 쉽고**, 사라진 보통 값의 정보는 다음 층들에서 문제가 됩니다. 그래서 우리는 TF와 자유 생성 일치까지 봅니다(8장).
+  - 좁게 잡으면 보통 값은 살지만(0.9999), 600이 2.99로 잘려 출력이 완전히 틀립니다(cos 0.16). Kanana에서 " 수" 토큰의 MLP 출력 566이 18로 잘려 문장이 끊긴 것이 이 경우입니다(5.2절).
+- **int16**은 둘 다 지킵니다(보통 값 0.9998, 600.00, 출력 1.0000). 그래서 MLP를 int16으로 했습니다.
