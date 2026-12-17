@@ -27,6 +27,7 @@ h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spac
 @media(max-width:640px){.br{grid-template-columns:minmax(0,1fr) 4.2em}.bl{grid-column:1/3}.bt{grid-column:1}.bn{grid-column:1/3}}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}
 .figs div{padding:12px 14px 0 0}.figs b{display:block;font:700 30px "Space Grotesk",sans-serif}.figs span{font-size:14px;opacity:.9}
+figure{margin:22px 0}figure svg{max-width:100%;height:auto;display:block}figcaption{color:var(--mut);font-size:14px;margin-top:6px}
 ol.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}
 ol.steps li{padding:12px 14px 4px 0;border-right:1px solid var(--line)}ol.steps li:last-child{border-right:0}
 ol.steps b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}
@@ -66,9 +67,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 </div></header>
 <section class="band hero"><div class="w">
 <h2>HCX 0.5B 한 층의 NPU 시간 (보드 실측, 4토큰) — 정밀도에 따라</h2>
-<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<p class="sub">HCX 0.5B 한 층(4토큰)을 정밀도별로 따로 잰 NPU 시간. 짧을수록 좋음.</p>
 <div class="br"><span class="bl">어텐션 int16</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">16.6ms</span><span class="bn">uint8보다 5배 느림 → 쓰지 않음</span></div><div class="br"><span class="bl">MLP int16</span><span class="bt"><span class="bf" style="width:58.6%"></span></span><span class="bv">9.73ms</span><span class="bn">튀는 값(±600)을 담으려고 사용</span></div><div class="br"><span class="bl">어텐션 uint8</span><span class="bt"><span class="bf" style="width:18.7%"></span></span><span class="bv">3.11ms</span><span class="bn">채택</span></div><div class="br win"><span class="bl">MLP int16 + 어텐션 uint8 (채택 조합)</span><span class="bt"><span class="bf" style="width:77.1%"></span></span><span class="bv">12.8ms</span><span class="bn">한 층씩 따로 잰 합 · 24층 연속 실행 실측은 NPU 0.24초</span></div>
-<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+<div class="figs"><div><b>7.2</b><span>생성 TPS (HCX 파인튜닝 v4)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
 </div></section>
 <section class="band" style="padding-bottom:8px"><div class="w">
 <ol class="steps"><li><b>준비</b><span class="sn">Docker·보드 연결</span><span class="sd">qwen35-env:gpu, t527-npu:v1.2, adb</span></li><li><b>선택</b><span class="sn">SFT</span><span class="sd">월패드 응답 미세조정</span></li><li><b>1단계</b><span class="sn">make_board.py</span><span class="sd">층별 ONNX 48개 + calib + host.bin</span></li><li><b>2단계</b><span class="sn">build_all.sh</span><span class="sd">Acuity import → quantize → export</span></li><li><b>3단계</b><span class="sn">실행기 컴파일</span><span class="sd">NDK clang, VIPLite</span></li><li><b>4단계</b><span class="sn">stage.py</span><span class="sd">보드로 복사 0.59GB</span></li><li><b>5단계</b><span class="sn">board_test.sh</span><span class="sd">TF·르엘 생성·디코딩·채점</span></li></ol>

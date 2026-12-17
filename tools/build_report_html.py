@@ -35,6 +35,7 @@ CFG = {
         h1="하루 만에 문장당 22.7초에서 2.98초로: Kanana를 다듬다가 작은 HCX를 길들이는 쪽으로 방향을 바꾼 날",
         lede="오전에는 Kanana 1.3B의 정밀도와 호출 방식을 바꿔 9.7초까지 줄였고, 오후에는 후보 모델을 비교한 뒤 HCX 0.5B를 미세조정해 보드에 올렸습니다. 무엇을 왜 골랐는지, 무엇이 안 됐는지, 어디서 실수했는지까지 적었습니다.",
         hero="르엘 220문장, 보드 실측 문장당 시간 (이날 측정)",
+        figs=[("8.03", "생성 tok/s (이날 계산식, 목표 3)"), ("99.3%", "TF 일치율"), ("194/220", "PC FP32와 같은 답"), ("0.59GB", "NB 48개 총량")],
         bars=[("Kanana m16 (아침 기준)", 22.7, "TF 92.5% · 생성 1.23 tok/s"),
               ("Kanana 4토큰 + 추측 검증", 9.7, "TF 91.2% · 생성 1.96 tok/s"),
               ("HCX 0.5B SFT, 4토큰, 추측 없음", 4.82, "앞 40문장 · 생성 3.88 tok/s"),
@@ -52,6 +53,7 @@ CFG = {
         lede="모델을 층마다 어텐션과 MLP로 잘라 ONNX 48개를 만들고, Acuity로 어텐션은 uint8, MLP는 int16으로 양자화해 NB를 만든 뒤, 보드의 C 실행기가 CPU(fp32 덧셈·정규화·lm_head)와 NPU(층 계산)를 번갈아 부릅니다. 각 단계의 명령과 이유를 순서대로 적었습니다.",
         hero="HCX 0.5B 한 층의 NPU 시간 (보드 실측, 4토큰) — 정밀도에 따라",
         unit="ms",
+        sub="HCX 0.5B 한 층(4토큰)을 정밀도별로 따로 잰 NPU 시간. 짧을수록 좋음.",
         bars=[("어텐션 int16", 16.6, "uint8보다 5배 느림 → 쓰지 않음"),
               ("MLP int16", 9.73, "튀는 값(±600)을 담으려고 사용"),
               ("어텐션 uint8", 3.11, "채택"),
@@ -69,6 +71,7 @@ CFG = {
         h1="T527 NPU에서 한국어 LLM 3종 원본·파인튜닝 보드 비교: 이번 주 결과와 예상 질문 41개",
         lede="1부는 위키 댓글에 그대로 붙여 넣는 주간보고, 2부는 파트장님 예상 질문과 답입니다. 숫자는 모두 실측이고, 추정은 따로 표시했습니다.",
         hero="보드 실측 생성 TPS (르엘 220 평균, 높을수록 빠름)", unit="TPS",
+        sub="(답 토큰 − 1) ÷ (총 시간 − TTFT). 토크나이저가 달라 모델끼리 그대로 비교하면 안 됨.",
         bars=[("Kanana + 시스템 프롬프트", 2.5, "TTFT 6.3초 · PC와 같은 답 45/220"),
               ("Kanana MLP int16", 1.25, "TTFT 12.7초 · 같은 답 90/220"),
               ("Kanana 4토큰 + 추측 검증", 1.8, "TTFT 3.2초 · 같은 답 82/220"),
@@ -77,6 +80,26 @@ CFG = {
         steps=[("12/11", "층 단위 분할", "ATT·MLP NB + CPU fp32"), ("12/12–14", "Kanana 보드", "MLP int16, 4토큰 + 추측"),
                ("12/14", "HCX 0.5B SFT", "7.5 TPS, TF 99.3%"), ("12/15", "검증·앱", "새 시험셋 87%, 대화 앱"),
                ("12/16", "일반상식", "망각 87→28%, 리플레이 76%")]),
+    "quant": dict(
+        md="LLM_양자화_완전해설.md", out="LLM_양자화_완전해설.html", title="LLM 양자화 완전 해설 — T527 NPU",
+        search="한국어 소형 LLM(HCX SEED 0.5B, Qwen2.5 0.5B, Kanana 1.3B)을 Allwinner T527 NPU에 올리기 위해 한 양자화를 처음 보는 사람도 이해하고 재현할 수 있게 쓴 해설서입니다. LLM 구조, 양자화 수식(uint8 asymmetric affine, int16 dynamic fixed point), calib과 KL divergence, 통짜 NB가 실패한 이유, 층 분할 아이디어의 출처, 어텐션·MLP NB 분할 방법, Acuity pegasus 명령과 인자, 보드 C 실행기, 검증 지표, 재현 체크리스트를 그림과 함께 담았습니다. 기술 해설, 튜토리얼, 엔지니어링 문서.",
+        meta="해설서 · 2026-12-17 · 근거: 실험 기록 E1~E26, 스크립트, 보드 실측",
+        h1="LLM 양자화 완전 해설: 통짜 NB는 왜 실패했고, 층을 어떻게 나눠 T527 NPU에서 돌렸나",
+        lede="모델 전체를 NB 하나로 만들면 도구 버그, 8비트 한계, 오차 누적 때문에 답이 0/32였습니다. 층마다 어텐션 NB와 MLP NB로 자르고, 범위가 넓은 덧셈·정규화·어휘 점수는 CPU fp32로 남기고, MLP만 int16으로 해서 PC 원본과 다음 토큰 99.3% 일치에 도달했습니다. 기초 개념부터 명령어까지 순서대로 설명합니다.",
+        hero="보드에서 PC 원본과 같은 다음 토큰 비율 (높을수록 양자화 손실이 적음)", unit="%",
+        sub="르엘 220문장 teacher forcing 기준. 7월 통짜 NB만 32칸 비교.",
+        figs=[("0/32 → 99.3%", "통짜 NB → 층 분할 + MLP int16"), ("48개", "HCX NB (층마다 어텐션·MLP)"), ("0.59GB", "NB 총량 (상한 약 1.75GB)"), ("7.2 TPS", "생성 속도, TTFT 1.03초")],
+        bars=[("7월 통짜 NB uint8 (SmolLM2, 32칸)", 0, "0/32 · 도구 축 버그 고친 뒤에도"),
+              ("Kanana 층 분할, 전부 uint8", 86.9, "MLP 값 ±600이 ±10으로 잘림"),
+              ("Kanana 층 분할 + MLP int16 + calib 288", 92.5, "PC와 같은 답 45 → 90/220"),
+              ("Qwen2.5 0.5B 파인튜닝 (어텐션도 int16)", 97.3, "같은 답 134/220"),
+              ("HCX 0.5B 파인튜닝 (어텐션 uint8 + MLP int16)", 99.3, "같은 답 194/220 · 생성 7.2 TPS")],
+        steps=[("7/15", "연산 지원 확인", "33개 중 30개 그대로"), ("7/16", "통짜 NB", "축 버그 → fp32 32/32, uint8 0/32"),
+               ("7/20", "정밀도·lm_head 분리", "int16 보드 포화, CPU lm_head로 첫 의미 토큰"),
+               ("8/11", "보정 7종", "첫 토큰만 회복 → 층 분할 보류"),
+               ("12/11", "층 분할", "Qwen3.5 블록 NB → Kanana ATT/MLP 분할"),
+               ("12/12", "MLP int16", "massive activation, calib 288"),
+               ("12/14", "4토큰 + 추측 검증", "HCX TF 99.3%")]),
 }
 C = CFG[sys.argv[1] if len(sys.argv) > 1 else "report"]
 md = (ROOT / C["md"]).read_text()
@@ -104,6 +127,8 @@ barh = "".join(
     f'<span class="bt"><span class="bf" style="width:{v / mx * 100:.1f}%"></span></span>'
     f'<span class="bv">{v:g}{C.get("unit", "초")}</span><span class="bn">{note}</span></div>' for i, (n, v, note) in enumerate(bars))
 
+FIGS = C.get("figs", [("7.2", "생성 TPS (HCX 파인튜닝 v4)"), ("99.3%", "TF 일치율"), ("194/220", "PC FP32와 같은 답"), ("0.59GB", "NB 48개 총량")])
+figh = "".join(f"<div><b>{a}</b><span>{b}</span></div>" for a, b in FIGS)
 steps = C["steps"]
 steph = "".join(f'<li><b>{d}</b><span class="sn">{n}</span><span class="sd">{t}</span></li>' for d, n, t in steps)
 
@@ -136,6 +161,7 @@ h1{{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spa
 @media(max-width:640px){{.br{{grid-template-columns:minmax(0,1fr) 4.2em}}.bl{{grid-column:1/3}}.bt{{grid-column:1}}.bn{{grid-column:1/3}}}}
 .figs{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}}
 .figs div{{padding:12px 14px 0 0}}.figs b{{display:block;font:700 30px "Space Grotesk",sans-serif}}.figs span{{font-size:14px;opacity:.9}}
+figure{{margin:22px 0}}figure svg{{max-width:100%;height:auto;display:block}}figcaption{{color:var(--mut);font-size:14px;margin-top:6px}}
 ol.steps{{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}}
 ol.steps li{{padding:12px 14px 4px 0;border-right:1px solid var(--line)}}ol.steps li:last-child{{border-right:0}}
 ol.steps b{{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}}
@@ -175,9 +201,9 @@ footer{{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}}
 </div></header>
 <section class="band hero"><div class="w">
 <h2>{C["hero"]}</h2>
-<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<p class="sub">{C.get("sub", "입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.")}</p>
 {barh}
-<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+<div class="figs">{figh}</div>
 </div></section>
 <section class="band" style="padding-bottom:8px"><div class="w">
 <ol class="steps">{steph}</ol>

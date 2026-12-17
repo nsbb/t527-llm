@@ -27,6 +27,7 @@ h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 14px;letter-spac
 @media(max-width:640px){.br{grid-template-columns:minmax(0,1fr) 4.2em}.bl{grid-column:1/3}.bt{grid-column:1}.bn{grid-column:1/3}}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:0;border-top:1px solid rgba(255,255,255,.35);margin-top:22px}
 .figs div{padding:12px 14px 0 0}.figs b{display:block;font:700 30px "Space Grotesk",sans-serif}.figs span{font-size:14px;opacity:.9}
+figure{margin:22px 0}figure svg{max-width:100%;height:auto;display:block}figcaption{color:var(--mut);font-size:14px;margin-top:6px}
 ol.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:0;border-top:3px solid var(--ink)}
 ol.steps li{padding:12px 14px 4px 0;border-right:1px solid var(--line)}ol.steps li:last-child{border-right:0}
 ol.steps b{display:block;font:700 14px "Space Grotesk",sans-serif;color:var(--mut)}
@@ -66,9 +67,9 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 </div></header>
 <section class="band hero"><div class="w">
 <h2>보드 실측 생성 TPS (르엘 220 평균, 높을수록 빠름)</h2>
-<p class="sub">입력 처리와 생성을 합친 문장 하나의 평균 시간. 짧을수록 좋음.</p>
+<p class="sub">(답 토큰 − 1) ÷ (총 시간 − TTFT). 토크나이저가 달라 모델끼리 그대로 비교하면 안 됨.</p>
 <div class="br"><span class="bl">Kanana + 시스템 프롬프트</span><span class="bt"><span class="bf" style="width:31.6%"></span></span><span class="bv">2.5TPS</span><span class="bn">TTFT 6.3초 · PC와 같은 답 45/220</span></div><div class="br"><span class="bl">Kanana MLP int16</span><span class="bt"><span class="bf" style="width:15.8%"></span></span><span class="bv">1.25TPS</span><span class="bn">TTFT 12.7초 · 같은 답 90/220</span></div><div class="br"><span class="bl">Kanana 4토큰 + 추측 검증</span><span class="bt"><span class="bf" style="width:22.8%"></span></span><span class="bv">1.8TPS</span><span class="bn">TTFT 3.2초 · 같은 답 82/220</span></div><div class="br"><span class="bl">Qwen2.5 0.5B 파인튜닝</span><span class="bt"><span class="bf" style="width:100.0%"></span></span><span class="bv">7.9TPS</span><span class="bn">TTFT 1.0초 · 같은 답 134/220 (토큰이 잘게 쪼개짐)</span></div><div class="br win"><span class="bl">HCX 0.5B 파인튜닝 v4</span><span class="bt"><span class="bf" style="width:91.1%"></span></span><span class="bv">7.2TPS</span><span class="bn">TTFT 1.03초 · 같은 답 194/220 · "거실 조명을 켜 드렸습니다." 2.05초</span></div>
-<div class="figs"><div><b>8.03</b><span>생성 tok/s (목표 3)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
+<div class="figs"><div><b>7.2</b><span>생성 TPS (HCX 파인튜닝 v4)</span></div><div><b>99.3%</b><span>TF 일치율</span></div><div><b>194/220</b><span>PC FP32와 같은 답</span></div><div><b>0.59GB</b><span>NB 48개 총량</span></div></div>
 </div></section>
 <section class="band" style="padding-bottom:8px"><div class="w">
 <ol class="steps"><li><b>12/11</b><span class="sn">층 단위 분할</span><span class="sd">ATT·MLP NB + CPU fp32</span></li><li><b>12/12–14</b><span class="sn">Kanana 보드</span><span class="sd">MLP int16, 4토큰 + 추측</span></li><li><b>12/14</b><span class="sn">HCX 0.5B SFT</span><span class="sd">7.5 TPS, TF 99.3%</span></li><li><b>12/15</b><span class="sn">검증·앱</span><span class="sd">새 시험셋 87%, 대화 앱</span></li><li><b>12/16</b><span class="sn">일반상식</span><span class="sd">망각 87→28%, 리플레이 76%</span></li></ol>
