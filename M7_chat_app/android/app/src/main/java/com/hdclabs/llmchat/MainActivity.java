@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView chat, status;
     private Spinner spinner;
+    private Button unloadBtn;
     private android.widget.CheckBox memBox, numBox;
     private ScrollView scroll;
     private EditText input;
@@ -91,6 +92,27 @@ public class MainActivity extends Activity {
         reset.setText("새 대화");
         reset.setOnClickListener(v -> { history.clear(); appendLine("— 새 대화 —", Color.GRAY, false); });
         top.addView(reset);
+        unloadBtn = new Button(this);
+        unloadBtn.setText("모델 내리기");
+        unloadBtn.setOnClickListener(v -> {
+            if (curModel < 0) {                       // 내려 둔 상태 → 스피너에 보이는 모델을 다시 올림
+                loadModel(spinner.getSelectedItemPosition());
+                return;
+            }
+            String name = MODELS[curModel][0];
+            ready = false; busy = false;
+            curModel = -1;
+            loadSeq++;                                // 진행 중인 로드는 취소
+            send.setEnabled(false);
+            unloadBtn.setText("모델 올리기");
+            setStatus(name + " 내리는 중…");
+            loader.execute(() -> {
+                stopProcBlocking();
+                setStatus("모델 내림 · NPU 비어 있음 (다시 쓰려면 '모델 올리기' 또는 모델 선택)");
+                appendLine("[" + name + "] 내림", Color.GRAY, false);
+            });
+        });
+        top.addView(unloadBtn);
         root.addView(top);
         LinearLayout opts = new LinearLayout(this);
         memBox = new android.widget.CheckBox(this); memBox.setText("이전 대화 기억 (문맥 128토큰, SFT는 한 턴만 학습)"); memBox.setChecked(false);
@@ -202,6 +224,7 @@ public class MainActivity extends Activity {
         ready = false;
         busy = false;          // 생성 중에 바꿔도 다음 모델에서 보내기가 막히지 않게
         curModel = idx;
+        if (unloadBtn != null) unloadBtn.setText("모델 내리기");
         history.clear();
         final int seq = ++loadSeq;
         String[] m = MODELS[idx];
