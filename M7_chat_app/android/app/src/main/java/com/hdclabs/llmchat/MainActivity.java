@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
     private Button send;
     private final SpannableStringBuilder log = new SpannableStringBuilder();
 
-    private Process proc;
-    private OutputStream procIn;
+    private volatile Process proc;
+    private volatile OutputStream procIn;
     private BpeTokenizer tok;
     private JSONObject tpl;
     private int ctx = 128, tRows = 4;
@@ -177,27 +177,48 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void stopProc() {
+    /** 모델 로드·정지는 이 스레드 하나에서 차례로 (겹쳐 뜨는 실행기 방지) */
+    private final java.util.concurrent.ExecutorService loader = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile int loadSeq = 0;   // 가장 최근 선택 번호: 이전 선택의 로드는 시작 전에 버림
+
+    /** 실행기를 끝내고 프로세스가 실제로 사라질 때까지 기다린다 (NPU 메모리 해제 대기). loader 스레드에서만 부름 */
+    private void stopProcBlocking() {
         ready = false;
-        if (proc != null) { proc.destroy(); proc = null; }
+        Process p = proc;
+        proc = null;
+        procIn = null;
+        if (p == null) return;
+        try {
+            p.destroy();                                                   // SIGTERM
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();                                       // SIGKILL
+                p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            Thread.sleep(300);                                             // 드라이버가 NPU 메모리를 돌려줄 여유
+        } catch (InterruptedException ignored) { }
     }
 
     private void loadModel(int idx) {
-        stopProc();
+        ready = false;
+        busy = false;          // 생성 중에 바꿔도 다음 모델에서 보내기가 막히지 않게
         curModel = idx;
         history.clear();
+        final int seq = ++loadSeq;
         String[] m = MODELS[idx];
         for (String need : new String[]{"chat.json", "tok.txt", "host.bin", "blocks.txt"}) {
             if (!new File(m[1], need).exists()) {
                 setStatus(m[0] + " — 아직 보드에 없음 (" + m[1] + "/" + need + ")");
                 appendLine("[" + m[0] + "] 이 모델은 아직 보드에 올라가 있지 않습니다. 다른 모델을 골라 주세요.", Color.rgb(180, 90, 0), false);
                 send.setEnabled(false);
+                loader.execute(this::stopProcBlocking);
                 return;
             }
         }
         setStatus(m[0] + " 로딩 중…");
         send.setEnabled(false);
-        new Thread(() -> {
+        loader.execute(() -> {
+            stopProcBlocking();
+            if (seq != loadSeq) return;   // 그 사이 다른 모델을 골랐음
             try {
                 long t0 = System.currentTimeMillis();
                 File dir = new File(m[1]);
@@ -212,15 +233,16 @@ public class MainActivity extends Activity {
                 env.put("KCHAT", "1");
                 for (String kv : m[2].split(" ")) if (kv.contains("=")) env.put(kv.split("=")[0], kv.split("=")[1]);
                 pb.redirectErrorStream(true);
-                proc = pb.start();
-                procIn = proc.getOutputStream();
-                final Process my = proc;
+                if (seq != loadSeq) return;
+                Process my = pb.start();
+                procIn = my.getOutputStream();
+                proc = my;
                 new Thread(() -> readLoop(my, m[0], t0, t1)).start();
             } catch (Exception e) {
                 setStatus("로드 실패: " + e);
                 appendLine("[오류] " + e, Color.RED, false);
             }
-        }).start();
+        });
     }
 
     private void readLoop(Process p, String name, long t0, long t1) {
@@ -353,8 +375,10 @@ public class MainActivity extends Activity {
                 line.append('\n');
                 Thread.sleep(30);   // ansStart 설정 후 스트림 시작
                 tFirst = 0; tWrite = System.currentTimeMillis();
-                procIn.write(line.toString().getBytes(StandardCharsets.UTF_8));
-                procIn.flush();
+                OutputStream out = procIn;
+                if (out == null || !ready) throw new java.io.IOException("모델이 바뀌는 중입니다. 준비된 뒤 다시 보내 주세요.");
+                out.write(line.toString().getBytes(StandardCharsets.UTF_8));
+                out.flush();
             } catch (Exception e) {
                 appendLine("[오류] " + e, Color.RED, false);
                 busy = false;
@@ -365,7 +389,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        stopProc();
+        loadSeq++;
+        Process p = proc; proc = null;
+        if (p != null) p.destroyForcibly();
+        loader.shutdownNow();
         super.onDestroy();
     }
 }
