@@ -48,7 +48,7 @@
 | 질문 | 짧은 답 | 자세한 곳 |
 |---|---|---|
 | 통짜로 ONNX → NB 하면 왜 안 됐나 | ① Acuity 도구 버그(정규화 축이 틀어짐), ② NPU는 8비트만 빠르고 실수는 7초/토큰, ③ 8비트 오차가 24층을 지나며 쌓임, ④ 어휘 점수(lm_head)처럼 범위가 넓은 값이 8비트에 안 담김. 7가지 보정을 다 해 봐도 여러 토큰을 생성하면 문맥을 잃었습니다. | 2장 |
-| 나누는 아이디어는 어디서 | **직접적인 계기는 12/11 VeriSilicon(NPU 제조사)이 공개한 `qwen2.5_7b_decode.json`**: 디코더 블록 하나를 NB 하나로 만들고 KV 캐시는 밖에서 입력으로 넣는 구조를 보고 그대로 가져왔습니다. 큰 방향(행렬 곱은 NPU, 민감한 계산은 CPU)은 7월 조사(mllm-NPU 논문 등)와 7/20 lm_head CPU 분리 실험에서 이미 알고 있었습니다. 블록을 다시 어텐션/MLP로 쪼개고 residual을 CPU로 뺀 것은 우리 진단(가짜 양자화)으로 정했습니다. | 3장 |
+| 나누는 아이디어는 어디서 | **VeriSilicon(T527 NPU 설계사) GitHub `acuity-models`의 `qwen2.5_7b_decode.json`.** 이 파일을 보기 전(7~8월)에는 통짜 NB 하나로 했고 실패했습니다. 12/11에 이 파일에서 "디코더 블록 하나 = NB 하나, KV 캐시는 밖에서 입력"인 구조를 보고 블록 단위로 바꿨습니다. 블록을 다시 어텐션/MLP로 쪼개고 residual을 CPU로 뺀 것은 우리 진단(가짜 양자화)으로 덧붙였습니다. | 3장 |
 | 어떻게, 무엇으로 나눴나 | 층마다 **어텐션 NB 1개 + MLP NB 1개**. 나누는 도구는 따로 없고, PyTorch 가중치를 읽어 ONNX 그래프를 **직접 짜는 파이썬 스크립트**(`make_board.py`)로 만들었습니다. | 4장 |
 | 왜 그 자리에서 나눴나 | 층과 층 사이를 흐르는 값(residual)이 ±47까지 튀는데 보통 값은 0.5 정도라서 8비트에 담으면 뭉개집니다. 그 값이 지나가는 덧셈과 정규화를 CPU 실수 계산으로 빼면, NPU에는 범위가 고른 값만 들어갑니다. | 4.2 |
 | 무엇을 어떻게 보존했나 | ① 덧셈·정규화·임베딩·어휘 점수는 CPU fp32, ② MLP는 int16(값이 ±600까지 튐), ③ 학습 데이터에서 뽑은 보정 입력(calib) 168~363개, ④ 매번 같은 앞부분 토큰의 K/V를 PC에서 fp32로 미리 계산, ⑤ 마지막 후보 8개는 fp16으로 다시 채점 | 5장 |
@@ -574,11 +574,48 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 
 ## 3. 나누는 아이디어는 어디서 왔나
 
-한 곳에서 한 번에 가져온 것이 아니라, 세 단계가 겹쳐서 나온 결론입니다.
+> **핵심: 블록으로 나누는 방식은 VeriSilicon(T527 NPU 설계사)의 GitHub 저장소 `VeriSilicon/acuity-models`에 있는 `qwen2.5_7b_decode.json`을 보고 가져왔습니다.**
+> - **이 파일을 보기 전 (7월~8월): 모델 전체를 통짜 NB 하나로 만들었습니다.** 두 달 가까이 보정을 붙여 봤지만 생성이 살아나지 않았습니다(2장).
+> - **이 파일을 본 뒤 (12/11): 디코더 블록마다 NB를 하나씩 만들고 KV 캐시는 밖에서 넣는 방식으로 바꿨고, 처음으로 제대로 동작했습니다.**
 
-1. **큰 방향 (7/15 조사):** mllm-NPU 논문 등에서 "LLM 전체를 NPU에 넣지 말고, 큰 행렬 곱만 NPU에 두고 민감한 계산은 CPU에"라는 방향을 이미 알고 있었습니다. 하지만 7~8월에는 더 단순한 통짜 방식부터 시도했고 실패했습니다(2장).
-2. **직접적인 계기 (12/11 오전):** VeriSilicon(NPU 제조사)이 공개한 `qwen2.5_7b_decode.json`을 열어 보고, 제조사가 **디코더 블록 하나를 NB 하나로 만들고 KV 캐시는 그래프 밖에서 입력으로 넣는다**는 것을 확인했습니다(3.1절 아래). 이 방식을 그대로 가져와 같은 날 Qwen3.5를 블록 단위로 변환했습니다(E8).
-3. **최종 구조 (12/11 오후, 우리 진단):** 블록 하나를 통째로 NB로 만들어도 깊은 층에서는 정확도가 떨어졌습니다. 가짜 양자화로 residual(±47)이 범인임을 찾고, 블록을 다시 **어텐션 NB와 MLP NB로 쪼개고 residual 덧셈과 RMSNorm은 CPU로** 뺐습니다(E10). 이 부분은 VeriSilicon 파일에 없던, 우리가 추가한 것입니다.
+<figure>
+<svg role="img" aria-label="VeriSilicon qwen2.5_7b_decode.json을 보기 전에는 통짜 NB 하나로 실패했고, 본 뒤에는 블록마다 NB를 만들어 성공했다" viewBox="0 0 960 200" style="max-width:100%;height:auto;font-family:inherit" fill="none" stroke="currentColor">
+<defs><marker id="vs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" stroke="none"/></marker></defs>
+<rect x="20" y="30" width="270" height="140" rx="8" style="stroke:#c62828;stroke-width:2"/>
+<text x="155" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" font-weight="700">보기 전 (7~8월)</text>
+<rect x="60" y="72" width="190" height="50" rx="4" style="fill:#c62828;fill-opacity:.12"/>
+<text x="155" y="102" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">모델 전체 = NB 1개</text>
+<text x="155" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">생성 실패 (2장)</text>
+<line x1="300" y1="100" x2="372" y2="100" marker-end="url(#vs)"/>
+<rect x="380" y="40" width="200" height="120" rx="8" style="stroke:#1565c0;stroke-width:2"/>
+<text x="480" y="66" text-anchor="middle" fill="currentColor" stroke="none" font-size="13" font-weight="700">12/11 오전</text>
+<text x="480" y="92" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">VeriSilicon GitHub</text>
+<text x="480" y="110" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">acuity-models</text>
+<text x="480" y="128" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">qwen2.5_7b_decode.json</text>
+<line x1="590" y1="100" x2="662" y2="100" marker-end="url(#vs)"/>
+<rect x="670" y="30" width="270" height="140" rx="8" style="stroke:#00a862;stroke-width:2"/>
+<text x="805" y="56" text-anchor="middle" fill="currentColor" stroke="none" font-size="14" font-weight="700">본 뒤 (12/11~)</text>
+<rect x="690" y="72" width="70" height="50" rx="4" style="fill:#00a862;fill-opacity:.15"/><text x="725" y="102" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">블록 0</text>
+<rect x="770" y="72" width="70" height="50" rx="4" style="fill:#00a862;fill-opacity:.15"/><text x="805" y="102" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">블록 1</text>
+<text x="860" y="102" text-anchor="middle" fill="currentColor" stroke="none" font-size="13">…</text>
+<rect x="880" y="72" width="50" height="50" rx="4" style="fill:#00a862;fill-opacity:.15"/><text x="905" y="102" text-anchor="middle" fill="currentColor" stroke="none" font-size="11">N</text>
+<text x="805" y="150" text-anchor="middle" fill="currentColor" stroke="none" font-size="12">블록마다 NB, KV는 밖에서 → 동작</text>
+</svg>
+<figcaption>그림 3-0. 전환점은 VeriSilicon의 Qwen2.5 그래프 파일이었다.</figcaption>
+</figure>
+
+**순서대로:**
+
+1. **7~8월, 통짜 NB:** 모델 전체를 ONNX 하나 → NB 하나로 만들었습니다. 2장의 실패가 전부 이 방식입니다.
+2. **12/11 오전, VeriSilicon JSON 확인:** "VeriSilicon 모델 목록에 Qwen3.5가 올라왔는데 되나?"를 확인하다가 같은 저장소의 `qwen2.5_7b_decode.json`을 열었습니다. NPU 설계사가 **디코더 블록 하나를 NB 하나로 만들고, KV 캐시는 그래프 밖에서 입력으로 넣는다**는 것을 보고 이 구조를 그대로 가져왔습니다(아래 소절).
+3. **12/11 같은 날, 블록 단위 변환:** Qwen3.5를 블록 단위로 바꿔 보드에서 층마다 정확도를 쟀습니다(E8).
+4. **12/11 오후, 블록을 다시 어텐션과 MLP로:** Kanana에서 블록 하나를 통째로 NB로 만들었더니 깊은 층이 약했습니다. 가짜 양자화로 residual(±47)이 원인임을 찾아, 블록을 다시 어텐션 NB와 MLP NB로 쪼개고 그 사이의 덧셈과 RMSNorm을 CPU로 뺐습니다(E10). 이 부분은 VeriSilicon 파일에 없던 것으로, 우리가 덧붙인 것입니다.
+
+**참고 (배경 지식):**
+- 7월 조사(아래 3.1 표)에서 "큰 행렬 곱만 NPU, 민감한 계산은 CPU"라는 일반론(mllm-NPU 논문 등)은 읽었습니다.
+- 7/20 기록에도 "층별 NB"가 남은 방향 후보 네 개 중 하나로 적혀 있습니다.
+- 하지만 실제로 실행하지는 않았습니다. 이 칩에서 어떤 모양으로 나누면 되는지 구체적으로 보여 준 것은 VeriSilicon 파일이었습니다.
+- acuity-models 저장소 자체는 7월 조사 목록에도 있었지만, 그때는 "prefill/decode 그래프가 있다" 정도만 적었고 블록 구조는 12/11에 파일을 열어 보고서야 확인했습니다.
 
 ### 3.1 외부 사례 (7/15 조사, `research_*.md`)
 
