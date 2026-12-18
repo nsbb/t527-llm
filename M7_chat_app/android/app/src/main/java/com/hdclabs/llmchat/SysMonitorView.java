@@ -149,16 +149,22 @@ public class SysMonitorView extends View {
                 npuPct < 0 ? "읽을 수 없음 (드라이버 정보 접근 불가)" : String.format(Locale.US, "추론 중 %.0f%% · 쉼 %.0f%%", npuPct, 100 - npuPct), txtX);
         graph(c, graphX, y + 2 * dp, graphW, rowH - 4 * dp, npuHist, Color.rgb(46, 125, 50));
         y += rowH;
-        // NPU 메모리
+        // RAM (NPU는 전용 메모리가 없고 이 RAM을 같이 씀 → 사용량 안에 NPU 몫을 주황으로)
         double cur = npuMemCur / 1073741824.0, peak = npuMemPeak / 1073741824.0;
-        row(c, y, rowH, labW, barW, "NPU 메모리", npuMemCur < 0 ? -1 : (float) (cur / NPU_MEM_LIMIT_GB), Color.rgb(245, 124, 0),
-                npuMemCur < 0 ? "읽을 수 없음" : String.format(Locale.US, "사용 %.2fGB / 상한 약 %.1fGB · 남음 %.2fGB · 최고 %.2fGB (모든 앱 합)",
-                        cur, NPU_MEM_LIMIT_GB, Math.max(0, NPU_MEM_LIMIT_GB - cur), peak), txtX);
+        double tot = ramTotalKb / 1048576.0, avail = ramAvailKb / 1048576.0, used = tot - avail;
+        row(c, y, rowH, labW, barW, "RAM", ramTotalKb == 0 ? -1 : (float) (used / tot), Color.rgb(106, 27, 154),
+                ramTotalKb == 0 ? "읽을 수 없음" : String.format(Locale.US, "사용 %.2fGB (그중 NPU %s) / 전체 %.2fGB · 남음 %.2fGB",
+                        used, npuMemCur < 0 ? "?" : String.format(Locale.US, "%.2fGB", cur), tot, avail), txtX);
+        if (ramTotalKb > 0 && npuMemCur >= 0) {
+            float top = y + rowH * 0.22f, bot = y + rowH * 0.82f;
+            fg.setColor(Color.rgb(245, 124, 0));
+            c.drawRect(labW, top, labW + barW * (float) Math.min(1, cur / tot), bot, fg);
+        }
         y += rowH;
-        // RAM
-        double tot = ramTotalKb / 1048576.0, avail = ramAvailKb / 1048576.0;
-        row(c, y, rowH, labW, barW, "RAM", ramTotalKb == 0 ? -1 : (float) ((tot - avail) / tot), Color.rgb(106, 27, 154),
-                ramTotalKb == 0 ? "읽을 수 없음" : String.format(Locale.US, "사용 %.2fGB / 전체 %.2fGB · 남음 %.2fGB", tot - avail, tot, avail), txtX);
+        // RAM 중 NPU 몫: 한 앱이 올릴 수 있는 NB 총량 경험 한계(약 1.8GB) 대비
+        row(c, y, rowH, labW, barW, "└ NPU 몫", npuMemCur < 0 ? -1 : (float) (cur / NPU_MEM_LIMIT_GB), Color.rgb(245, 124, 0),
+                npuMemCur < 0 ? "읽을 수 없음" : String.format(Locale.US, "RAM 중 NPU가 잡은 양 %.2fGB (모든 앱 합, 최고 %.2fGB) · 한 앱 NB 한계 약 %.1fGB(실험값)",
+                        cur, peak, NPU_MEM_LIMIT_GB), txtX);
     }
 
     private void row(Canvas c, float y, float h, float labW, float barW, String label, float frac, int color, String s, float txtX) {
