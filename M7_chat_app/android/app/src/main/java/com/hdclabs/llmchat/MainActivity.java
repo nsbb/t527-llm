@@ -41,13 +41,13 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수
-            {"HCX SEED 0.5B + SFT v4", "/data/local/tmp/hcx_pf4", ""},
-            {"HCX SEED 0.5B + SFT v6b (상식 보존)", "/data/local/tmp/hcx6b_pf4", ""},
-            {"HCX SEED 0.5B 원본 (미세조정 없음)", "/data/local/tmp/hcxorig_pf4", ""},
-            {"Qwen2.5-0.5B + SFT v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
+            {"HCX SEED 0.5B 원본", "/data/local/tmp/hcxorig_pf4", ""},
+            {"HCX SEED 0.5B + 파인튜닝 v4", "/data/local/tmp/hcx_pf4", ""},
+            {"HCX SEED 0.5B + 파인튜닝 v6b (상식 보존)", "/data/local/tmp/hcx6b_pf4", ""},
             {"Qwen2.5-0.5B 원본", "/data/local/tmp/qwen25_pf4", "KMASKCLIP=1"},
+            {"Qwen2.5-0.5B + 파인튜닝 v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
+            {"Kanana-2-o 1.3B 원본", "/data/local/tmp/kanana_pf4_nosys", ""},
             {"Kanana-2-o 1.3B + 시스템 프롬프트 v2", "/data/local/tmp/kanana_pf4_sys2", ""},
-            {"Kanana-2-o 1.3B 원본 (시스템 프롬프트 없음)", "/data/local/tmp/kanana_pf4_nosys", ""},
     };
     static final int MAX_NEW = 64;
 
