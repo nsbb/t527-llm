@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
         top.addView(unloadBtn);
         root.addView(top);
         LinearLayout opts = new LinearLayout(this);
-        memBox = new android.widget.CheckBox(this); memBox.setText("이전 대화 기억 (문맥 128토큰, SFT는 한 턴만 학습)"); memBox.setChecked(false);
+        memBox = new android.widget.CheckBox(this); memBox.setText("이전 대화 기억 (문맥 128토큰, 파인튜닝은 한 턴만 학습)"); memBox.setChecked(false);
         numBox = new android.widget.CheckBox(this); numBox.setText("숫자 복원 (발화 숫자로 되돌림)"); numBox.setChecked(true);
         opts.addView(memBox); opts.addView(numBox);
         root.addView(opts);
@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
         status.setTextSize(13);
         status.setTextColor(Color.DKGRAY);
         root.addView(status);
+        root.addView(new SysMonitorView(this));   // CPU · NPU · RAM 실시간
 
         scroll = new ScrollView(this);
         chat = new TextView(this);
