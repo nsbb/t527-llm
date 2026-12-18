@@ -129,7 +129,7 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 </tr>
 <tr>
 <td>나누는 아이디어는 어디서</td>
-<td>외부: mllm-NPU 논문(ASPLOS'25), RK3588 커뮤니티 실패 사례, NXP i.MX(같은 Vivante NPU) 사례. 내부: 7/20 lm_head를 CPU로 뺐더니 처음으로 말이 되는 토큰이 나온 실험. 7/20 기록에 "층별 NB + 사이 계산 host fp32"가 다음 방향 1번으로 적혀 있습니다.</td>
+<td><strong>직접적인 계기는 12/11 VeriSilicon(NPU 제조사)이 공개한 <code>qwen2.5_7b_decode.json</code></strong>: 디코더 블록 하나를 NB 하나로 만들고 KV 캐시는 밖에서 입력으로 넣는 구조를 보고 그대로 가져왔습니다. 큰 방향(행렬 곱은 NPU, 민감한 계산은 CPU)은 7월 조사(mllm-NPU 논문 등)와 7/20 lm_head CPU 분리 실험에서 이미 알고 있었습니다. 블록을 다시 어텐션/MLP로 쪼개고 residual을 CPU로 뺀 것은 우리 진단(가짜 양자화)으로 정했습니다.</td>
 <td>3장</td>
 </tr>
 <tr>
@@ -969,7 +969,12 @@ qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
 <p>덧붙여 <strong>KV 캐시가 없어서</strong> 토큰마다 창 전체를 다시 계산해야 했고, 창(32)을 넘는 긴 답은 만들 수 없었습니다. 월패드 답(15~60토큰)과 질문을 합치면 32를 넘습니다.</p>
 <hr />
 <h2 id="3">3. 나누는 아이디어는 어디서 왔나</h2>
-<p>한 곳에서 한 번에 가져온 것이 아니라, <strong>외부 사례 조사(7월)와 우리 실험 결과(7~12월)가 겹쳐서</strong> 나온 결론입니다.</p>
+<p>한 곳에서 한 번에 가져온 것이 아니라, 세 단계가 겹쳐서 나온 결론입니다.</p>
+<ol>
+<li><strong>큰 방향 (7/15 조사):</strong> mllm-NPU 논문 등에서 "LLM 전체를 NPU에 넣지 말고, 큰 행렬 곱만 NPU에 두고 민감한 계산은 CPU에"라는 방향을 이미 알고 있었습니다. 하지만 7~8월에는 더 단순한 통짜 방식부터 시도했고 실패했습니다(2장).</li>
+<li><strong>직접적인 계기 (12/11 오전):</strong> VeriSilicon(NPU 제조사)이 공개한 <code>qwen2.5_7b_decode.json</code>을 열어 보고, 제조사가 <strong>디코더 블록 하나를 NB 하나로 만들고 KV 캐시는 그래프 밖에서 입력으로 넣는다</strong>는 것을 확인했습니다(3.1절 아래). 이 방식을 그대로 가져와 같은 날 Qwen3.5를 블록 단위로 변환했습니다(E8).</li>
+<li><strong>최종 구조 (12/11 오후, 우리 진단):</strong> 블록 하나를 통째로 NB로 만들어도 깊은 층에서는 정확도가 떨어졌습니다. 가짜 양자화로 residual(±47)이 범인임을 찾고, 블록을 다시 <strong>어텐션 NB와 MLP NB로 쪼개고 residual 덧셈과 RMSNorm은 CPU로</strong> 뺐습니다(E10). 이 부분은 VeriSilicon 파일에 없던, 우리가 추가한 것입니다.</li>
+</ol>
 <h3 id="31-715-research_md">3.1 외부 사례 (7/15 조사, <code>research_*.md</code>)</h3>
 <div class="scroll"><table>
 <thead>
@@ -997,8 +1002,8 @@ qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
 </tr>
 <tr>
 <td><strong>VeriSilicon <code>acuity-models</code></strong> (<code>qwen2.5_7b_decode.json</code>, <code>llama2_7b_prefill.json</code>)</td>
-<td>칩 제조사가 LLM 그래프를 prefill용과 decode용으로 <strong>나눠서</strong> 공개함 (그래프 구조 JSON만, 실행 가능한 NB는 없음)</td>
-<td>그래프를 쪼개는 것이 제조사도 하는 정상적인 방법</td>
+<td>칩 제조사가 LLM 그래프를 prefill용과 decode용으로 나눠서 공개함 (그래프 구조 JSON만, 가중치·실행 가능한 NB는 없음). 7월에는 목록만 봤고, 12/11에 파일을 열어 <strong>블록 단위 구조</strong>를 확인함(아래)</td>
+<td><strong>블록 하나 = NB 하나, KV 캐시는 밖에서 입력</strong>: 지금 구조의 직접적인 계기</td>
 </tr>
 <tr>
 <td><strong>Rockchip RKLLM</strong></td>
@@ -1007,6 +1012,17 @@ qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
 </tr>
 </tbody>
 </table></div>
+<h4 id="1211-verisilicon-qwen25_7b_decodejson">12/11 VeriSilicon <code>qwen2.5_7b_decode.json</code>에서 본 것 (직접적인 계기)</h4>
+<p>계기는 "VeriSilicon 모델 목록에 Qwen3.5가 올라왔는데 T527에서 되나?"라는 질문이었습니다. Qwen3.5 항목은 링크만 있고 실제 파일이 없었습니다. 대신 같은 저장소의 Qwen2.5-7B decode 그래프(JSON)를 열어 보니, 제조사가 LLM을 어떻게 나누는지가 보였습니다.</p>
+<ul>
+<li><strong>디코더 블록 하나가 그래프 하나입니다</strong> (<code>block0_decode</code>). 입력은 그 블록에 들어가는 hidden 벡터 <code>[1,1,3584]</code>입니다.</li>
+<li><strong>KV 캐시는 그래프 안에 저장하지 않고 입력으로 받습니다</strong> (<code>past_key_values [1,2,1,511,4,128]</code>, 문맥 512). 새 토큰의 k·v는 출력으로 내보냅니다.</li>
+<li>즉 제조사도 LLM을 통째로 NB 하나에 넣지 않고, <strong>블록마다 NB를 만들어 CPU 쪽 프로그램이 차례로 부르고 KV 캐시를 관리하는</strong> 구조를 전제로 합니다.</li>
+</ul>
+<p>주의할 점도 있었습니다.
+- 이 JSON은 우리가 쓰는 Acuity 6.12보다 새 버전 기준입니다. <code>rmsnormalize</code>라는 단일 연산이 들어 있는데 6.12에는 없습니다. 그래서 RMSNorm은 기본 연산으로 풀어 써야 했습니다.
+- 가중치도, 정확도 결과도 없습니다. 구조만 참고할 수 있었습니다.</p>
+<p>이 구조를 그대로 가져와 같은 날 Qwen3.5 블록 변환 스크립트를 짰습니다(<code>M4_qwen35/scripts/make_qwen35_block_onnx.py</code> 주석: "state / KV live OUTSIDE the graph, VeriSilicon block-NB style"). 그 뒤 Kanana에서 블록을 다시 어텐션과 MLP로 쪼갠 것이 지금 구조입니다(아래 E10).</p>
 <h3 id="32">3.2 우리 실험에서 이어진 흐름</h3>
 <figure>
 <svg role="img" aria-label="분할 아이디어가 발전한 순서: 7월 lm_head를 CPU로 분리, 7월 기록의 다음 방향 1번 층별 NB, 12월 Qwen3.5에서 블록 단위 NB와 DeltaNet 상태 분리, 12월 Kanana에서 층을 어텐션과 MLP로 다시 나누고 덧셈을 CPU로" viewBox="0 0 960 230" style="max-width:100%;height:auto;font-family:inherit" fill="none" stroke="currentColor">
@@ -1042,7 +1058,7 @@ qy  = round( y / sy ) + zy      ← 출력 scale로 다시 uint8
 
 <p><strong>12/11 E8: Qwen3.5-0.8B에서 층 단위 NB를 처음 만듦</strong></p>
 <ul>
-<li>7/20의 방향 1번을 실행했습니다. 층 하나를 NB 하나로 만들고, 층마다 PC 원본과 비교했습니다.</li>
+<li>7/20에 적어 둔 방향 1번("층별 NB")을, VeriSilicon JSON에서 확인한 블록 구조 그대로 실행했습니다. 층 하나를 NB 하나로 만들고, KV 캐시와 상태는 그래프 밖에서 넣고 빼며, 층마다 PC 원본과 비교했습니다.</li>
 <li>이 모델은 24층 중 18층이 DeltaNet(선형 어텐션)이라는 특이한 구조라 "상태(state) S"라는 값을 층마다 들고 다닙니다.</li>
 </ul>
 <div class="scroll"><table>
