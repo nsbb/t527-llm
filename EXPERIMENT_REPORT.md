@@ -257,6 +257,14 @@
 ### Phase C: 층 단위 분할 (RQ2, M4 Qwen3.5-0.8B → M5 Kanana, 12/11)
 
 #### E8. Qwen3.5 블록 단위 NB와 DeltaNet 하이브리드 분할
+- **계기 (12/11 오전)**: VeriSilicon 공식 저장소 https://github.com/VeriSilicon/acuity-models (로컬 `T527/acuity-models`, 커밋 `344f942`)의 그래프 2개를 열어 보고 블록 단위로 바꿨습니다. **이 파일을 보기 전(7~8월)에는 모델 전체를 통짜 NB 하나로 만들었습니다.**
+  - `models/qwen2.5_7b_decode/qwen2.5_7b_decode.json`: 이름 `qwen_2.5_7b_block0_decode`로, **디코더 블록 하나만** 들어 있는 그래프입니다.
+    - 입력: hidden `[1,1,3584]`, mask `[1,1,1,512]`, cos·sin `[1,1,1,128]`, **`past_key_values [1,2,1,511,4,128]`**
+    - 출력: 블록 출력과 새 K·V(`presents`)
+    - 안에 RMSNorm 2, fullconnect 7(q·k·v·o·gate·up·down), softmax, residual add가 들어 있습니다.
+  - `models/qwen2.5_7b_prefill/qwen2.5_7b_prefill.json`: `block0_prefill`로, 256토큰 입력 처리용입니다.
+  - 가져온 원칙: **블록 하나 = NB 하나, KV 캐시는 그래프 밖에서 입력으로 넣고 출력으로 받기, 임베딩·RoPE·마스크는 밖에서 만들기.**
+  - 이 JSON은 우리 6.12에 없는 `rmsnormalize` 연산을 써서, RMSNorm은 기본 연산으로 풀어 썼습니다. 상세 내용은 `LLM_양자화_완전해설.md` 3장에 있습니다.
 - **가설**: 층마다 NB를 따로 만들고 상태(state)를 외부 입력으로 두면, 층별로 오차를 측정하고 통제할 수 있다.
 - **결과**:
 

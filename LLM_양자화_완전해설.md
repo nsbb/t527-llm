@@ -627,19 +627,53 @@ scale을 정하려면 "이 텐서에 실제로 어떤 값이 들어오는지"를
 | **VeriSilicon `acuity-models`** (`qwen2.5_7b_decode.json`, `llama2_7b_prefill.json`) | 칩 제조사가 LLM 그래프를 prefill용과 decode용으로 나눠서 공개함 (그래프 구조 JSON만, 가중치·실행 가능한 NB는 없음). 7월에는 목록만 봤고, 12/11에 파일을 열어 **블록 단위 구조**를 확인함(아래) | **블록 하나 = NB 하나, KV 캐시는 밖에서 입력**: 지금 구조의 직접적인 계기 |
 | **Rockchip RKLLM** | 고정 크기 KV 버퍼를 로드할 때 한 번 잡고 재사용 | KV 캐시를 NB 입력 버퍼 안에 고정 크기로 둠(7장) |
 
-#### 12/11 VeriSilicon `qwen2.5_7b_decode.json`에서 본 것 (직접적인 계기)
+#### 12/11에 열어 본 파일: VeriSilicon `acuity-models`의 Qwen2.5-7B 블록 그래프 (직접적인 계기)
 
-계기는 "VeriSilicon 모델 목록에 Qwen3.5가 올라왔는데 T527에서 되나?"라는 질문이었습니다. Qwen3.5 항목은 링크만 있고 실제 파일이 없었습니다. 대신 같은 저장소의 Qwen2.5-7B decode 그래프(JSON)를 열어 보니, 제조사가 LLM을 어떻게 나누는지가 보였습니다.
+**저장소:** https://github.com/VeriSilicon/acuity-models
+- VeriSilicon(T527 NPU를 설계한 회사)이 Acuity로 변환한 모델 그래프를 모아 둔 공식 저장소입니다.
+- 12/11 11:15(KST)에 로컬로 내려받았습니다. 위치는 `/home/nsbb/travail/claude/T527/acuity-models`이고, 당시 최신 커밋은 `344f942`(2026-09-10)입니다.
 
-- **디코더 블록 하나가 그래프 하나입니다** (`block0_decode`). 입력은 그 블록에 들어가는 hidden 벡터 `[1,1,3584]`입니다.
-- **KV 캐시는 그래프 안에 저장하지 않고 입력으로 받습니다** (`past_key_values [1,2,1,511,4,128]`, 문맥 512). 새 토큰의 k·v는 출력으로 내보냅니다.
-- 즉 제조사도 LLM을 통째로 NB 하나에 넣지 않고, **블록마다 NB를 만들어 CPU 쪽 프로그램이 차례로 부르고 KV 캐시를 관리하는** 구조를 전제로 합니다.
+**계기:** "README의 LLM 목록에 Qwen3.5-0.8B가 올라왔는데 T527에서 되나?"를 확인하려고 내려받았습니다.
+- Qwen3.5 항목은 README에 Hugging Face 링크만 있고 실제 파일은 없었습니다.
+- 그래서 같은 저장소에 실제로 들어 있는 LLM 파일을 열어 봤습니다.
 
-주의할 점도 있었습니다.
-- 이 JSON은 우리가 쓰는 Acuity 6.12보다 새 버전 기준입니다. `rmsnormalize`라는 단일 연산이 들어 있는데 6.12에는 없습니다. 그래서 RMSNorm은 기본 연산으로 풀어 써야 했습니다.
-- 가중치도, 정확도 결과도 없습니다. 구조만 참고할 수 있었습니다.
+**열어 본 파일 2개:**
 
-이 구조를 그대로 가져와 같은 날 Qwen3.5 블록 변환 스크립트를 짰습니다(`M4_qwen35/scripts/make_qwen35_block_onnx.py` 주석: "state / KV live OUTSIDE the graph, VeriSilicon block-NB style"). 그 뒤 Kanana에서 블록을 다시 어텐션과 MLP로 쪼갠 것이 지금 구조입니다(아래 E10).
+1. `models/qwen2.5_7b_decode/qwen2.5_7b_decode.json` (34,886바이트)
+   - 그래프 이름(MetaData.Name)이 **`qwen_2.5_7b_block0_decode`**입니다. 모델 전체가 아니라 **디코더 블록 0번 하나**만 들어 있습니다.
+   - 입력 5개:
+     - `input_ids` `[1, 1, 3584]`: 이름은 input_ids지만 토큰 번호가 아니라 **블록에 들어오는 hidden 벡터**입니다(Qwen2.5-7B의 폭이 3584). 임베딩은 그래프 밖에서 합니다.
+     - `attention_mask` `[1, 1, 1, 512]`: 문맥 512칸짜리 마스크
+     - `Gather_1`, `Gather_2` `[1, 1, 1, 128]`: RoPE용 cos·sin. 그래프 밖에서 계산해 넣습니다.
+     - **`past_key_values` `[1, 2, 1, 511, 4, 128]`: 지난 511토큰의 K·V 캐시를 입력으로 받습니다.** (2 = K와 V, 4 = KV 머리 수, 128 = 머리 차원)
+   - 출력 2개:
+     - `logits`: 이름과 달리 **블록 출력 hidden**입니다(마지막 연산이 residual 덧셈).
+     - `presents`: 새 토큰의 K·V. 캐시에 붙이는 일은 그래프 밖에서 합니다.
+   - 안에 든 연산(83개):
+     - `rmsnormalize` 2개 (input_layernorm, post_attention_layernorm)
+     - `fullconnect` 7개: q·k·v·o, gate·up·down. 출력 폭은 q 3584, k·v 512, o 3584, gate·up 18944, down 3584
+     - RoPE(multiply·neg·concat), 어텐션 점수 `matmul`, `softmax` 1개, SwiGLU(`swish`)
+     - residual `add` 2개
+     - 즉 **어텐션 + MLP + residual이 한 그래프에 다 들어 있는 디코더 블록 한 층**입니다.
+2. `models/qwen2.5_7b_prefill/qwen2.5_7b_prefill.json` (32,054바이트)
+   - 이름 **`qwen_2.5_7b_block0_prefill`**: 역시 블록 0번 하나입니다.
+   - 입력이 `[256, 1, 3584]`(256토큰을 한 번에), 마스크 `[1, 1, 256, 256]`, cos·sin `[1, 256, 1, 128]`이고, past KV 입력은 없습니다. 입력 처리용 그래프입니다.
+
+**여기서 가져온 것:**
+- **모델 전체를 NB 하나로 만들지 않는다. 디코더 블록 하나 = NB 하나.** 층 수만큼 NB를 만들고, CPU 쪽 프로그램이 차례로 부릅니다.
+- **KV 캐시는 NB 안에 저장하지 않고 입력(past)으로 넣고, 새 K·V는 출력으로 받는다.** 캐시 관리는 CPU가 합니다.
+- **임베딩, RoPE cos·sin, 마스크는 그래프 밖에서 만들어 넣는다.**
+- **입력 처리(prefill, 여러 토큰)와 생성(decode, 1토큰)은 그래프를 따로 만든다.** 우리는 나중에 4토큰 NB 하나로 둘을 합쳤습니다(7.3절).
+
+**그대로 쓸 수 없던 것:**
+- 이 JSON은 우리 Acuity 6.12에 없는 `rmsnormalize` 단일 연산을 씁니다. 더 새 버전 기준입니다. 그래서 RMSNorm은 기본 연산으로 풀어 쓰고, 축은 `[-1]`로 고정했습니다(2.2절 버그).
+- 가중치(.data)와 NB는 없고 그래프 구조만 있습니다. 정확도·속도 결과도 없습니다.
+- VeriSilicon 그래프는 블록 하나에 residual 덧셈과 RMSNorm까지 다 넣습니다. 우리는 이 구조로 Kanana를 만들었다가 깊은 층에서 residual(±47) 때문에 정확도가 떨어져서, **블록을 다시 어텐션 NB와 MLP NB로 쪼개고 residual·RMSNorm은 CPU로** 뺐습니다(E10). 이 부분이 VeriSilicon 구조와 우리 구조의 차이입니다.
+
+**바로 이어진 일 (같은 날):**
+- 11:30경 Qwen3.5 블록 변환 계획을 세웠습니다. 계획에는 "VeriSilicon은 블록 하나를 NB 하나로 + KV/state는 그래프 밖에서 입력으로 처리함"이라고 적었습니다.
+- 그 계획대로 `M4_qwen35/scripts/make_qwen35_block_onnx.py`를 작성했습니다. 코드 주석: "state / KV live OUTSIDE the graph (inputs + outputs), VeriSilicon block-NB style".
+- 오후에는 Kanana에 적용해 ATT/MLP 분할까지 갔습니다(`6d55e96`, 12/11 15:29).
 
 ### 3.2 우리 실험에서 이어진 흐름
 

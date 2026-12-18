@@ -518,6 +518,18 @@ footer{color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
 <h3 id="phase-c-rq2-m4-qwen35-08b-m5-kanana-1211">Phase C: 층 단위 분할 (RQ2, M4 Qwen3.5-0.8B → M5 Kanana, 12/11)</h3>
 <h4 id="e8-qwen35-nb-deltanet">E8. Qwen3.5 블록 단위 NB와 DeltaNet 하이브리드 분할</h4>
 <ul>
+<li><strong>계기 (12/11 오전)</strong>: VeriSilicon 공식 저장소 https://github.com/VeriSilicon/acuity-models (로컬 <code>T527/acuity-models</code>, 커밋 <code>344f942</code>)의 그래프 2개를 열어 보고 블록 단위로 바꿨습니다. <strong>이 파일을 보기 전(7~8월)에는 모델 전체를 통짜 NB 하나로 만들었습니다.</strong><ul>
+<li><code>models/qwen2.5_7b_decode/qwen2.5_7b_decode.json</code>: 이름 <code>qwen_2.5_7b_block0_decode</code>로, <strong>디코더 블록 하나만</strong> 들어 있는 그래프입니다.<ul>
+<li>입력: hidden <code>[1,1,3584]</code>, mask <code>[1,1,1,512]</code>, cos·sin <code>[1,1,1,128]</code>, <strong><code>past_key_values [1,2,1,511,4,128]</code></strong></li>
+<li>출력: 블록 출력과 새 K·V(<code>presents</code>)</li>
+<li>안에 RMSNorm 2, fullconnect 7(q·k·v·o·gate·up·down), softmax, residual add가 들어 있습니다.</li>
+</ul>
+</li>
+<li><code>models/qwen2.5_7b_prefill/qwen2.5_7b_prefill.json</code>: <code>block0_prefill</code>로, 256토큰 입력 처리용입니다.</li>
+<li>가져온 원칙: <strong>블록 하나 = NB 하나, KV 캐시는 그래프 밖에서 입력으로 넣고 출력으로 받기, 임베딩·RoPE·마스크는 밖에서 만들기.</strong></li>
+<li>이 JSON은 우리 6.12에 없는 <code>rmsnormalize</code> 연산을 써서, RMSNorm은 기본 연산으로 풀어 썼습니다. 상세 내용은 <code>LLM_양자화_완전해설.md</code> 3장에 있습니다.</li>
+</ul>
+</li>
 <li><strong>가설</strong>: 층마다 NB를 따로 만들고 상태(state)를 외부 입력으로 두면, 층별로 오차를 측정하고 통제할 수 있다.</li>
 <li><strong>결과</strong>:</li>
 </ul>
