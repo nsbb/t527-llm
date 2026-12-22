@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수
             {"HCX SEED 0.5B · uint8/int16 양자화", "/data/local/tmp/hcxorig_pf4", ""},
             {"HCX SEED 0.5B 르엘 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx_pf4", ""},
-            {"HCX SEED 0.5B + 파인튜닝 v6b (상식 보존)", "/data/local/tmp/hcx6b_pf4", ""},
+            {"HCX SEED 0.5B 파인튜닝(상식 보존) · uint8/int16 양자화", "/data/local/tmp/hcx6b_pf4", ""},
             {"Qwen2.5-0.5B 원본", "/data/local/tmp/qwen25_pf4", "KMASKCLIP=1"},
             {"Qwen2.5-0.5B + 파인튜닝 v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
             {"Kanana-2-o 1.3B · uint8/int16 양자화", "/data/local/tmp/kanana_pf4_nosys", ""},
