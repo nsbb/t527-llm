@@ -211,7 +211,17 @@ public class DemoView extends FrameLayout {
     }
 
     // ---------- 외부에서 부르는 상태 전환 ----------
-    public void setModelName(String s) { ui.post(() -> modelChip.setText(s)); }
+    /** 상단 칩: 앞 점 색으로 상태 — 노랑 불러오는 중 / 초록 준비됨 / 빨강 실패·멈춤. 불러오는 동안은 아래 안내문도 바꿈 */
+    public void setModelName(String s) {
+        ui.post(() -> {
+            boolean loading = s.contains("불러오는 중"), bad = s.contains("실패") || s.contains("멈춤") || s.contains("정리");
+            int col = loading ? 0xFFFFC107 : bad ? 0xFFFF5252 : 0xFF4CD964;
+            android.text.SpannableString sp = new android.text.SpannableString("● " + s + (loading || bad ? "" : " · 준비됨"));
+            sp.setSpan(new android.text.style.ForegroundColorSpan(col), 0, 1, 0);
+            modelChip.setText(sp);
+            hint.setText(loading ? "모델을 NPU에 올리는 중이에요… 잠시만요" : bad ? "모델을 다시 골라 주세요 (위 칩을 눌러요)" : "“하이 원더”라고 불러 보세요");
+        });
+    }
 
     private volatile String answerLabel = "온디바이스 LLM";
     /** 답 위 이름표 "● 원더 · <모델>" */
