@@ -1,0 +1,14 @@
+# 월패드 LLM 데모: zram 보조 파일 해제 + 음성 로그 → 채팅 앱 전달 (스크립트: /data/local/tmp/llmdemo_boot.sh)
+service llmdemo /system/bin/sh /data/local/tmp/llmdemo_boot.sh
+    user root
+    group root log
+    seclabel u:r:su:s0
+    disabled
+    oneshot
+
+# 월패드 디지털 마이크(FM1388) 경로 — 원래 기존 월패드 앱이 켜던 값. 없으면 마이크 입력이 거의 0
+on boot
+    setprop vendor.audio.output.active.mic DMIC
+
+on property:sys.boot_completed=1
+    start llmdemo

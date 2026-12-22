@@ -1,0 +1,11 @@
+{
+ "head": "",
+ "user_pre": "<|im_start|>user\n",
+ "user_post": "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+ "hist_user_post": "<|im_end|>\n<|im_start|>assistant\n",
+ "asst_end": "<|im_end|>\n",
+ "name": "kanana_o_nosys",
+ "kind": "kanana_nosys",
+ "ctx": null,
+ "pfx": null
+}

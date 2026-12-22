@@ -1,6 +1,7 @@
 package com.hdclabs.llmchat;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -41,12 +42,12 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수
-            {"HCX SEED 0.5B 원본", "/data/local/tmp/hcxorig_pf4", ""},
-            {"HCX SEED 0.5B + 파인튜닝 v4", "/data/local/tmp/hcx_pf4", ""},
+            {"HCX SEED 0.5B · uint8/int16 양자화", "/data/local/tmp/hcxorig_pf4", ""},
+            {"HCX SEED 0.5B 르엘 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx_pf4", ""},
             {"HCX SEED 0.5B + 파인튜닝 v6b (상식 보존)", "/data/local/tmp/hcx6b_pf4", ""},
             {"Qwen2.5-0.5B 원본", "/data/local/tmp/qwen25_pf4", "KMASKCLIP=1"},
             {"Qwen2.5-0.5B + 파인튜닝 v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
-            {"Kanana-2-o 1.3B 원본", "/data/local/tmp/kanana_pf4_nosys", ""},
+            {"Kanana-2-o 1.3B · uint8/int16 양자화", "/data/local/tmp/kanana_pf4_nosys", ""},
             {"Kanana-2-o 1.3B + 시스템 프롬프트 v2", "/data/local/tmp/kanana_pf4_sys2", ""},
     };
     static final int MAX_NEW = 64;
@@ -60,6 +61,8 @@ public class MainActivity extends Activity {
     private EditText input;
     private Button send;
     private final SpannableStringBuilder log = new SpannableStringBuilder();
+    private DemoView demo;            // 월패드 데모 화면 (원더 스타일)
+    static final String VOICE = "com.hdclabs.ondevice.voice";
 
     private volatile Process proc;
     private volatile OutputStream procIn;
@@ -88,9 +91,13 @@ public class MainActivity extends Activity {
         for (int i = 0; i < MODELS.length; i++) names[i] = MODELS[i][0] + (new File(MODELS[i][1], "chat.json").exists() ? "" : " (없음)");
         sp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
         top.addView(sp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button back = new Button(this);
+        back.setText("데모 화면");
+        back.setOnClickListener(v -> demo.setVisibility(View.VISIBLE));
+        top.addView(back);
         Button reset = new Button(this);
         reset.setText("새 대화");
-        reset.setOnClickListener(v -> { history.clear(); appendLine("— 새 대화 —", Color.GRAY, false); });
+        reset.setOnClickListener(v -> { history.clear(); demo.clearConversation(); appendLine("— 새 대화 —", Color.GRAY, false); });
         top.addView(reset);
         unloadBtn = new Button(this);
         unloadBtn.setText("모델 내리기");
@@ -149,12 +156,30 @@ public class MainActivity extends Activity {
         send.setOnClickListener(v -> onSend());
         bottom.addView(send);
         root.addView(bottom);
-        setContentView(root);
+        root.setBackgroundColor(Color.WHITE);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.addView(root);
+        demo = new DemoView(this, new DemoView.Listener() {
+            @Override public void onTextInput(String t) { autoQ.add(t); pumpAuto(); }
+            @Override public void onMicTap() { stopGen("마이크 버튼으로 끊음"); voiceBroadcast("START_AI_WAKEUP"); }
+            @Override public void onSettings() { showModelPicker(); }
+            @Override public void onDebug() { demo.setVisibility(View.GONE); }
+        });
+        frame.addView(demo);
+        setContentView(frame);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        // 음성 앱은 모델 로드가 끝난 뒤 startVoice() 로 켠다 (loadModel 참고)
+        startLogWatcher();
 
+        int saved = prefs().getInt("model", 0);   // 마지막으로 고른 모델 (재부팅 후에도 그 모델로)
+        if (saved > 0 && saved < MODELS.length && new File(MODELS[saved][1], "chat.json").exists()) sp.setSelection(saved, false);
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) { if (pos != curModel) loadModel(pos); }
             @Override public void onNothingSelected(AdapterView<?> p) { }
         });
+        ui.postDelayed(() -> { if (curModel < 0) loadModel(spinner.getSelectedItemPosition()); }, 800);   // setSelection(…, false) 뒤엔 첫 선택 콜백이 안 올 수 있음
         takeIntent(getIntent());
     }
 
@@ -180,7 +205,83 @@ public class MainActivity extends Activity {
         if (!autoQ.isEmpty()) ui.postDelayed(this::pumpAuto, 500);
     }
 
+    /** 월패드에 올라간 모델(chat.json 있는 폴더)만 골라 선택 창 */
+    private void showModelPicker() {
+        List<Integer> ids = new ArrayList<>();
+        for (int i = 0; i < MODELS.length; i++) if (new File(MODELS[i][1], "chat.json").exists()) ids.add(i);
+        String[] names = new String[ids.size()]; int[] idx = new int[ids.size()];
+        for (int i = 0; i < idx.length; i++) { idx[i] = ids.get(i); names[i] = MODELS[idx[i]][0]; }
+        demo.showPicker(names, idx, curModel, id -> ui.post(() -> spinner.setSelection(id)));
+    }
+
+    static final long ANSWER_LIMIT_MS = 30000;   // 답은 보낸 뒤 30초까지만 (Kanana 64토큰이면 약 55초라)
+    private volatile int runnerPid = -1, genId = 0;
+    private volatile String stopNote;
+
+    /** 생성 중이면 실행기에 SIGUSR1 → 지금 토큰까지만 내고 끝냄 (모델은 그대로) */
+    private void stopGen(String why) {
+        if (!busy || runnerPid <= 0 || stopNote != null) return;
+        stopNote = why;
+        android.os.Process.sendSignal(runnerPid, 10);   // SIGUSR1
+    }
+
     private void setStatus(String s) { ui.post(() -> status.setText(s)); }
+
+    /** 음성 앱(웨이크워드·STT) 켜기 — wallpadux 대신 우리가 켠다. 필러/실패 멘트는 끔 (띵·화면으로 대신) */
+    private void startVoice() {
+        voiceBroadcast("START_AI_SERVICE");
+        Intent mute = new Intent(VOICE + ".action.SET_MENT_VOLUME").setPackage(VOICE);
+        mute.putExtra("level", 0); mute.putExtra("reason", "llmchat");
+        ui.postDelayed(() -> sendBroadcast(mute), 3000);
+    }
+
+    private void voiceBroadcast(String act) {
+        Intent it = new Intent(VOICE + ".action." + act).setPackage(VOICE);
+        it.putExtra("reason", "llmchat");
+        sendBroadcast(it);
+    }
+
+    @Override
+    public void onBackPressed() { if (demo.getVisibility() != View.VISIBLE) demo.setVisibility(View.VISIBLE); }   // 홈 앱: 뒤로 가기로 나가지 않음
+
+    /** 음성 이벤트 수신: 부팅 서비스(llmdemo_boot.sh, root)가 음성 앱 로그를 읽어 127.0.0.1:7788 로 한 줄씩 보낸다.
+     *  (앱이 logcat 을 직접 읽으면 안드로이드 13 '로그 접근 허용' 창이 매번 뜬다)
+     *  WAKE / PROC / NOSPEECH / STT <logcat 줄> */
+    private void startLogWatcher() {
+        new Thread(() -> {
+            java.net.ServerSocket ss = null;
+            while (!isDestroyed()) {
+                try {
+                    if (ss == null) { ss = new java.net.ServerSocket(); ss.setReuseAddress(true);
+                        ss.bind(new java.net.InetSocketAddress("127.0.0.1", 7788)); }
+                    try (java.net.Socket so = ss.accept();
+                         BufferedReader r = new BufferedReader(new InputStreamReader(so.getInputStream(), StandardCharsets.UTF_8))) {
+                        so.setSoTimeout(2000);
+                        String l;
+                        while ((l = r.readLine()) != null) onVoiceEvent(l);
+                    }
+                } catch (Exception e) {
+                    try { Thread.sleep(1000); } catch (InterruptedException ie) { return; }
+                }
+            }
+        }, "voice-events").start();
+    }
+
+    private void onVoiceEvent(String l) {
+        if (l.startsWith("WAKE")) { stopGen("하이원더로 끊음"); demo.onWake(); }
+        else if (l.startsWith("PROC")) demo.onProcessing();
+        else if (l.startsWith("NOSPEECH")) demo.onNoSpeech("잘 듣지 못했어요. 다시 불러 주세요.");
+        else if (l.startsWith("STT ")) {
+            int a = l.indexOf("STT: [") + 6, b = l.lastIndexOf("] (");
+            String t = a >= 6 && b > a ? l.substring(a, b).trim().replaceAll("\\s+", " ") : "";
+            if (t.replace(" ", "").matches("(하이)?원더[야요]?")) { demo.onNoSpeech("네, 말씀해 주세요. 다시 “하이 원더”라고 불러 주세요."); return; }
+            if (t.isEmpty() || t.equals("(인식 없음)")) { demo.onNoSpeech("잘 듣지 못했어요. 다시 불러 주세요."); return; }
+            demo.hideOverlay();
+            // 음성 앱이 서버 위임하며 트는 대기 음악(clip_18, 8초) 끄기 — 재생 시작 시점이 조금 늦어 여러 번 보냄
+            for (int ms : new int[]{300, 700, 1200, 2000, 3500}) ui.postDelayed(() -> voiceBroadcast("STOP_AI_VOICE"), ms);
+            ui.post(() -> { autoQ.add(t); pumpAuto(); });
+        }
+    }
 
     private volatile boolean stick = true;
 
@@ -221,7 +322,19 @@ public class MainActivity extends Activity {
         } catch (InterruptedException ignored) { }
     }
 
+    private android.content.SharedPreferences prefs() { return getSharedPreferences("demo", MODE_PRIVATE); }
+
+    /** 부팅 서비스(llmdemo_boot.sh, root)에 재부팅 요청 */
+    private void requestReboot() {
+        new Thread(() -> {
+            try (java.net.Socket so = new java.net.Socket("127.0.0.1", 7789)) {
+                so.getOutputStream().write("REBOOT\n".getBytes());
+            } catch (Exception e) { appendLine("[재부팅 요청 실패] " + e, Color.RED, false); }
+        }).start();
+    }
+
     private void loadModel(int idx) {
+        prefs().edit().putInt("model", idx).commit();
         ready = false;
         busy = false;          // 생성 중에 바꿔도 다음 모델에서 보내기가 막히지 않게
         curModel = idx;
@@ -239,10 +352,15 @@ public class MainActivity extends Activity {
             }
         }
         setStatus(m[0] + " 로딩 중…");
+        demo.setModelName(m[0] + " · 불러오는 중…");
         send.setEnabled(false);
         loader.execute(() -> {
             stopProcBlocking();
             if (seq != loadSeq) return;   // 그 사이 다른 모델을 골랐음
+            // NPU 메모리 한계(약 1.75GB): 음성 앱(약 0.17GB)이 떠 있으면 Kanana 로드 중 코드 139로 죽음 → 음성 앱 내리고 로드, 준비되면 다시 켬
+            voiceBroadcast("STOP_AI_SERVICE");
+            try { Thread.sleep(3000); } catch (InterruptedException ie) { return; }
+            if (seq != loadSeq) return;
             try {
                 long t0 = System.currentTimeMillis();
                 File dir = new File(m[1]);
@@ -278,12 +396,17 @@ public class MainActivity extends Activity {
                     for (String kv : line.split(" ")) {
                         if (kv.startsWith("CTX=")) ctx = Integer.parseInt(kv.substring(4));
                         if (kv.startsWith("T=")) tRows = Integer.parseInt(kv.substring(2));
+                        if (kv.startsWith("PID=")) runnerPid = Integer.parseInt(kv.substring(4).trim());
                     }
                     ready = true;
+                    prefs().edit().putBoolean("rebooted", false).commit();
                     long t2 = System.currentTimeMillis();
                     setStatus(name + " 준비됨 · 토크나이저 " + (t1 - t0) + "ms, NB 로드 " + (t2 - t1) + "ms · 문맥 " + ctx + "토큰");
                     ui.post(() -> send.setEnabled(true));
                     appendLine("[" + name + "] 준비됨", Color.GRAY, false);
+                    demo.setModelName(name + " · 온디바이스 LLM");
+                    demo.setAnswerLabel(name.split(" · ")[0]);
+                    startVoice();
                 } else if (line.startsWith("T ")) {
                     int id = Integer.parseInt(line.substring(2).trim());
                     if (tFirst == 0) tFirst = System.currentTimeMillis();
@@ -291,6 +414,7 @@ public class MainActivity extends Activity {
                         byte[] bb = tok.bytesOf(id);
                         ansBytes.write(bb, 0, bb.length);
                         String s = utf8Prefix(ansBytes.toByteArray());
+                        demo.updateAnswer(s);
                         ui.post(() -> {
                             log.replace(ansStart, log.length(), "AI: " + s + "\n");
                             chat.setText(log);
@@ -303,6 +427,8 @@ public class MainActivity extends Activity {
                     double sec = Double.parseDouble(f[2]), psec = Double.parseDouble(f[6]);
                     String ans = new String(ansBytes.toByteArray(), StandardCharsets.UTF_8).trim();
                     String fixed = numBox.isChecked() ? numFix(pendingUser, ans) : ans;
+                    String note = stopNote; stopNote = null;
+                    String shown = note != null ? fixed + " …" : fixed;
                     if (!fixed.equals(ans)) {
                         final String fx = fixed;
                         ui.post(() -> { log.replace(ansStart, log.length(), "AI: " + fx + "\n"); chat.setText(log); });
@@ -313,11 +439,14 @@ public class MainActivity extends Activity {
                     double ttft = (tFirst - tWrite + tokMs) / 1000.0, tot = (tEnd - tWrite + tokMs) / 1000.0;
                     double tps = ngen > 1 ? (ngen - 1) / Math.max(1e-3, tot - ttft) : 0;
                     appendLine(String.format("  TTFT %.2f초 · %.2f TPS · 총 %.2f초", ttft, tps, tot), Color.rgb(0, 110, 60), true);
+                    demo.endAnswer(shown, String.format("첫 글자(TTFT) %.1f초 · 생성 %.1f TPS · 총 %.1f초 · 입력 %s토큰 · 답 %d토큰 · NPU %s회", ttft, tps, tot, f[5], ngen, f[3])
+                            + (note != null ? " · " + note : ""));
                     appendLine(String.format("    입력 %s토큰 · 답 %d토큰 · 전체 기준 %.2f TPS · NPU %s회", f[5], ngen, ngen / tot, f[3]), Color.GRAY, false);
                     busy = false;
                     ui.post(() -> send.setEnabled(true));
                 } else if (line.startsWith("X ")) {
                     appendLine("[실행기] " + line + " — 대화가 문맥 길이를 넘었습니다. '새 대화'를 눌러 주세요.", Color.RED, false);
+                    demo.endAnswer("(대화가 너무 길어요. 새 대화로 다시 해 주세요.)", "");
                     busy = false;
                     ui.post(() -> send.setEnabled(true));
                 } else {
@@ -326,7 +455,24 @@ public class MainActivity extends Activity {
             }
             if (p == proc) {
                 int code = p.waitFor();
+                boolean wasReady = ready;
                 appendLine("[실행기 종료] 코드 " + code, Color.RED, true);
+                if (!wasReady && (code == 139 || code == 134)) {
+                    // 같은 부팅에서 큰 모델을 다시 올리면 NPU 메모리 조각화로 로드 실패 → 재부팅하면 저장된 모델로 다시 뜬다 (1회만)
+                    if (!prefs().getBoolean("rebooted", false)) {
+                        prefs().edit().putBoolean("rebooted", true).commit();
+                        demo.setModelName("NPU 메모리 정리 — 월패드를 다시 시작합니다 (약 1분 30초)");
+                        appendLine("  → NPU 메모리 조각화로 로드 실패. 재부팅 후 " + name + " 로 시작합니다.", Color.rgb(180, 90, 0), false);
+                        ui.postDelayed(this::requestReboot, 2500);
+                        return;
+                    }
+                    prefs().edit().putInt("model", 0).putBoolean("rebooted", false).commit();   // 재부팅해도 안 되면 기본 모델로
+                    demo.setModelName(name + " 로드 실패 · 기본 모델로 돌아갑니다");
+                    ui.postDelayed(() -> spinner.setSelection(0), 2000);
+                    return;
+                }
+                demo.setModelName("모델 멈춤 · 눌러서 다시 선택");
+                startVoice();
                 if (code == 139 || code == 134)
                     appendLine("  → 실행기가 메모리 오류로 죽었습니다. 보통 다른 프로그램(adb 측정 등)이 NPU 메모리를 쓰고 있을 때 생깁니다. 잠시 후 모델을 다시 골라 주세요.", Color.rgb(180, 90, 0), false);
                 setStatus("실행기 종료 (코드 " + code + ")");
@@ -393,6 +539,7 @@ public class MainActivity extends Activity {
                 tokMs = System.currentTimeMillis() - tk0;
                 pendingUser = u;
                 appendLine("나: " + u, Color.rgb(20, 60, 160), true);
+                demo.addTurn(u);
                 ui.post(() -> { ansBytes.reset(); ansStart = log.length(); log.append("AI: …\n"); chat.setText(log); });
                 StringBuilder line = new StringBuilder();
                 for (int x : ids) line.append(x).append(' ');
@@ -403,6 +550,8 @@ public class MainActivity extends Activity {
                 if (out == null || !ready) throw new java.io.IOException("모델이 바뀌는 중입니다. 준비된 뒤 다시 보내 주세요.");
                 out.write(line.toString().getBytes(StandardCharsets.UTF_8));
                 out.flush();
+                final int g = ++genId;
+                ui.postDelayed(() -> { if (busy && genId == g) stopGen("30초 제한으로 끊음"); }, ANSWER_LIMIT_MS);
             } catch (Exception e) {
                 appendLine("[오류] " + e, Color.RED, false);
                 busy = false;

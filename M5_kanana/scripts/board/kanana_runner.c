@@ -13,6 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+#include <signal.h>
+#include <unistd.h>
 
 #define MAXIO 8
 enum { R_H = 0, R_COS, R_SIN, R_PK, R_PV, R_MASK };
@@ -52,6 +54,8 @@ static void *read_all(const char *p, size_t *n) {
 
 static int esz(const vip_buffer_create_params_t *p) { return p->data_format == VIP_BUFFER_FORMAT_INT16 ? 2 : 1; }
 
+static volatile sig_atomic_t g_stop = 0;
+static void on_stop(int sig) { (void)sig; g_stop = 1; }
 static inline int qround(float q) { return (int)lrintf(q < -1e6f ? -1e6f : q > 1e6f ? 1e6f : q); }   // clamp before int: -1e9 mask / small scale overflowed int32 (sign wrap)
 // quantize n floats into a buffer region (element offset off)
 // returns how many values fell outside the representable range (clipped)
@@ -450,8 +454,11 @@ int main(int argc, char **argv) {
     }
     if (getenv("KCHAT") && TT > 1) {   // 대화 모드(앱용): stdin 한 줄 = 프롬프트 토큰 id들(PFX 접두 포함) → stdout "T id" 스트리밍, 끝에 "E ngen sec passes accepted n"
         static char lb[65536]; static int cids[4096];
-        printf("READY V=%d CTX=%d PFX=%d T=%d\n", V, CTX, PFX, TT); fflush(stdout);
+        signal(SIGUSR1, on_stop);   // 앱이 SIGUSR1 → 지금 토큰까지만 내고 "E" (모델은 그대로 유지)
+        { sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR1); sigprocmask(SIG_UNBLOCK, &ss, NULL); }   // 안드로이드 앱(ART)이 막아 둔 SIGUSR1 이 자식에게 상속됨 → 풀어 줌
+        printf("READY V=%d CTX=%d PFX=%d T=%d PID=%d\n", V, CTX, PFX, TT, (int)getpid()); fflush(stdout);
         while (fgets(lb, sizeof lb, stdin)) {
+            g_stop = 0;
             int n = 0; char *pp = lb, *e;
             for (long v = strtol(pp, &e, 10); e != pp && n < 4096; v = strtol(pp, &e, 10)) { cids[n++] = (int)v; pp = e; }
             if (n <= PFX) { printf("X empty\n"); fflush(stdout); continue; }
@@ -463,7 +470,7 @@ int main(int argc, char **argv) {
             t = n; double tp = now() - t0;
             while (1) {
                 printf("T %d\n", tok); fflush(stdout); ngen++; seq[len++] = tok;
-                if (is_eos(tok) || ngen >= max_new || t + TT >= CTX - TT) break;
+                if (is_eos(tok) || ngen >= max_new || t + TT >= CTX - TT || g_stop) break;
                 int row[16]; row[0] = tok; int nd = draft(seq, len, d, TT - 1);
                 for (int k = 0; k < nd; k++) row[1 + k] = d[k];
                 stepT(row, t, 1 + nd, XT, 1); passes++;

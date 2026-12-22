@@ -41,7 +41,19 @@ public class SysMonitorView extends View {
     private HandlerThread th;
     private Handler bgH;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final float dp;
+    private float dp;
+    private boolean dark;
+
+    /** 어두운 배경용 (월패드 데모 화면): 글자 밝게, 크기 배율 */
+    public void setDark(float scale) {
+        dark = true;
+        dp = dp * scale;
+        text.setTextSize(12 * dp);
+        text.setColor(0xDDFFFFFF);
+        bg.setColor(0x26FFFFFF);
+        line.setStrokeWidth(1.5f * dp);
+        requestLayout();
+    }
 
     public SysMonitorView(Context c) {
         super(c);
@@ -108,7 +120,14 @@ public class SysMonitorView extends View {
                 npuPct = (float) Math.min(100, Math.max(0, 100.0 * (inf - prevInfUs) / wallUs));
             }
             prevInfUs = inf; prevWallNs = now;
-        } catch (Exception e) { npuPct = -1; }
+        } catch (Exception e) {
+            // 월패드 드라이버: time_profile 없음 → core_loading ("NPU Loading -----> Core0: 81%", 직전 읽기 이후 평균)
+            try (BufferedReader r2 = new BufferedReader(new FileReader("/sys/kernel/debug/viplite/core_loading"))) {
+                String l = r2.readLine();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)%").matcher(l);
+                npuPct = m.find() ? Math.min(100, Integer.parseInt(m.group(1))) : -1;
+            } catch (Exception e2) { npuPct = -1; }
+        }
         // NPU 메모리
         try (BufferedReader r = new BufferedReader(new FileReader("/sys/kernel/debug/viplite/mem_profile"))) {
             String l;
