@@ -24,7 +24,7 @@ import java.util.Locale;
  */
 public class SysMonitorView extends View {
     private static final int N = 60;                 // 그래프 길이 (초)
-    private static final double NPU_MEM_LIMIT_GB = 1.8;   // 한 프로세스 NB 총량 실측 상한 (참고선)
+    private static final double NPU_MEM_LIMIT_GB = 1.75;   // 한 프로세스 NB 총량 실측 상한 (참고선)
 
     private final float[] cpuHist = new float[N], npuHist = new float[N];
     private int head = 0, filled = 0;
@@ -172,7 +172,9 @@ public class SysMonitorView extends View {
         double cur = npuMemCur / 1073741824.0, peak = npuMemPeak / 1073741824.0;
         double tot = ramTotalKb / 1048576.0, avail = ramAvailKb / 1048576.0, used = tot - avail;
         row(c, y, rowH, labW, barW, "RAM", ramTotalKb == 0 ? -1 : (float) (used / tot), Color.rgb(106, 27, 154),
-                ramTotalKb == 0 ? "읽을 수 없음" : String.format(Locale.US, "사용 %.2fGB (그중 NPU %s) / 전체 %.2fGB · 남음 %.2fGB",
+                ramTotalKb == 0 ? "읽을 수 없음" : dark
+                        ? String.format(Locale.US, "사용 %.2f / %.2fGB · 남음 %.2fGB", used, tot, avail)
+                        : String.format(Locale.US, "사용 %.2fGB (그중 NPU %s) / 전체 %.2fGB · 남음 %.2fGB",
                         used, npuMemCur < 0 ? "?" : String.format(Locale.US, "%.2fGB", cur), tot, avail), txtX);
         if (ramTotalKb > 0 && npuMemCur >= 0) {
             float top = y + rowH * 0.22f, bot = y + rowH * 0.82f;
@@ -182,7 +184,9 @@ public class SysMonitorView extends View {
         y += rowH;
         // RAM 중 NPU 몫: 한 앱이 올릴 수 있는 NB 총량 경험 한계(약 1.8GB) 대비
         row(c, y, rowH, labW, barW, "└ NPU 몫", npuMemCur < 0 ? -1 : (float) (cur / NPU_MEM_LIMIT_GB), Color.rgb(245, 124, 0),
-                npuMemCur < 0 ? "읽을 수 없음" : String.format(Locale.US, "RAM 중 NPU가 잡은 양 %.2fGB (모든 앱 합, 최고 %.2fGB) · 한 앱 NB 한계 약 %.1fGB(실험값)",
+                npuMemCur < 0 ? "읽을 수 없음" : dark
+                        ? String.format(Locale.US, "%.2fGB (최고 %.2fGB) · 한계 약 %.2fGB", cur, peak, NPU_MEM_LIMIT_GB)
+                        : String.format(Locale.US, "RAM 중 NPU가 잡은 양 %.2fGB (모든 앱 합, 최고 %.2fGB) · 한 앱 NB 한계 약 %.2fGB(실험값)",
                         cur, peak, NPU_MEM_LIMIT_GB), txtX);
     }
 
@@ -195,6 +199,11 @@ public class SysMonitorView extends View {
             fg.setColor(color);
             c.drawRect(labW, top, labW + barW * Math.min(1f, frac), bot, fg);
             if (frac > 1f) c.drawLine(labW + barW - 1, top, labW + barW - 1, bot, mark);
+        }
+        float room = getWidth() - (getWidth() - 74 * dp) * 0.22f - 8 * dp - txtX;   // 오른쪽 그래프와 안 겹치게
+        if (text.measureText(s) > room) {
+            int n = text.breakText(s, true, room - text.measureText("…"), null);
+            s = s.substring(0, Math.max(0, n)) + "…";
         }
         c.drawText(s, txtX, base, text);
     }
