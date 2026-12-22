@@ -352,7 +352,7 @@ public class MainActivity extends Activity {
             }
         }
         setStatus(m[0] + " 로딩 중…");
-        demo.setModelName(m[0] + " · 불러오는 중…");
+        demo.setModelName("온디바이스 LLM · " + m[0] + " · 불러오는 중…");
         send.setEnabled(false);
         loader.execute(() -> {
             stopProcBlocking();
@@ -404,7 +404,7 @@ public class MainActivity extends Activity {
                     setStatus(name + " 준비됨 · 토크나이저 " + (t1 - t0) + "ms, NB 로드 " + (t2 - t1) + "ms · 문맥 " + ctx + "토큰");
                     ui.post(() -> send.setEnabled(true));
                     appendLine("[" + name + "] 준비됨", Color.GRAY, false);
-                    demo.setModelName(name + " · 온디바이스 LLM");
+                    demo.setModelName("온디바이스 LLM · " + name);
                     demo.setAnswerLabel(name.split(" · ")[0]);
                     startVoice();
                 } else if (line.startsWith("T ")) {
