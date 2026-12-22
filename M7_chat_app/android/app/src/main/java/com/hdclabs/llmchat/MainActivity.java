@@ -42,9 +42,9 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
     static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수
-            {"HCX SEED 0.5B · uint8/int16 양자화", "/data/local/tmp/hcxorig_pf4", ""},
+            {"HCX SEED 0.5B 기본 · uint8/int16 양자화", "/data/local/tmp/hcxorig_pf4", ""},
             {"HCX SEED 0.5B 르엘 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx_pf4", ""},
-            {"HCX SEED 0.5B 파인튜닝(상식 보존) · uint8/int16 양자화", "/data/local/tmp/hcx6b_pf4", ""},
+            {"HCX SEED 0.5B 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx6b_pf4", ""},
             {"Qwen2.5-0.5B 원본", "/data/local/tmp/qwen25_pf4", "KMASKCLIP=1"},
             {"Qwen2.5-0.5B + 파인튜닝 v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
             {"Kanana-2-o 1.3B · uint8/int16 양자화", "/data/local/tmp/kanana_pf4_nosys", ""},
@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         List<Integer> ids = new ArrayList<>();
         for (int i = 0; i < MODELS.length; i++) if (new File(MODELS[i][1], "chat.json").exists()) ids.add(i);
         String[] names = new String[ids.size()]; int[] idx = new int[ids.size()];
-        for (int i = 0; i < idx.length; i++) { idx[i] = ids.get(i); names[i] = MODELS[idx[i]][0]; }
+        for (int i = 0; i < idx.length; i++) { idx[i] = ids.get(i); names[i] = MODELS[idx[i]][0].split(" · ")[0]; }   // 양자화 방식은 창 설명줄에
         demo.showPicker(names, idx, curModel, id -> ui.post(() -> spinner.setSelection(id)));
     }
 
