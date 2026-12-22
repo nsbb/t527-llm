@@ -3,7 +3,7 @@
 # 1) zram writeback 보조 파일(1GB) 해제 → 저장공간 확보
 # 2) 음성 앱 로그(웨이크워드·VAD·STT) → 채팅 앱(127.0.0.1:7788) 전달 — 앱이 logcat을 직접 읽으면 매번 '로그 접근 허용' 창이 뜸
 LOG=/data/local/tmp/llmdemo_boot.log
-echo "$(date) boot" > $LOG
+echo "$(date) boot" >> $LOG
 setprop vendor.audio.output.active.mic DMIC
 sh /data/local/tmp/free_zram.sh >> $LOG 2>&1
 # 채팅 앱 요청: "REBOOT" → 재부팅 (Kanana 등 큰 모델을 같은 부팅에서 두 번째 올리면 NPU 메모리 조각화로 로드 실패 → 재부팅이 유일한 정리법)

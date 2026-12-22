@@ -40,7 +40,7 @@ public class DemoView extends FrameLayout {
         void onTextInput(String text);   // 키보드 입력
         void onMicTap();                 // 마이크 버튼 → 강제 웨이크업
         void onSettings();               // 모델 선택 창
-        void onDebug();                  // ⚙ 길게: 기존 디버그 화면
+        void onDebug();                  // 로고 길게: 기존 디버그 화면
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -106,21 +106,16 @@ public class DemoView extends FrameLayout {
         FrameLayout.LayoutParams monp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
         monp.topMargin = 262; monp.leftMargin = 64; monp.rightMargin = 64;
         addView(mon, monp);
-        TextView gear = text(c, 46, fReg, 0xCCFFFFFF);
-        gear.setText("⚙");
-        gear.setPadding(28, 0, 8, 0);
-        gear.setOnClickListener(v -> cb.onSettings());
-        gear.setOnLongClickListener(v -> { cb.onDebug(); return true; });
-        modelChip.setOnClickListener(v -> cb.onSettings());
+        modelChip.setOnClickListener(v -> cb.onSettings());   // 칩 누르기 = 모델 선택
         ImageView logo = new ImageView(c);   // HDC랩스 로고 (글자만 흰색으로 바꾼 것)
         logo.setImageResource(R.drawable.hdclabs_logo);
         logo.setAdjustViewBounds(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(307, 56);
         lp.gravity = Gravity.CENTER_VERTICAL; lp.rightMargin = 12;
+        logo.setOnLongClickListener(v -> { cb.onDebug(); return true; });   // 로고 길게 = 디버그 화면 (숨은 기능)
         topRight.addView(logo, lp);
-        topRight.addView(gear);
         FrameLayout.LayoutParams trp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.TOP);
-        trp.topMargin = 78; trp.rightMargin = 56;
+        trp.topMargin = 84; trp.rightMargin = 64;
         addView(topRight, trp);
 
         // 대화 영역
