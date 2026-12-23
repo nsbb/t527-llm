@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 음성 이벤트를 127.0.0.1:7788 로 받음 (부팅 서비스 llmdemo_boot.sh 가 보냄). 로컬 소켓도 INTERNET 권한 필요 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="T527 LLM 대화" android:extractNativeLibs="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustPan"
+            android:launchMode="singleTask" android:screenOrientation="reversePortrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 월패드 홈 앱 (wallpadux 대신) -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -17,7 +17,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `../M7_chat_app/android/` | 데모 앱 `com.hdclabs.llmchat` (홈 화면 앱, M7 채팅 앱을 데모용으로 바꾼 것) |
+| `android/` | 데모 앱 `com.hdclabs.llmchat` 안드로이드 스튜디오 프로젝트 전체 (M7 채팅 앱을 데모용으로 바꾼 것, jniLibs 포함) |
 | `../M5_kanana/scripts/board/kanana_runner.c` | NPU LLM 실행기 소스. 앱에는 `libkrunner.so`라는 이름으로 넣는다 |
 | `wallpad/` | 월패드 부팅 서비스와 저장공간 스크립트 |
 | `mac/` | 월패드에 USB로 연결한 Mac에서 쓰는 스크립트와 운영 README |
@@ -36,7 +36,7 @@
   - 생성을 멈출 때: 하이원더, 🎤 버튼, 또는 질문을 보내고 30초가 지나면 실행기에 `SIGUSR1`을 보낸다.
   - 모델을 바꿀 때: 음성 앱 끄기 → 모델 로드 → 음성 앱 켜기. NPU 메모리 한계가 약 1.75GB이기 때문이다.
   - 로드가 139로 실패하면(NPU 메모리 조각화) `127.0.0.1:7789`로 재부팅을 요청한다. 재부팅은 1회까지.
-- 직접 넣어야 하는 파일 (`app/src/main/jniLibs/arm64-v8a/`, 저장소에 없음):
+- `app/src/main/jniLibs/arm64-v8a/` (저장소에 포함):
   - `libkrunner.so`: `runner/`를 빌드한 결과 (kanana_runner10)
   - `libVIPlite.so`, `libVIPuser.so`: 보드의 `/vendor/lib64`에서 복사
 

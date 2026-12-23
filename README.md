@@ -1,8 +1,9 @@
 # t527-llm
 
 > **월패드 LLM 데모 (2026-12-22)**
-> - 안드로이드 스튜디오 프로젝트 전체: [`M7_chat_app/android/`](M7_chat_app/android) (AndroidStudioProjects/t527_llm_chat 그대로, 빌드 산출물만 제외)
-> - 월패드 부팅 서비스·스크립트·모델 설정·운영 방법: [`M8_wallpad_demo/`](M8_wallpad_demo)
+> - 전부 [`M8_wallpad_demo/`](M8_wallpad_demo) 에 있음
+>   - 안드로이드 스튜디오 프로젝트 전체: [`M8_wallpad_demo/android/`](M8_wallpad_demo/android) (AndroidStudioProjects/t527_llm_chat 그대로, 빌드 산출물만 제외)
+>   - 월패드 부팅 서비스·스크립트·모델 설정·운영 방법·스크린샷
 > - NPU 실행기 소스: [`M5_kanana/scripts/board/kanana_runner.c`](M5_kanana/scripts/board/kanana_runner.c)
 > - 모델 가중치(*.nb, host.bin, tok.txt)는 용량 때문에 제외
 
