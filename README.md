@@ -1,5 +1,12 @@
 # t527-llm
 
+> **월패드 LLM 데모 (2026-12-22)**
+> - 안드로이드 스튜디오 프로젝트 전체: [`M7_chat_app/android/`](M7_chat_app/android) (AndroidStudioProjects/t527_llm_chat 그대로, 빌드 산출물만 제외)
+> - 월패드 부팅 서비스·스크립트·모델 설정·운영 방법: [`M8_wallpad_demo/`](M8_wallpad_demo)
+> - NPU 실행기 소스: [`M5_kanana/scripts/board/kanana_runner.c`](M5_kanana/scripts/board/kanana_runner.c)
+> - 모델 가중치(*.nb, host.bin, tok.txt)는 용량 때문에 제외
+
+
 Allwinner T527 SoC (Vivante VIP9000-NanoSI-Plus NPU, `PID0X10000016`, ~2 TOPS) 위에 **한국어 LLM**을 올리기 위한 워크스페이스.
 
 **현재 상태 (2026-07-16)**: M1 (SmolLM2-135M 컴파일 실증) 완료. 다음 M2 (한국어 파일럿 — Qwen2.5-0.5B) 준비 중.
