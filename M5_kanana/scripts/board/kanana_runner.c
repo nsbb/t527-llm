@@ -378,6 +378,20 @@ int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "usage: %s dir prompts.bin out.txt [start] [max_new]\n", argv[0]); return 1; }
     const char *dir = argv[1]; int start = argc > 4 ? atoi(argv[4]) : 0, max_new = argc > 5 ? atoi(argv[5]) : 96;
     char p[512];
+    if (getenv("KVIS")) {   // 이미지 인코더 NB 단독: KVIS=<nb> runner x <in.f32> <out.f32> [반복] → float 입력을 양자화해 돌리고 float 출력 저장
+        if (vip_init() != VIP_SUCCESS) { fprintf(stderr, "vip_init failed\n"); return 1; }
+        static blk_t v; strcpy(v.name, "vis"); v.nin = 1; v.nout = 1;
+        double tl = now(); blk_load(&v, getenv("KVIS")); printf("vis load %.2fs in %u out %u bytes\n", now() - tl, (unsigned)v.inbytes[0], (unsigned)v.outbytes[0]);
+        size_t ni_, no_ = 1; float *xin = read_all(argv[2], &ni_); ni_ /= 4;
+        for (unsigned k = 0; k < v.op[0].num_of_dims; k++) no_ *= v.op[0].sizes[k];
+        float *yo = malloc(no_ * 4); int reps = argc > 4 ? atoi(argv[4]) : 3;
+        for (int r = 0; r < reps; r++) {
+            double t0 = now(); int sat = qstore(&v.ip[0], v.inp[0], 0, xin, ni_); double t1 = now();
+            blk_run(&v); double t2 = now(); dqload(&v.op[0], v.outp[0], yo, no_);
+            printf("vis run %d: quant %.1fms npu %.1fms deq %.1fms (in sat %d, n_in %zu n_out %zu)\n", r, (t1 - t0) * 1e3, (t2 - t1) * 1e3, (now() - t2) * 1e3, sat, ni_, no_);
+        }
+        FILE *fo = fopen(argv[3], "wb"); fwrite(yo, 4, no_, fo); fclose(fo); return 0;
+    }
     snprintf(p, sizeof p, "%s/host.bin", dir);
     size_t hn; int32_t *hd = read_all(p, &hn);
     V = hd[1]; D = hd[2]; NL = hd[3]; CTX = hd[4]; PFX = hd[5]; HD = hd[6]; NKV = hd[7]; memcpy(&EPS, &hd[8], 4); HALF = HD / 2;
@@ -488,6 +502,7 @@ int main(int argc, char **argv) {
             double t0 = now(); t_npu = t_host = t_lm = 0; reset_state();
             static int seq[4096]; int len = 0, passes = 0, acc_all = 0, ngen = 0, tok = -1, t, d[16];
             for (int i = 0; i < n; i++) seq[len++] = ids[i];
+            // 앞 PFX 토큰은 host.bin 의 PC 계산 K/V 사용 (0번 토큰은 NPU uint8 에서 값이 튐, M5 attention sink) → 프롬프트는 반드시 같은 PFX(<|im_start|>user\n)로 시작해야 함
             for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
             imgRow = NULL;   // 생성 토큰은 일반 임베딩
             t = n; double tp = now() - t0;
