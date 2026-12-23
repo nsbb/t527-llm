@@ -281,11 +281,33 @@ static void step(int tok, int t, float *x) {
 // columns are the current rows (causal). Rows >= n are padding (zero input, outputs ignored).
 // Slots >= t0 written by an earlier, rejected draft are hidden by the mask and overwritten later.
 static float *bufO, *bufK;
+// --- 이미지 입력(VLM) ---
+// 프롬프트 안의 이미지 토큰(IMG_TOK) 자리에 바깥에서 준 임베딩 행을 넣고, RoPE는 mRoPE(t/h/w 3축) 위치로 조합한다.
+// 주파수 j: j%3==1 && j<3*sec1 → h축, j%3==2 && j<3*sec2 → w축, 나머지 t축 (mrope_section [24,20,20], 인터리브).
+// 축별 위치 p로 cos[j] = rcos[L][p][j] (1D 표 재사용). 프롬프트 뒤(생성) 슬롯은 위치 = 슬롯 + delta.
+#define IMG_TOK 128020
+static const int MSEC[3] = {24, 20, 20};
+static const float *imgE; static int *imgRow;   // imgRow[slot] = 이미지 행 번호 (-1 = 일반 토큰)
+static const int32_t *posP; static int posN, posDelta;   // posP[axis*posN + slot]
+static inline int posOf(int axis, int slot) { return slot < posN ? posP[axis * posN + slot] : slot + posDelta; }
+static void rope_row(int L, int slot, float *c, float *s) {
+    if (!posP) { memcpy(c, rcos + ((size_t)L * CTX + slot) * HALF, HALF * 4); memcpy(s, rsin + ((size_t)L * CTX + slot) * HALF, HALF * 4); return; }
+    int p0 = posOf(0, slot), p1 = posOf(1, slot), p2 = posOf(2, slot);
+    for (int j = 0; j < HALF; j++) {
+        int p = (j % 3 == 1 && j < 3 * MSEC[1]) ? p1 : (j % 3 == 2 && j < 3 * MSEC[2]) ? p2 : p0;
+        c[j] = rcos[((size_t)L * CTX + p) * HALF + j]; s[j] = rsin[((size_t)L * CTX + p) * HALF + j];
+    }
+}
 static void stepT(const int *toks, int t0, int n, float *X, int embed) {
     float h[4096];
     double th0 = now(), npu0 = t_npu;
     int Lp = CTX - TT; size_t row = (size_t)Lp * HD;
-    if (embed) for (int r = 0; r < n; r++) for (int i = 0; i < D; i++) X[(size_t)r * D + i] = (float)emb[(size_t)toks[r] * D + i];
+    if (embed) for (int r = 0; r < n; r++) {
+        int ir = (imgE && imgRow) ? imgRow[t0 + r] : -1;
+        if (ir >= 0) memcpy(X + (size_t)r * D, imgE + (size_t)ir * D, D * 4);
+        else for (int i = 0; i < D; i++) X[(size_t)r * D + i] = (float)emb[(size_t)toks[r] * D + i];
+    }
+    float rc_[256], rs_[256];
     for (int L = 0; L < NL; L++) {
         blk_t *a = &B[2 * L], *m = &B[2 * L + 1];
         int ih = in_idx(a, R_H), ic = in_idx(a, R_COS), is = in_idx(a, R_SIN), im = in_idx(a, R_MASK);
@@ -293,8 +315,9 @@ static void stepT(const int *toks, int t0, int n, float *X, int embed) {
             if (r < n) {
                 rms(X + (size_t)r * D, win + (size_t)L * D, h);
                 qstore(&a->ip[ih], a->inp[ih], (size_t)r * D, h, D);
-                qstore(&a->ip[ic], a->inp[ic], (size_t)r * HALF, rcos + ((size_t)L * CTX + t0 + r) * HALF, HALF);
-                qstore(&a->ip[is], a->inp[is], (size_t)r * HALF, rsin + ((size_t)L * CTX + t0 + r) * HALF, HALF);
+                rope_row(L, t0 + r, rc_, rs_);
+                qstore(&a->ip[ic], a->inp[ic], (size_t)r * HALF, rc_, HALF);
+                qstore(&a->ip[is], a->inp[is], (size_t)r * HALF, rs_, HALF);
             } else {
                 qfill(&a->ip[ih], a->inp[ih], (size_t)r * D, 0.f, D);
                 qfill(&a->ip[ic], a->inp[ic], (size_t)r * HALF, 1.f, HALF);
@@ -450,6 +473,46 @@ int main(int argc, char **argv) {
             tot += n - n0; hit += h1;
             printf("[%d/%d] tf %d/%d  cum %.3f  %.1fs fallback %d/%d\n", pi + 1, np, h1, n - n0, (double)hit / tot, now() - t0, n_fb, n_mlp);
         }
+        fclose(out); return 0;
+    }
+    if (getenv("KVQ") && TT > 1) {   // 이미지+질문 묶음 검증: vq.bin (make_img_inputs.py) → out 줄 "qi id..." + 시간
+        size_t vn; int32_t *vb = read_all(getenv("KVQ"), &vn); int nq = vb[0]; int32_t *vp = vb + 1;
+        static int rowmap[4096];
+        for (int qi = 0; qi < nq; qi++) {
+            int n = vp[0], ni = vp[1], dd = vp[2]; int32_t *ids = vp + 3; posP = ids + n; posN = n; imgE = (float *)(posP + 3 * n); vp = (int32_t *)(imgE + (size_t)ni * dd);
+            if (dd != D || n + 2 * TT >= CTX) { printf("[%d] skip n=%d D=%d\n", qi, n, dd); continue; }
+            int pm = 0; for (int a = 0; a < 3; a++) for (int i = 0; i < n; i++) if (posP[a * n + i] > pm) pm = posP[a * n + i];
+            posDelta = pm + 1 - n;
+            for (int i = 0, k = 0; i < n; i++) rowmap[i] = ids[i] == IMG_TOK ? k++ : -1;
+            imgRow = rowmap;
+            double t0 = now(); t_npu = t_host = t_lm = 0; reset_state();
+            static int seq[4096]; int len = 0, passes = 0, acc_all = 0, ngen = 0, tok = -1, t, d[16];
+            for (int i = 0; i < n; i++) seq[len++] = ids[i];
+            for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
+            imgRow = NULL;   // 생성 토큰은 일반 임베딩
+            t = n; double tp = now() - t0;
+            fprintf(out, "%d", qi);
+            while (1) {
+                fprintf(out, " %d", tok); ngen++; seq[len++] = tok;
+                if (is_eos(tok) || ngen >= max_new || t + TT >= CTX - TT) break;
+                int row[16]; row[0] = tok; int nd = getenv("KNOSPEC") ? 0 : draft(seq, len, d, TT - 1);
+                for (int k = 0; k < nd; k++) row[1 + k] = d[k];
+                stepT(row, t, 1 + nd, XT, 1); passes++;
+                int acc = 0, stop = 0;
+                for (int r = 0; r <= nd; r++) {
+                    int a = lm_argmax(XT + (size_t)r * D);
+                    if (r < nd && a == d[r]) { acc++; fprintf(out, " %d", a); ngen++; seq[len++] = a; if (is_eos(a) || ngen >= max_new) { stop = 1; break; } }
+                    else { tok = a; break; }
+                }
+                acc_all += acc; t += 1 + acc;
+                if (stop) break;
+            }
+            fprintf(out, "\n"); fflush(out);
+            double dt = now() - t0;
+            printf("[%d/%d] prompt %d (img %d) ttft %.2fs gen %d tok %.2fs (%.2f TPS) total %.2fs passes %d acc %d\n", qi + 1, nq, n, ni, tp, ngen, dt - tp, (ngen - 1) / (dt - tp + 1e-9), dt, passes, acc_all);
+            fflush(stdout);
+        }
+        posP = NULL; imgE = NULL;
         fclose(out); return 0;
     }
     if (getenv("KCHAT") && TT > 1) {   // 대화 모드(앱용): stdin 한 줄 = 프롬프트 토큰 id들(PFX 접두 포함) → stdout "T id" 스트리밍, 끝에 "E ngen sec passes accepted n"
