@@ -4,7 +4,11 @@
 // usage: kanana_runner <dir> <prompts.bin> <out.txt> [start_idx] [max_new]
 //   <dir>/blocks.txt  : 64 lines "name path nin roles... nout roles..."
 //   <dir>/host.bin    : header + norms + rope tables + prefix K/V + fp16 embedding
+#ifdef KORT
+#include "vip_ort.h"   // NPU 대신 onnxruntime(CPU)으로 같은 QDQ 블록 실행 (vip_ort.c)
+#else
 #include <vip_lite.h>
+#endif
 #include <arm_neon.h>
 #include <math.h>
 #include <pthread.h>
@@ -121,7 +125,11 @@ static void query(vip_network net, int is_in, int i, vip_buffer_create_params_t 
 }
 
 static void blk_load(blk_t *b, const char *path) {
+#ifdef KORT
+    ort_next_path = path; size_t n = 0; void *data = NULL;
+#else
     size_t n; void *data = read_all(path, &n);
+#endif
     if (vip_create_network(data, n, VIP_CREATE_NETWORK_FROM_MEMORY, &b->net) != VIP_SUCCESS) { fprintf(stderr, "create %s failed\n", path); exit(1); }
     free(data);
     uint32_t ni = 0, no = 0;
