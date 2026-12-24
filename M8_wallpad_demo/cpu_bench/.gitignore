@@ -1,0 +1,4 @@
+*.gguf
+hf_kanana/
+conv/
+run/cpu_logs_raw.txt

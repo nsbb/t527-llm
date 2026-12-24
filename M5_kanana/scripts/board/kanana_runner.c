@@ -491,7 +491,8 @@ int main(int argc, char **argv) {
     }
     if (getenv("KVQ") && TT > 1) {   // 이미지+질문 묶음 검증: vq.bin (make_img_inputs.py) → out 줄 "qi id..." + 시간
         size_t vn; int32_t *vb = read_all(getenv("KVQ"), &vn); int nq = vb[0]; int32_t *vp = vb + 1;
-        static int rowmap[4096];
+        static int rowmap[4096]; static int prevIds[4096]; int prevN = 0; const float *prevE = NULL; int prevNi = 0;
+        int reuse = getenv("KREUSE") != NULL;   // 같은 사진·같은 앞부분이면 이전 프롬프트의 K/V 를 그대로 쓰고 달라진 곳부터 계산
         for (int qi = 0; qi < nq; qi++) {
             int n = vp[0], ni = vp[1], dd = vp[2]; int32_t *ids = vp + 3; posP = ids + n; posN = n; imgE = (float *)(posP + 3 * n); vp = (int32_t *)(imgE + (size_t)ni * dd);
             if (dd != D || n + 2 * TT >= CTX) { printf("[%d] skip n=%d D=%d\n", qi, n, dd); continue; }
@@ -499,11 +500,18 @@ int main(int argc, char **argv) {
             posDelta = pm + 1 - n;
             for (int i = 0, k = 0; i < n; i++) rowmap[i] = ids[i] == IMG_TOK ? k++ : -1;
             imgRow = rowmap;
-            double t0 = now(); t_npu = t_host = t_lm = 0; reset_state();
+            int c = 0;   // 재사용 가능한 앞부분 길이 (이전 프롬프트 범위 안, 생성 토큰이 덮은 슬롯 제외)
+            if (reuse && prevE && prevNi == ni && !memcmp(prevE, imgE, (size_t)ni * D * 4))
+                while (c < n && c < prevN && ids[c] == prevIds[c]) c++;
+            if (c >= n) c = n - 1;   // 마지막 토큰은 다시 계산해야 첫 답 토큰이 나옴
+            double t0 = now(); t_npu = t_host = t_lm = 0;
+            if (c <= PFX) { reset_state(); c = PFX; }
             static int seq[4096]; int len = 0, passes = 0, acc_all = 0, ngen = 0, tok = -1, t, d[16];
             for (int i = 0; i < n; i++) seq[len++] = ids[i];
+            memcpy(prevIds, ids, n * sizeof(int)); prevN = n; prevE = imgE; prevNi = ni;
             // 앞 PFX 토큰은 host.bin 의 PC 계산 K/V 사용 (0번 토큰은 NPU uint8 에서 값이 튐, M5 attention sink) → 프롬프트는 반드시 같은 PFX(<|im_start|>user\n)로 시작해야 함
-            for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
+            for (t = c; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
+            if (c > PFX) printf("[%d] reuse %d/%d prompt tokens\n", qi + 1, c, n);
             imgRow = NULL;   // 생성 토큰은 일반 임베딩
             t = n; double tp = now() - t0;
             fprintf(out, "%d", qi);
@@ -576,6 +584,7 @@ int main(int argc, char **argv) {
             for (int i = 0; i < n; i++) seq[len++] = ids[i];
             for (t = PFX; t < n; t += TT) { int k = n - t < TT ? n - t : TT; stepT(ids + t, t, k, XT, 1); passes++; if (t + k >= n) tok = lm_argmax(XT + (size_t)(k - 1) * D); }
             t = n;   // positions fed so far
+            double ttft = now() - t0;   // 첫 답 토큰이 나온 시점
             fprintf(out, "%d", pi);
             int nospec = getenv("KNOSPEC") != NULL;
             while (1) {
@@ -598,6 +607,7 @@ int main(int argc, char **argv) {
             }
             fprintf(out, "\n"); fflush(out);
             double dt = now() - t0;
+            printf("[%d/%d] ttft %.2fs gen_tps %.2f | ", pi + 1, np, ttft, ngen > 1 ? (ngen - 1) / (dt - ttft) : 0);
             printf("[%d/%d] prompt %d tok, gen %d tok, %.1fs | passes %d (draft %d, accepted %d) | npu %.0fms/pass host %.0fms/pass lm %.0fms/tok\n",
                    pi + 1, np, n, ngen, dt, passes, drafted, accepted, t_npu / passes * 1e3, t_host / passes * 1e3, t_lm / ngen * 1e3);
             fflush(stdout);

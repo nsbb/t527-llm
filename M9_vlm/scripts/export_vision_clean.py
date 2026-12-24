@@ -18,16 +18,27 @@ S = pv.shape[0]; NH, NKV, HD, H = cfg.num_attention_heads, cfg.num_key_value_hea
 Rm = torch.zeros(HD, HD); h2 = HD // 2
 for i in range(h2): Rm[i + h2, i] = -1.0; Rm[i, i + h2] = 1.0   # x @ Rm = cat(-x2, x1)
 
+NORM = os.environ.get("NORM", "rms")   # rms: 제곱평균·제곱근 그대로 / l2: LpNormalization 한 연산 (uint8에서 제곱·제곱근 회피)
+GQA = os.environ.get("GQA", "rep")     # rep: k/v 헤드 복제(MHA) / native: 8헤드 그대로, q를 [NKV, REP·S] 로 묶어 계산
+class L2N(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x): return x / x.norm(dim=-1, keepdim=True).clamp_min(1e-12)
+    @staticmethod
+    def symbolic(g, x):   # LpNormalization 은 Acuity import 가 출력 shape 를 잃음 → ReduceL2 + Div
+        r = x.type().dim(); ax = (r - 1) if r else -1
+        return g.op("Div", x, g.op("ReduceL2", x, axes_i=[ax], keepdims_i=1))
 class RMS(torch.nn.Module):
     def __init__(s, w, eps): super().__init__(); s.w = torch.nn.Parameter(w.detach().clone()); s.eps = eps
-    def forward(s, x): return s.w * (x / torch.sqrt((x * x).mean(-1, keepdim=True) + s.eps))
+    def forward(s, x):
+        if NORM == "l2": return (s.w * math.sqrt(x.shape[-1])) * L2N.apply(x)   # RMSNorm ≈ √d·x/‖x‖ (eps 1e-6 무시)
+        return s.w * (x / torch.sqrt((x * x).mean(-1, keepdim=True) + s.eps))
 
 class Blk(torch.nn.Module):
     def __init__(s, b):
         super().__init__(); a = b.self_attn
         s.n1 = RMS(b.input_layernorm.weight, b.input_layernorm.variance_epsilon); s.n2 = RMS(b.post_attention_layernorm.weight, b.post_attention_layernorm.variance_epsilon)
         s.qn = RMS(a.q_norm.weight, a.q_norm.variance_epsilon); s.kn = RMS(a.k_norm.weight, a.k_norm.variance_epsilon)
-        rep = lambda w: w.detach().view(NKV, HD, H).repeat_interleave(REP, 0).reshape(NH * HD, H)   # q 헤드 h → kv 헤드 h//REP
+        rep = (lambda w: w.detach().view(NKV, HD, H).repeat_interleave(REP, 0).reshape(NH * HD, H)) if GQA == "rep" else (lambda w: w.detach())   # q 헤드 h → kv 헤드 h//REP
         s.wq = torch.nn.Parameter(a.q_proj.weight.detach().t().contiguous()); s.wk = torch.nn.Parameter(rep(a.k_proj.weight).t().contiguous())
         s.wv = torch.nn.Parameter(rep(a.v_proj.weight).t().contiguous()); s.wg = torch.nn.Parameter(a.attn_gate_proj.weight.detach().t().contiguous())
         s.wo = torch.nn.Parameter(a.o_proj.weight.detach().t().contiguous()); s.scale = a.scaling
@@ -35,12 +46,17 @@ class Blk(torch.nn.Module):
         s.register_buffer("cos", cos[None, None].float()); s.register_buffer("sin", sin[None, None].float())   # [1,1,S,HD]
         s.wgate = torch.nn.Parameter(b.mlp.gate_proj.weight.detach().t().contiguous()); s.wup = torch.nn.Parameter(b.mlp.up_proj.weight.detach().t().contiguous())
         s.wdown = torch.nn.Parameter(b.mlp.down_proj.weight.detach().t().contiguous())
-    def heads(s, x): return x.view(1, S, NH, HD).permute(0, 2, 1, 3)   # [1,NH,S,HD]
+    def heads(s, x, n=NH): return x.view(1, S, n, HD).permute(0, 2, 1, 3)   # [1,n,S,HD]
     def forward(s, x):   # x [1,S,H]
         h = s.n1(x)
-        q = s.qn(s.heads(h @ s.wq)); k = s.kn(s.heads(h @ s.wk)); v = s.heads(h @ s.wv)
+        nk = NH if GQA == "rep" else NKV
+        q = s.qn(s.heads(h @ s.wq)); k = s.kn(s.heads(h @ s.wk, nk)); v = s.heads(h @ s.wv, nk)
         q = q * s.cos + (q @ Rm) * s.sin; k = k * s.cos + (k @ Rm) * s.sin
-        att = torch.softmax((q @ k.transpose(-1, -2)) * s.scale, -1) @ v   # [1,NH,S,HD]
+        if GQA == "rep":
+            att = torch.softmax((q @ k.transpose(-1, -2)) * s.scale, -1) @ v   # [1,NH,S,HD]
+        else:   # q 헤드 h 는 kv 헤드 h//REP → [1,NKV,REP*S,HD]
+            qg = q.reshape(1, NKV, REP * S, HD)
+            att = (torch.softmax((qg @ k.transpose(-1, -2)) * s.scale, -1) @ v).reshape(1, NH, S, HD)
         att = att.permute(0, 2, 1, 3).reshape(1, S, NH * HD) * torch.sigmoid(h @ s.wg)
         x = x + att @ s.wo
         h = s.n2(x)
@@ -59,7 +75,8 @@ class Clean(torch.nn.Module):
         x = x @ s.wp + s.bp + s.pos
         for b in s.blocks: x = b(x)
         mu = x.mean(-1, keepdim=True); d = x - mu
-        x = d / torch.sqrt((d * d).mean(-1, keepdim=True) + s.lne) * s.lnw + s.lnb
+        if NORM == "l2": x = L2N.apply(d) * (s.lnw * math.sqrt(H)) + s.lnb
+        else: x = d / torch.sqrt((d * d).mean(-1, keepdim=True) + s.lne) * s.lnw + s.lnb
         x = x.reshape(1, S // 4, 4 * H) @ s.w1 + s.b1
         x = torch.nn.functional.gelu(x)
         return x @ s.w2 + s.b2
