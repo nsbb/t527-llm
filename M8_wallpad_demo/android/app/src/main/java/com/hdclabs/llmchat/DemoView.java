@@ -214,7 +214,7 @@ public class DemoView extends FrameLayout {
             android.text.SpannableString sp = new android.text.SpannableString("● " + s + (loading || bad ? "" : " · 준비됨"));
             sp.setSpan(new android.text.style.ForegroundColorSpan(col), 0, 1, 0);
             modelChip.setText(sp);
-            hint.setText(loading ? "모델을 NPU에 올리는 중이에요… 잠시만요" : bad ? "모델을 다시 골라 주세요 (위 칩을 눌러요)" : "“하이 원더”라고 불러 보세요");
+            hint.setText(loading ? "모델을 올리는 중이에요… 잠시만요" : bad ? "모델을 다시 골라 주세요 (위 칩을 눌러요)" : "“하이 원더”라고 불러 보세요");
         });
     }
 
@@ -243,7 +243,7 @@ public class DemoView extends FrameLayout {
             title.setText("모델 선택");
             card.addView(title);
             TextView sub = text(c, 26, fReg, 0x99FFFFFF);
-            sub.setText("월패드에 올라간 모델만 표시 · NPU 양자화: 어텐션 uint8 · MLP int16\n바꾸는 데 HCX 약 10초, Kanana 약 30초 · 그동안 음성 인식은 잠시 꺼져요");
+            sub.setText("월패드에 올라간 모델만 표시 · NPU: 어텐션 uint8 · MLP int16 / CPU: llama.cpp 8비트(Q8_0) · 4코어\n바꾸는 데 수 초~30초 · 그동안 음성 인식은 잠시 꺼져요");
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sp.topMargin = 10; sp.bottomMargin = 30;
             card.addView(sub, sp);

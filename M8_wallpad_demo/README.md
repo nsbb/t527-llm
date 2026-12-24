@@ -60,3 +60,12 @@ $CL --target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -Iinc M5_
 기존 음성 앱 `com.hdclabs.ondevice.voice`(웨이크워드 → VAD → Conformer STT)를 그대로 쓴다. 이 저장소에는 포함하지 않았다.
 
 운영 방법(설치, 원상복구, 모델 교체, 주의사항)은 `mac/README.md`에 있다.
+
+## 12-24 NPU/CPU 비교판 (모델 3개)
+- 앱 모델 목록: ① HCX SEED 0.5B **NPU**(uint8/int16, `/data/local/tmp/hcxorig_pf4`) ② HCX SEED 0.5B **CPU**(Q8_0, `hcxorig_cpu/model.gguf`) ③ Kanana-2-o 1.3B **CPU**(Q8_0, `kanana_cpu/model.gguf`)
+- 지움: HCX 파인튜닝 NB(hcx6b_pf4, /mnt/scratch 일부 포함), Kanana NPU NB(kanana_pf4_nosys, /treadahead·/Reserve0 일부 포함). /data 여유 약 0.6GB
+- CPU 실행기 `cpu_bench/cpu_chat.c` (llama.cpp, CPU 전용 빌드) → APK 안 `libcpuchat.so`. NPU 실행기와 같은 stdin/stdout 약속(READY/T/E/X, SIGUSR1 중단)
+  - 이전 대화와 같은 앞부분 KV 재사용, 로드 때 예열(첫 질문 TTFT에 파일 읽기 안 섞이게)
+  - env: KTH 스레드(기본 4), KCTX 문맥(기본 512), KEOS 끝 토큰
+- CPU 폴더 = chat.json + tok.txt(NPU 폴더와 같은 파일) + model.gguf
+- 앱 화면 실측(음성 앱 켠 상태, 2문항): HCX NPU TTFT 1.0~1.1초·4.1~4.9 TPS / HCX CPU 0.4초·6.4~6.6 TPS / Kanana CPU 1.0~1.4초·3.2~3.3 TPS

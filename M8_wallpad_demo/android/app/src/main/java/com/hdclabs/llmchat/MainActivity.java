@@ -41,15 +41,12 @@ import java.util.Map;
  * 실행기(libkrunner.so = kanana_runner KCHAT 모드)를 자식 프로세스로 띄우고, stdin에 프롬프트 토큰 id를 보내 "T id" 스트림을 받는다.
  */
 public class MainActivity extends Activity {
-    static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수
-            {"HCX SEED 0.5B 기본 · uint8/int16 양자화", "/data/local/tmp/hcxorig_pf4", ""},
-            {"HCX SEED 0.5B 르엘 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx_pf4", ""},
-            {"HCX SEED 0.5B 파인튜닝 · uint8/int16 양자화", "/data/local/tmp/hcx6b_pf4", ""},
-            {"Qwen2.5-0.5B 원본", "/data/local/tmp/qwen25_pf4", "KMASKCLIP=1"},
-            {"Qwen2.5-0.5B + 파인튜닝 v4", "/data/local/tmp/qwen25sft_pf4", "KMASKCLIP=1"},
-            {"Kanana-2-o 1.3B · uint8/int16 양자화", "/data/local/tmp/kanana_pf4_nosys", ""},
-            {"Kanana-2-o 1.3B + 시스템 프롬프트 v2", "/data/local/tmp/kanana_pf4_sys2", ""},
+    static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수 (KCPU=1 → CPU 실행기 libcpuchat.so = llama.cpp)
+            {"HCX SEED 0.5B NPU · uint8/int16", "/data/local/tmp/hcxorig_pf4", ""},
+            {"HCX SEED 0.5B CPU · 8비트(Q8_0)", "/data/local/tmp/hcxorig_cpu", "KCPU=1 KEOS=100257,100273,100275"},
+            {"Kanana-2-o 1.3B CPU · 8비트(Q8_0)", "/data/local/tmp/kanana_cpu", "KCPU=1 KEOS=128010"},
     };
+    static boolean isCpu(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("KCPU=1"); }
     static final int MAX_NEW = 64;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -342,7 +339,8 @@ public class MainActivity extends Activity {
         history.clear();
         final int seq = ++loadSeq;
         String[] m = MODELS[idx];
-        for (String need : new String[]{"chat.json", "tok.txt", "host.bin", "blocks.txt"}) {
+        final boolean cpu = isCpu(idx);
+        for (String need : cpu ? new String[]{"chat.json", "tok.txt", "model.gguf"} : new String[]{"chat.json", "tok.txt", "host.bin", "blocks.txt"}) {
             if (!new File(m[1], need).exists()) {
                 setStatus(m[0] + " — 아직 보드에 없음 (" + m[1] + "/" + need + ")");
                 appendLine("[" + m[0] + "] 이 모델은 아직 보드에 올라가 있지 않습니다. 다른 모델을 골라 주세요.", Color.rgb(180, 90, 0), false);
@@ -368,7 +366,7 @@ public class MainActivity extends Activity {
                 tok = new BpeTokenizer(new File(dir, "tok.txt").getPath());
                 long t1 = System.currentTimeMillis();
                 String lib = getApplicationInfo().nativeLibraryDir;
-                ProcessBuilder pb = new ProcessBuilder(lib + "/libkrunner.so", dir.getPath(), dir.getPath() + "/prompts_leel.bin",
+                ProcessBuilder pb = new ProcessBuilder(lib + (cpu ? "/libcpuchat.so" : "/libkrunner.so"), dir.getPath(), dir.getPath() + "/prompts_leel.bin",
                         new File(getCacheDir(), "out.txt").getPath(), "0", String.valueOf(MAX_NEW));
                 Map<String, String> env = pb.environment();
                 env.put("LD_LIBRARY_PATH", lib + ":/vendor/lib64:/system/lib64");
@@ -401,7 +399,7 @@ public class MainActivity extends Activity {
                     ready = true;
                     prefs().edit().putBoolean("rebooted", false).commit();
                     long t2 = System.currentTimeMillis();
-                    setStatus(name + " 준비됨 · 토크나이저 " + (t1 - t0) + "ms, NB 로드 " + (t2 - t1) + "ms · 문맥 " + ctx + "토큰");
+                    setStatus(name + " 준비됨 · 토크나이저 " + (t1 - t0) + "ms, " + (isCpu(curModel) ? "모델 로드 " : "NB 로드 ") + (t2 - t1) + "ms · 문맥 " + ctx + "토큰");
                     ui.post(() -> send.setEnabled(true));
                     appendLine("[" + name + "] 준비됨", Color.GRAY, false);
                     demo.setModelName("온디바이스 LLM · " + name);
@@ -439,9 +437,9 @@ public class MainActivity extends Activity {
                     double ttft = (tFirst - tWrite + tokMs) / 1000.0, tot = (tEnd - tWrite + tokMs) / 1000.0;
                     double tps = ngen > 1 ? (ngen - 1) / Math.max(1e-3, tot - ttft) : 0;
                     appendLine(String.format("  TTFT %.2f초 · %.2f TPS · 총 %.2f초", ttft, tps, tot), Color.rgb(0, 110, 60), true);
-                    demo.endAnswer(shown, String.format("첫 글자(TTFT) %.1f초 · 생성 %.1f TPS · 총 %.1f초 · 입력 %s토큰 · 답 %d토큰 · NPU %s회", ttft, tps, tot, f[5], ngen, f[3])
+                    demo.endAnswer(shown, String.format("첫 글자(TTFT) %.1f초 · 생성 %.1f TPS · 총 %.1f초 · 입력 %s토큰 · 답 %d토큰 · %s", ttft, tps, tot, f[5], ngen, isCpu(curModel) ? "CPU 4코어" : "NPU " + f[3] + "회")
                             + (note != null ? " · " + note : ""));
-                    appendLine(String.format("    입력 %s토큰 · 답 %d토큰 · 전체 기준 %.2f TPS · NPU %s회", f[5], ngen, ngen / tot, f[3]), Color.GRAY, false);
+                    appendLine(String.format("    입력 %s토큰 · 답 %d토큰 · 전체 기준 %.2f TPS · %s", f[5], ngen, ngen / tot, isCpu(curModel) ? "CPU 4코어" : "NPU " + f[3] + "회"), Color.GRAY, false);
                     busy = false;
                     ui.post(() -> send.setEnabled(true));
                 } else if (line.startsWith("X ")) {
@@ -457,7 +455,7 @@ public class MainActivity extends Activity {
                 int code = p.waitFor();
                 boolean wasReady = ready;
                 appendLine("[실행기 종료] 코드 " + code, Color.RED, true);
-                if (!wasReady && (code == 139 || code == 134)) {
+                if (!wasReady && !isCpu(curModel) && (code == 139 || code == 134)) {
                     // 같은 부팅에서 큰 모델을 다시 올리면 NPU 메모리 조각화로 로드 실패 → 재부팅하면 저장된 모델로 다시 뜬다 (1회만)
                     if (!prefs().getBoolean("rebooted", false)) {
                         prefs().edit().putBoolean("rebooted", true).commit();
