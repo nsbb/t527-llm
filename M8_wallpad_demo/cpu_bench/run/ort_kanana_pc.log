@@ -1,0 +1,9 @@
+host: V=128263 D=1280 NL=32 CTX=256 PFX=3 eps=1e-06
+emb int8 quantized in 2.4s
+draft corpus 19553 tokens
+loaded 64 NBs (+0 fallback) in 7.8s, T=4 rows per call
+[1/220] ttft 22.49s gen_tps 0.18 | [1/220] prompt 17 tok, gen 63 tok, 358.1s | passes 62 (draft 57, accepted 5) | npu 5611ms/pass host 25ms/pass lm 136ms/tok
+[2/220] ttft 27.33s gen_tps 0.19 | [2/220] prompt 17 tok, gen 64 tok, 366.2s | passes 61 (draft 48, accepted 6) | npu 5833ms/pass host 21ms/pass lm 134ms/tok
+[3/220] ttft 22.19s gen_tps 0.23 | [3/220] prompt 16 tok, gen 35 tok, 170.7s | passes 29 (draft 24, accepted 9) | npu 5691ms/pass host 24ms/pass lm 133ms/tok
+[4/220] ttft 23.23s gen_tps 0.20 | [4/220] prompt 19 tok, gen 64 tok, 343.7s | passes 57 (draft 39, accepted 10) | npu 5852ms/pass host 20ms/pass lm 135ms/tok
+[5/220] ttft 23.47s gen_tps 0.19 | [5/220] prompt 18 tok, gen 64 tok, 350.4s | passes 58 (draft 58, accepted 10) | npu 5865ms/pass host 25ms/pass lm 131ms/tok

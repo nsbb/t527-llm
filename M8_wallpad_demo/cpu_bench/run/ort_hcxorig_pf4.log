@@ -1,0 +1,10 @@
+host: V=110592 D=1024 NL=24 CTX=128 PFX=3 eps=1e-05
+emb int8 quantized in 1.3s
+draft corpus 15516 tokens
+loaded 48 NBs (+0 fallback) in 8.4s, T=4 rows per call
+[1/220] ttft 9.81s gen_tps 0.37 | [1/220] prompt 14 tok, gen 64 tok, 179.0s | passes 48 (draft 69, accepted 19) | npu 3659ms/pass host 6ms/pass lm 48ms/tok
+[2/220] ttft 13.82s gen_tps 0.26 | [2/220] prompt 14 tok, gen 53 tok, 213.8s | passes 50 (draft 72, accepted 5) | npu 4214ms/pass host 6ms/pass lm 52ms/tok
+[3/220] ttft 13.77s gen_tps 0.35 | [3/220] prompt 13 tok, gen 22 tok, 73.2s | passes 17 (draft 22, accepted 7) | npu 4222ms/pass host 8ms/pass lm 55ms/tok
+[4/220] ttft 16.75s gen_tps 0.30 | [4/220] prompt 18 tok, gen 64 tok, 230.2s | passes 53 (draft 62, accepted 14) | npu 4275ms/pass host 7ms/pass lm 51ms/tok
+[5/220] ttft 12.89s gen_tps 0.42 | [5/220] prompt 15 tok, gen 64 tok, 163.3s | passes 36 (draft 83, accepted 31) | npu 4437ms/pass host 9ms/pass lm 50ms/tok
+VmHWM_KB 1779560

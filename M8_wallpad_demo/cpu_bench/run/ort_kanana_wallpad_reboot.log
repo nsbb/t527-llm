@@ -1,0 +1,4 @@
+host: V=128263 D=1280 NL=32 CTX=256 PFX=3 eps=1e-06
+emb int8 quantized in 2.0s
+draft corpus 19553 tokens
+loaded 64 NBs (+0 fallback) in 27.7s, T=4 rows per call
