@@ -18,7 +18,7 @@ static OrtMemoryInfo *mi;
 typedef struct { char name[64]; int i16; float sc; int zp; int nd; int64_t shape[6]; size_t n; } io_t;
 struct ort_buf { void *p; size_t bytes; };
 struct ort_net {
-    OrtSession *s; int nin, nout; io_t in[MX], out[MX];
+    OrtSession *s; int nin, nout; io_t in[MX], out[MX]; char path[512]; int dumped;
     struct ort_buf *ib[MX], *ob[MX];
     float *fi[MX], *fo[MX]; OrtValue *vi[MX], *vo[MX];
     const char *inames[MX], *onames[MX];
@@ -41,6 +41,7 @@ vip_status_e vip_create_network(const void *data, size_t size, int type, vip_net
     (void)data; (void)size; (void)type;
     struct ort_net *n = calloc(1, sizeof(*n));
     CK(G->CreateSession(env, ort_next_path, so, &n->s));
+    snprintf(n->path, sizeof n->path, "%s", ort_next_path);
     char io[1024]; snprintf(io, sizeof io, "%s", ort_next_path);
     char *dot = strrchr(io, '.'); strcpy(dot, ".io");
     FILE *f = fopen(io, "r"); if (!f) { fprintf(stderr, "open %s failed\n", io); exit(9); }
@@ -101,6 +102,11 @@ vip_status_e vip_run_network(vip_network n) {
         const io_t *t = &n->in[i]; float *y = n->fi[i];
         if (t->i16) { const int16_t *s = n->ib[i]->p; for (size_t k = 0; k < t->n; k++) y[k] = s[k] * t->sc; }
         else { const uint8_t *s = n->ib[i]->p; for (size_t k = 0; k < t->n; k++) y[k] = (s[k] - t->zp) * t->sc; }
+    }
+    const char *dp = getenv("KORT_DUMP");   // 디버그: 이 이름이 들어간 블록의 첫 실행 입력을 <블록>.in<i>.f32 로 저장
+    if (dp && !n->dumped && strstr(n->path, dp)) {
+        for (int i = 0; i < n->nin; i++) { char fn[600]; snprintf(fn, sizeof fn, "%s.in%d.f32", n->path, i); FILE *f = fopen(fn, "wb"); fwrite(n->fi[i], 4, n->in[i].n, f); fclose(f); }
+        n->dumped = 1;
     }
     CK(G->Run(n->s, NULL, n->inames, (const OrtValue *const *)n->vi, n->nin, n->onames, n->nout, n->vo));
     for (int i = 0; i < n->nout; i++) {   // 실수 → 같은 형식 정수 (그래프 끝 Q/DQ 를 거친 값이라 정확히 떨어짐)

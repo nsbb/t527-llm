@@ -9,7 +9,12 @@
 #else
 #include <vip_lite.h>
 #endif
+#if defined(__aarch64__)
 #include <arm_neon.h>
+typedef __fp16 f16_t;
+#else
+typedef _Float16 f16_t;   // PC(x86) 빌드: KORT 로 정확도 확인용
+#endif
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -40,7 +45,7 @@ static float EPS;
 static int EOS[4] = {128010, 128001, -1, -1};   // host.bin hdr[9..12] (0 = Kanana 기본값)
 static int is_eos(int t) { for (int i = 0; i < 4; i++) if (EOS[i] >= 0 && t == EOS[i]) return 1; return 0; }
 static float *normw, *win, *wpost, *rcos, *rsin, *pfxK, *pfxV;
-static __fp16 *emb;
+static f16_t *emb;
 static blk_t B[64];
 static blk_t FBM[64]; static int has_fb[64];   // optional int16 MLP per layer, used only when the uint8 MLP clips
 static int n_fb, n_mlp, fb_min = 1;   // KFB_MIN: clipped+saturated values needed to trigger the int16 rerun
@@ -179,16 +184,22 @@ static void topk_push(lmjob_t *j, int v, float x) {
     int k = TOPK - 1; while (k > 0 && j->val[k - 1] < x) { j->val[k] = j->val[k - 1]; j->idx[k] = j->idx[k - 1]; k--; }
     j->val[k] = x; j->idx[k] = v;
 }
-static float dot16(const __fp16 *e, const float *h) { float acc = 0; for (int i = 0; i < D; i++) acc += (float)e[i] * h[i]; return acc; }
+static float dot16(const f16_t *e, const float *h) { float acc = 0; for (int i = 0; i < D; i++) acc += (float)e[i] * h[i]; return acc; }
 static void *lm_worker(void *a) {
     lmjob_t *j = a;
     for (int k = 0; k < TOPK; k++) { j->val[k] = -INFINITY; j->idx[k] = -1; }
     for (int v = j->lo; v < j->hi; v++) {
         float x;
         if (use_q8) {
-            const int8_t *e = embq + (size_t)v * D; int32x4_t acc = vdupq_n_s32(0);
+            const int8_t *e = embq + (size_t)v * D;
+#if defined(__aarch64__)
+            int32x4_t acc = vdupq_n_s32(0);
             for (int i = 0; i < D; i += 16) acc = vdotq_s32(acc, vld1q_s8(e + i), vld1q_s8(j->hq + i));
             x = vaddvq_s32(acc) * embs[v];
+#else
+            int32_t acc = 0; for (int i = 0; i < D; i++) acc += e[i] * j->hq[i];
+            x = acc * embs[v];
+#endif
         } else x = dot16(emb + (size_t)v * D, j->h);
         topk_push(j, v, x);
     }
@@ -197,7 +208,7 @@ static void *lm_worker(void *a) {
 static void quantize_emb(void) {
     embq = malloc((size_t)V * D); embs = malloc((size_t)V * sizeof(float));
     for (int v = 0; v < V; v++) {
-        const __fp16 *e = emb + (size_t)v * D; float m = 1e-12f;
+        const f16_t *e = emb + (size_t)v * D; float m = 1e-12f;
         for (int i = 0; i < D; i++) { float a = fabsf((float)e[i]); if (a > m) m = a; }
         float s = m / 127.f; embs[v] = s;
         for (int i = 0; i < D; i++) embq[(size_t)v * D + i] = (int8_t)lrintf((float)e[i] / s);
@@ -408,7 +419,7 @@ int main(int argc, char **argv) {
     normw = f; f += D; win = f; f += (size_t)NL * D; wpost = f; f += (size_t)NL * D;
     rcos = f; f += (size_t)NL * CTX * HALF; rsin = f; f += (size_t)NL * CTX * HALF;
     pfxK = f; f += (size_t)NL * NKV * PFX * HD; pfxV = f; f += (size_t)NL * NKV * PFX * HD;
-    emb = (__fp16 *)f;
+    emb = (f16_t *)f;
     if ((char *)(emb + (size_t)V * D) != (char *)hd + hn) { fprintf(stderr, "host.bin size mismatch\n"); return 1; }
     printf("host: V=%d D=%d NL=%d CTX=%d PFX=%d eps=%g\n", V, D, NL, CTX, PFX, EPS);
 

@@ -65,6 +65,8 @@ for key, e in Q.items():
     if name in div_of:
         name = div_of[name]   # 1/x 결과 → ONNX Reciprocal 노드 출력
     k = int(port[3:])
+    if "_acuity_mark_perm_" in name:
+        continue   # Acuity가 연산 입력 쪽에 끼운 transpose 사본 (ONNX엔 대응 텐서 없음; 원래 연산 출력에 붙이면 범위가 틀림)
     if name.startswith("fullconnect_") or name.startswith("reshape_"):
         continue   # fullconnect 출력은 위에서, Acuity가 끼운 reshape 는 값이 안 바뀜
     if name.startswith("attach_"):   # attach_Identity_<노드>/out0_i → 그래프 출력
