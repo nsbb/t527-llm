@@ -1,5 +1,36 @@
 # 월패드 NPU vs CPU 비교 (2026-12-24)
 
+## 0. 전체 정리표 (파인튜닝 제외)
+
+#### 방식 구분
+
+| 번호 | 방식 | 구조 | 파일 형식 | 실행기 | 계산 장치 | 양자화 | 실제 계산 | 추측 검증 (4토큰 일괄) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | NPU 분할 | 블록 분할 (층마다 어텐션 1 + MLP 1) | NB | kanana_runner | NPU | 어텐션 uint8 / MLP int16 (텐서당 눈금 1개) | 정수 (NPU) | 켬 |
+| 2-a | CPU Q8_0 | 통짜 (모델 1개) | GGUF | llama.cpp | CPU 4스레드 | 8비트 Q8_0 (int8, 32개마다 fp16 눈금) | int8 정수 내적 | 끔 |
+| 2-b | CPU F16 | 통짜 (모델 1개) | GGUF | llama.cpp | CPU 4스레드 | 없음 (float16) | f16/f32 실수 | 끔 |
+| 3 | CPU-NB양자화 | 블록 분할 (1번과 같음) | ONNX (QDQ) | kanana_runner + onnxruntime 1.22 | CPU 4스레드 | 1번 NB와 같은 표 (어텐션 uint8 / MLP int16) | float32 (값만 uint8/int16로 맞춤) | 켬 |
+
+- Kanana 1번·3번은 어텐션 32개 중 4개(9·12·30·31층)가 int16, 나머지 28개는 uint8.
+- 블록 밖(잔차, RMSNorm, lm_head)은 1번·3번 모두 같은 실행기 코드로 CPU에서 계산.
+
+#### 결과 (월패드, 르엘 질문 5개 평균, 음성 앱 켬)
+
+| 모델 | 번호 | 방식 | 파일 형식 | 양자화 | 저장 용량 | 메모리 (프로세스 RAM + NPU) | TTFT | 생성 TPS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HCX SEED 0.5B | 1 | NPU 분할 | NB 48개 | uint8 / int16 | 786MB | 351MB + 574MB = 0.93GB | 1.06초 | 4.5 |
+| HCX SEED 0.5B | 2-a | CPU Q8_0 | GGUF 1개 | int8 (Q8_0) | 606MB | 0.78GB | 0.51초 | 4.7 |
+| HCX SEED 0.5B | 2-b | CPU F16 | GGUF 1개 | float16 | 1,137MB | 1.17GB | 2.65초 | 2.6 |
+| HCX SEED 0.5B | 3 | CPU-NB양자화 | ONNX 48개 | uint8 / int16 | 721MB | 1.78GB | 13.4초 | 0.34 |
+| Kanana-2-o 1.3B | 1 | NPU 분할 | NB 64개 | uint8 (4층 int16) / int16 | 약 1.7GB | 515MB + 1,460MB = 1.97GB | 4.1초 | 1.1 |
+| Kanana-2-o 1.3B | 2-a | CPU Q8_0 | GGUF 1개 | int8 (Q8_0) | 1,378MB | 1.42GB | 1.60초 | 2.2 |
+| Kanana-2-o 1.3B | 2-b | CPU F16 | GGUF 1개 | float16 | 2,589MB | 2.57GB | 9.07초 | 0.97 |
+| Kanana-2-o 1.3B | 3 | CPU-NB양자화 | ONNX 64개 | uint8 (4층 int16) / int16 | 1.8GB | 월패드 RAM 부족으로 재부팅 (PC에서 3.65GB) | - (PC 23.7초) | - (PC 0.2) |
+
+- 3번 속도는 참고용: onnxruntime이 정수 계산을 안 하고 float32로 풀어서 계산함.
+- Kanana 3번 괄호 값은 PC(x86, 8스레드)에서 잰 값이라 월패드와 비교 불가.
+- 안 한 것: 원본 FP32 블록 ONNX를 CPU로 끝까지 돌린 측정, 통짜 ONNX, 블록 분할 GGUF.
+
 ## 측정 조건
 - **기기**: 월패드 IHN_1300D_AI (T527, Cortex-A55 8코어 1.8GHz, RAM 4GB, NPU VIP9000 약 2 TOPS, /data 4.7GB). 음성 앱(웨이크워드·STT)을 켜 둔 상태, 즉 실제 데모 조건에서 쟀습니다.
 - **입력**: 르엘 질문 앞 5개를 같은 토큰 id로 넣었습니다. greedy, 답은 최대 64토큰입니다.
