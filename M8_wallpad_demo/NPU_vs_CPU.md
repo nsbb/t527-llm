@@ -1,21 +1,21 @@
 # 월패드 NPU vs CPU 비교 (2026-12-24)
 
-## 0-1. 통짜 ONNX 추가 (12/28, 파인튜닝 제외)
+## 0-1. 단일 모델 ONNX 추가 (12/28, 파인튜닝 제외)
 
 | 모델 | 방식 | 구조 | 파일 형식 | 양자화 (어텐션 / MLP) | 실제 계산 | 저장 용량 | 메모리 (프로세스 RAM + NPU) | TTFT | 생성 TPS |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | HCX SEED 0.5B | NPU 분할 | 블록 분할 | NB | uint8 / int16 | NPU 정수 | 786MB | 351MB + 574MB = 0.93GB | 1.06초 | 4.5 |
 | HCX SEED 0.5B | CPU-NB블록 | 블록 분할 | ONNX | uint8 / int16 | float32 | 721MB | 1.78GB | 13.4초 | 0.34 |
-| HCX SEED 0.5B | CPU int8 | 통짜 | GGUF | int8 / int8 | int8 정수 | 606MB | 0.78GB | 0.51초 | 4.7 |
-| HCX SEED 0.5B | CPU F16 | 통짜 | GGUF | float16 / float16 | 실수 | 1,137MB | 1.17GB | 2.65초 | 2.6 |
-| HCX SEED 0.5B | CPU ONNX int8 | 통짜 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 864MB | 0.99GB | 0.78초 | 2.7 |
-| HCX SEED 0.5B | CPU ONNX int8 동적 | 통짜 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 796MB | 0.72GB | 0.65초 | 2.6 |
+| HCX SEED 0.5B | CPU int8 | 단일 모델 | GGUF | int8 / int8 | int8 정수 | 606MB | 0.78GB | 0.51초 | 4.7 |
+| HCX SEED 0.5B | CPU F16 | 단일 모델 | GGUF | float16 / float16 | 실수 | 1,137MB | 1.17GB | 2.65초 | 2.6 |
+| HCX SEED 0.5B | CPU ONNX int8 | 단일 모델 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 864MB | 0.99GB | 0.78초 | 2.7 |
+| HCX SEED 0.5B | CPU ONNX int8 동적 | 단일 모델 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 796MB | 0.72GB | 0.65초 | 2.6 |
 | Kanana-2-o 1.3B | NPU 분할 | 블록 분할 | NB | uint8 (4층 int16) / int16 | NPU 정수 | 약 1.7GB | 515MB + 1,460MB = 1.97GB | 4.1초 | 1.1 |
 | Kanana-2-o 1.3B | CPU-NB블록 | 블록 분할 | ONNX | uint8 (4층 int16) / int16 | float32 | 1.8GB | RAM 부족으로 실행 불가 | - | - |
-| Kanana-2-o 1.3B | CPU int8 | 통짜 | GGUF | int8 / int8 | int8 정수 | 1,378MB | 1.42GB | 1.60초 | 2.2 |
-| Kanana-2-o 1.3B | CPU F16 | 통짜 | GGUF | float16 / float16 | 실수 | 2,589MB | 2.57GB | 9.07초 | 0.97 |
-| Kanana-2-o 1.3B | CPU ONNX int8 | 통짜 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 1.78GB | 2.08GB | 1.90초 | 1.5 |
-| Kanana-2-o 1.3B | CPU ONNX int8 동적 | 통짜 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 1.62GB | 1.46GB | 1.25초 | 1.7 |
+| Kanana-2-o 1.3B | CPU int8 | 단일 모델 | GGUF | int8 / int8 | int8 정수 | 1,378MB | 1.42GB | 1.60초 | 2.2 |
+| Kanana-2-o 1.3B | CPU F16 | 단일 모델 | GGUF | float16 / float16 | 실수 | 2,589MB | 2.57GB | 9.07초 | 0.97 |
+| Kanana-2-o 1.3B | CPU ONNX int8 | 단일 모델 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 1.78GB | 2.08GB | 1.90초 | 1.5 |
+| Kanana-2-o 1.3B | CPU ONNX int8 동적 | 단일 모델 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 1.62GB | 1.46GB | 1.25초 | 1.7 |
 
 - CPU int8 / CPU F16 = llama.cpp(GGUF). CPU ONNX = onnxruntime 1.32. 모두 CPU 4스레드, 월패드, 르엘 질문 5개 평균.
 - CPU ONNX int8 동적은 빠르지만 답이 크게 틀어짐 (원본과 같은 답 HCX 0/5, Kanana 0/5). MLP 마지막 행렬곱 입력의 큰 값 때문에 입력을 텐서당 눈금 1개로 양자화하면 손실이 큼.
@@ -32,8 +32,8 @@
 | 번호 | 방식 | 구조 | 파일 형식 | 실행기 | 계산 장치 | 양자화 | 실제 계산 | 추측 검증 (4토큰 일괄) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | NPU 분할 | 블록 분할 (층마다 어텐션 1 + MLP 1) | NB | kanana_runner | NPU | 어텐션 uint8 / MLP int16 (텐서당 눈금 1개) | 정수 (NPU) | 켬 |
-| 2-a | CPU Q8_0 | 통짜 (모델 1개) | GGUF | llama.cpp | CPU 4스레드 | 8비트 Q8_0 (int8, 32개마다 fp16 눈금) | int8 정수 내적 | 끔 |
-| 2-b | CPU F16 | 통짜 (모델 1개) | GGUF | llama.cpp | CPU 4스레드 | 없음 (float16) | f16/f32 실수 | 끔 |
+| 2-a | CPU Q8_0 | 단일 모델 | GGUF | llama.cpp | CPU 4스레드 | 8비트 Q8_0 (int8, 32개마다 fp16 눈금) | int8 정수 내적 | 끔 |
+| 2-b | CPU F16 | 단일 모델 | GGUF | llama.cpp | CPU 4스레드 | 없음 (float16) | f16/f32 실수 | 끔 |
 | 3 | CPU-NB양자화 | 블록 분할 (1번과 같음) | ONNX (QDQ) | kanana_runner + onnxruntime 1.22 | CPU 4스레드 | 1번 NB와 같은 표 (어텐션 uint8 / MLP int16) | float32 (값만 uint8/int16로 맞춤) | 켬 |
 
 - Kanana 1번·3번은 어텐션 32개 중 4개(9·12·30·31층)가 int16, 나머지 28개는 uint8.
@@ -54,7 +54,7 @@
 
 - 3번 속도는 참고용: onnxruntime이 정수 계산을 안 하고 float32로 풀어서 계산함.
 - Kanana 3번 괄호 값은 PC(x86, 8스레드)에서 잰 값이라 월패드와 비교 불가.
-- 안 한 것: 원본 FP32 블록 ONNX를 CPU로 끝까지 돌린 측정, 통짜 ONNX, 블록 분할 GGUF.
+- 안 한 것: 원본 FP32 블록 ONNX를 CPU로 끝까지 돌린 측정, 블록 분할 GGUF. (단일 모델 ONNX는 12/28에 측정, 0-1절)
 
 ## 측정 조건
 - **기기**: 월패드 IHN_1300D_AI (T527, Cortex-A55 8코어 1.8GHz, RAM 4GB, NPU VIP9000 약 2 TOPS, /data 4.7GB). 음성 앱(웨이크워드·STT)을 켜 둔 상태, 즉 실제 데모 조건에서 쟀습니다.
@@ -64,8 +64,8 @@
 | 방식 | 내용 |
 |---|---|
 | NPU 분할 | 층마다 어텐션/MLP NB로 나눔. 어텐션 uint8(텐서당 눈금 1개), MLP int16. Kanana는 4개 층 어텐션도 int16. 4토큰 일괄 + 추측 검증. 실행기 `kanana_runner11` |
-| CPU Q8_0 | llama.cpp 통짜 모델, 8비트(32개마다 눈금), 4스레드, 추측 없음. 실행기 `cpu_ids` |
-| CPU F16 | llama.cpp 통짜 모델, 16비트 실수, 4스레드 |
+| CPU Q8_0 | llama.cpp 단일 모델, 8비트(32개마다 눈금), 4스레드, 추측 없음. 실행기 `cpu_ids` |
+| CPU F16 | llama.cpp 단일 모델, 16비트 실수, 4스레드 |
 | CPU-NB양자화 | NB와 똑같은 블록 분할·양자화(어텐션 uint8 / MLP int16)를 CPU(onnxruntime)로 실행 |
 
 ## 1. 벤치 (5문항 평균)
