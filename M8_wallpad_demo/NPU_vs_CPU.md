@@ -1,5 +1,30 @@
 # 월패드 NPU vs CPU 비교 (2026-12-24)
 
+## 0-1. 통짜 ONNX 추가 (12/28, 파인튜닝 제외)
+
+| 모델 | 방식 | 구조 | 파일 형식 | 양자화 (어텐션 / MLP) | 실제 계산 | 저장 용량 | 메모리 (프로세스 RAM + NPU) | TTFT | 생성 TPS |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HCX SEED 0.5B | NPU 분할 | 블록 분할 | NB | uint8 / int16 | NPU 정수 | 786MB | 351MB + 574MB = 0.93GB | 1.06초 | 4.5 |
+| HCX SEED 0.5B | CPU-NB블록 | 블록 분할 | ONNX | uint8 / int16 | float32 | 721MB | 1.78GB | 13.4초 | 0.34 |
+| HCX SEED 0.5B | CPU int8 | 통짜 | GGUF | int8 / int8 | int8 정수 | 606MB | 0.78GB | 0.51초 | 4.7 |
+| HCX SEED 0.5B | CPU F16 | 통짜 | GGUF | float16 / float16 | 실수 | 1,137MB | 1.17GB | 2.65초 | 2.6 |
+| HCX SEED 0.5B | CPU ONNX int8 | 통짜 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 864MB | 0.99GB | 0.78초 | 2.7 |
+| HCX SEED 0.5B | CPU ONNX int8 동적 | 통짜 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 796MB | 0.72GB | 0.65초 | 2.6 |
+| Kanana-2-o 1.3B | NPU 분할 | 블록 분할 | NB | uint8 (4층 int16) / int16 | NPU 정수 | 약 1.7GB | 515MB + 1,460MB = 1.97GB | 4.1초 | 1.1 |
+| Kanana-2-o 1.3B | CPU-NB블록 | 블록 분할 | ONNX | uint8 (4층 int16) / int16 | float32 | 1.8GB | RAM 부족으로 실행 불가 | - | - |
+| Kanana-2-o 1.3B | CPU int8 | 통짜 | GGUF | int8 / int8 | int8 정수 | 1,378MB | 1.42GB | 1.60초 | 2.2 |
+| Kanana-2-o 1.3B | CPU F16 | 통짜 | GGUF | float16 / float16 | 실수 | 2,589MB | 2.57GB | 9.07초 | 0.97 |
+| Kanana-2-o 1.3B | CPU ONNX int8 | 통짜 | ONNX | int8 / int8 (32개마다 눈금) | int8 정수 | 1.78GB | 2.08GB | 1.90초 | 1.5 |
+| Kanana-2-o 1.3B | CPU ONNX int8 동적 | 통짜 | ONNX | int8 / int8 (채널마다 눈금, 입력은 텐서당 1개) | int8 정수 | 1.62GB | 1.46GB | 1.25초 | 1.7 |
+
+- CPU int8 / CPU F16 = llama.cpp(GGUF). CPU ONNX = onnxruntime 1.32. 모두 CPU 4스레드, 월패드, 르엘 질문 5개 평균.
+- CPU ONNX int8 동적은 빠르지만 답이 크게 틀어짐 (원본과 같은 답 HCX 0/5, Kanana 0/5). MLP 마지막 행렬곱 입력의 큰 값 때문에 입력을 텐서당 눈금 1개로 양자화하면 손실이 큼.
+- CPU ONNX int8(32개마다 눈금)의 원본과 같은 답: HCX 2/5, Kanana 3/5 (GGUF int8: HCX 2/5, Kanana 4/5).
+- ONNX 용량이 GGUF보다 큰 이유: 임베딩을 fp16으로 따로 두고 lm_head를 int8로 한 벌 더 둠 (GGUF는 둘을 8비트 하나로 같이 씀).
+- ONNX 8비트를 실수로 계산하는 설정(accuracy_level 0)은 월패드에서 5분 넘게 첫 토큰이 안 나와 중단.
+
+- 코드: `onnx_full/` (export_full.py, quant_nbits.py, quant_int8.py, ort_full.c, mac_oxf.sh). 결과 원본: `onnx_full/run/`
+
 ## 0. 전체 정리표 (파인튜닝 제외)
 
 #### 방식 구분

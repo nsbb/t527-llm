@@ -1,0 +1,7 @@
+load 9.05s threads 4 RSS 611 MB  L=24 KVH=8 HD=128
+[1] prompt 14 tok ttft 0.60s gen 64 tok 25.13s gen_tps 2.57
+[2] prompt 14 tok ttft 0.59s gen 64 tok 25.42s gen_tps 2.54
+[3] prompt 13 tok ttft 0.63s gen 8 tok 3.28s gen_tps 2.65
+[4] prompt 18 tok ttft 0.73s gen 64 tok 26.13s gen_tps 2.48
+[5] prompt 15 tok ttft 0.67s gen 64 tok 24.02s gen_tps 2.70
+AVG ttft 0.65s gen_tps 2.59 | peak RSS(VmHWM) 719 MB | major faults 62
