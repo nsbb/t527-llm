@@ -145,3 +145,7 @@ __pycache__/
 M6_candidates/work/
 M7_chat_app/work/tok/
 M8_wallpad_demo/onnx_full/work/
+
+# GGUF / llama.cpp 작업물 (대용량)
+*.gguf
+M9_vlm/work/
