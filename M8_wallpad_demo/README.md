@@ -71,6 +71,10 @@ $CL --target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -Iinc M5_
 - 앱 화면 실측(음성 앱 켠 상태, 2문항): HCX NPU TTFT 1.0~1.1초·4.1~4.9 TPS / HCX CPU 0.4초·6.4~6.6 TPS / Kanana CPU 1.0~1.4초·3.2~3.3 TPS
 
 ## 12-29 사진 질문 (VLM) 추가
+
+![사진 질문 화면](screenshot_vlm.png)
+
+- 구조: 이미지 인코더 = 단일 ONNX int8 (onnxruntime, CPU) / LLM = 단일 GGUF int8 Q8_0 (llama.cpp, CPU). 블록 분할·NPU 아님
 - 🖼 버튼 → 예시 사진 3장(COCO, `assets/vlm/`) 중 하나 → 월패드 CPU에서 이미지 인코더 → 그 사진에 대해 음성·키보드로 질문. Kanana에서만 켜짐
 - 이미지 처리: `assets/vlm/home<k>_224.png`(PC에서 bicubic 224로 줄인 것) → Java에서 pixel_values(196x1536, Qwen2-VL 패치 순서, PC와 오차 0) → `libvisenc.so`(`M9_vlm/gguf/vis_enc.c`, onnxruntime 1.32) → 임베딩 49x1280 → 실행기에 `I <파일>`
 - 실행기 `cpu_bench/cpu_chat.c`: 이미지 토큰(128020) 자리에 임베딩, 위치는 Kanana mRoPE 규칙 (PC에서 `vlm_gguf`와 토큰까지 같음). 같은 사진의 다음 질문은 사진 부분 KV를 재사용 (TTFT 5.0초 → 1.6초)
