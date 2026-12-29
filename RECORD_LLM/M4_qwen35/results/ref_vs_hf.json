@@ -1,0 +1,30 @@
+{
+ "0": {
+  "kind": "linear_attention",
+  "mean_cos": 1.0000000057962555,
+  "worst_pos_cos": 0.9999997615814209,
+  "last_maxabs": 5.960464477539062e-07,
+  "out_absmax": 0.9422891139984131
+ },
+ "3": {
+  "kind": "full_attention",
+  "mean_cos": 1.0000000069401003,
+  "worst_pos_cos": 0.9999997615814209,
+  "last_maxabs": 8.344650268554688e-07,
+  "out_absmax": 1.1928707361221313
+ },
+ "20": {
+  "kind": "linear_attention",
+  "mean_cos": 1.0000000091679486,
+  "worst_pos_cos": 0.9999997615814209,
+  "last_maxabs": 7.152557373046875e-07,
+  "out_absmax": 4.544741153717041
+ },
+ "23": {
+  "kind": "full_attention",
+  "mean_cos": 1.000000009451702,
+  "worst_pos_cos": 0.9999997615814209,
+  "last_maxabs": 3.814697265625e-06,
+  "out_absmax": 8.396064758300781
+ }
+}
