@@ -1,0 +1,12 @@
+ 13:46:49 up 4 days, 22:42,  0 users,  load average: 14.44, 9.04, 7.58
+Tasks: 289 total,   2 running, 287 sleeping,   0 stopped,   0 zombie
+  Mem:  3961872K total,  2454416K used,  1507456K free,      804K buffers
+ Swap:  2971400K total,   362592K used,  2608808K free,  1485404K cached
+800%cpu 184%user   0%nice 126%sys 458%idle   0%iow  29%irq   3%sirq   0%host
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+17920 system       20   0 6.6G  77M  44M S  106   2.0  18:11.82 com.hdclabs.ondevice.voice
+  389 system       -3  -8 2.7G  18M  13M R 61.2   0.4 326:28.39 surfaceflinger
+  375 system       -3   0 2.6G 7.5M 6.9M S 41.9   0.1 193:05.34 android.hardware.graphics.composer-service.sunxi
+18536 system       -2   0 6.1G 130M  82M S 38.7   3.3   1:12.39 com.android.settings
+19511 root         20   0 2.1G 4.5M 3.6M R 16.1   0.1   0:00.08 top -b -n 1 -m 6
+18615 root         RT   0    0    0    0 S  6.4   0.0   0:03.12 [sugov:4]
