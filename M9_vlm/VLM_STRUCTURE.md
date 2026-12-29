@@ -1,5 +1,7 @@
 # 월패드 VLM(사진 질문) 구조 정리 — 12-29
 
+> 전체 정리는 [VLM_GGUF_REPORT.md](VLM_GGUF_REPORT.md)
+
 Kanana-2-o 1.3B를 월패드 CPU에서 돌려 사진에 대해 묻고 답한다. 블록 분할도 NPU도 쓰지 않는다.
 
 ## 1. 모델이 두 개 도는가?
