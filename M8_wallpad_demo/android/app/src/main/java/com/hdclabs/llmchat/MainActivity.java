@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     };
     /** 사진 질문 가능: VLM=1 이고 모델 폴더에 이미지 인코더(vis_q8.onnx)가 있음 */
     static boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists(); }
-    static final int N_PHOTO = 6;                 // assets/vlm/home<k>.jpg (화면) · home<k>_224.png (인코더 입력, PC에서 bicubic 224로 줄인 것)
+    static final int N_PHOTO = 3;                 // assets/vlm/home<k>.jpg (화면) · home<k>_224.png (인코더 입력, PC에서 bicubic 224로 줄인 것)
     static final String IMG_SUFFIX = " 존댓말로 짧게 답해 주세요.";   // 사진 질문 뒤 지시문 (PC·월패드 시험과 같은 형식)
     static boolean isCpu(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("KCPU=1"); }
     static final int MAX_NEW = 64;
