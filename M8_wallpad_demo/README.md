@@ -80,7 +80,7 @@ $CL --target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -Iinc M5_
 - 실행기 `cpu_bench/cpu_chat.c`: 이미지 토큰(128020) 자리에 임베딩, 위치는 Kanana mRoPE 규칙 (PC에서 `vlm_gguf`와 토큰까지 같음). 같은 사진의 다음 질문은 사진 부분 KV를 재사용 (TTFT 5.0초 → 1.6초)
 - 프롬프트: `<|im_start|>user\n<|vision_start|><|image_pad|>x49<|vision_end|>질문 존댓말로 짧게 답해 주세요.<|im_end|>...`
 - 월패드 파일 (`/data/local/tmp/kanana_cpu/`): `model.gguf` = `M9_vlm/gguf/kanana_vl_q8_0.gguf`(qwen3vl 구조, YaRN 포함, md5 92c58c9b…), `vis_q8.onnx(.data)` 115MB, `libonnxruntime.so` → `../ortlib132/` 링크 (APK에 넣지 않음. SELinux Permissive라 앱이 읽을 수 있음)
-- 설치 스크립트 `M9_vlm/gguf/wallpad_install_vlm_app.sh` (APK 백업·md5 확인). 되돌리기: Mac `/tmp/vlmg/backup_llmchat_1229_1457.apk`, 원래 `kanana_q8_0.gguf`(md5 56e0a2e3…)
+- 설치: Mac에서 `cd ~/llmdemo/vlm && A=~/Library/Android/sdk/platform-tools/adb bash wallpad_install_vlm_app.sh` 한 줄 (스크립트 `M9_vlm/gguf/wallpad_install_vlm_app.sh`). 기존 APK 백업 → 파일별 md5 비교해 다른 것만 올림 → APK 설치. 빈 월패드에도 됨
 - 저장공간이 빠듯해 `pm trim-caches` 후 설치됨 (/data 여유 약 0.8GB)
 - 월패드 실측(앱 화면): 사진 첫 질문 TTFT 5.0초·3.1 TPS, 같은 사진 다음 질문 TTFT 1.6초·3.0~3.1 TPS
 - 12-29 15:10 사진을 3장(home1~3)으로 줄임. 공간 확보로 측정용 파일(ortlib 1.22, cpu_ids 등)을 지움
