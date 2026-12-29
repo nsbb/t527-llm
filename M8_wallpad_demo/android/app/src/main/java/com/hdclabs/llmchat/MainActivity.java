@@ -48,8 +48,10 @@ public class MainActivity extends Activity {
     };
     /** 사진 질문 가능: VLM=1 이고 모델 폴더에 이미지 인코더(vis_q8.onnx)가 있음 */
     /** 이미지 인코더: vis.gguf 가 있으면 LLM 실행기 안에서 ggml 로 (프로세스 하나), 없으면 예전 방식 vis_q8.onnx + libvisenc.so(onnxruntime) */
-    static boolean visGguf(int i) { return new File(MODELS[i][1], "vis.gguf").exists(); }
-    static boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && (visGguf(i) || new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists()); }
+    /** 실행기 READY 의 VIS=1: model.gguf 안에 이미지 인코더가 같이 든 단일 GGUF (또는 vis.gguf) → 실행기 안에서 계산 */
+    private volatile boolean runnerVis = false;
+    boolean visGguf(int i) { return (i == curModel && runnerVis) || new File(MODELS[i][1], "vis.gguf").exists(); }
+    boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && (visGguf(i) || new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists()); }
     static final int N_PHOTO = 3;                 // assets/vlm/home<k>.jpg (화면) · home<k>_224.png (인코더 입력, PC에서 bicubic 224로 줄인 것)
     static final String IMG_SUFFIX = " 존댓말로 짧게 답해 주세요.";   // 사진 질문 뒤 지시문 (PC·월패드 시험과 같은 형식)
     static boolean isCpu(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("KCPU=1"); }
@@ -231,7 +233,7 @@ public class MainActivity extends Activity {
     }
 
     private void showPhotoPicker() {
-        if (!isVlm(curModel)) { demo.toast(curModel >= 0 && MODELS[curModel][2].contains("VLM=1") ? "이미지 인코더 파일(vis.gguf)이 아직 없어요" : "사진 질문은 Kanana 모델에서만 돼요 (위 칩에서 바꿔요)"); return; }
+        if (!isVlm(curModel)) { demo.toast(curModel >= 0 && MODELS[curModel][2].contains("VLM=1") ? "이 모델 파일에는 이미지 인코더가 없어요 (모델 불러오는 중이면 잠시 뒤에)" : "사진 질문은 Kanana 모델에서만 돼요 (위 칩에서 바꿔요)"); return; }
         if (!ready || busy || photoBusy) { demo.toast("답하는 중이에요. 끝난 뒤 사진을 골라 주세요"); return; }
         android.graphics.Bitmap[] th = new android.graphics.Bitmap[N_PHOTO];
         for (int k = 0; k < N_PHOTO; k++) th[k] = asset("home" + (k + 1) + ".jpg");
@@ -461,6 +463,7 @@ public class MainActivity extends Activity {
         if (unloadBtn != null) unloadBtn.setText("모델 내리기");
         history.clear();
         curPhoto = -1;
+        runnerVis = false;
         demo.setPhotoMode(false, isVlm(idx));
         final int seq = ++loadSeq;
         String[] m = MODELS[idx];
@@ -520,6 +523,7 @@ public class MainActivity extends Activity {
                         if (kv.startsWith("CTX=")) ctx = Integer.parseInt(kv.substring(4));
                         if (kv.startsWith("T=")) tRows = Integer.parseInt(kv.substring(2));
                         if (kv.startsWith("PID=")) runnerPid = Integer.parseInt(kv.substring(4).trim());
+                        if (kv.startsWith("VIS=")) runnerVis = kv.trim().equals("VIS=1");
                     }
                     ready = true;
                     prefs().edit().putBoolean("rebooted", false).commit();
@@ -529,6 +533,7 @@ public class MainActivity extends Activity {
                     appendLine("[" + name + "] 준비됨", Color.GRAY, false);
                     demo.setModelName("온디바이스 LLM · " + name);
                     demo.setAnswerLabel(name.split(" · ")[0]);
+                    demo.setPhotoMode(false, isVlm(curModel));
                     startVoice();
                 } else if (line.startsWith("IMG ") || line.startsWith("X imgfail")) {
                     imgReply = line;

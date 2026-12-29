@@ -92,3 +92,10 @@ GGUF로 바꾸면 기대되는 점(추정): 실행기 하나로 합침, onnxrunt
   - `llmchat_demo.apk`(md5 71efbc4c…)와 원래 Kanana GGUF(md5 56e0a2e3…)를 깐다.
   - 이미지 인코더 파일은 월패드에 남겨 둔다.
 - 12-29 16:22 현재 월패드는 12-24 데모 앱 상태다(되돌림).
+
+## 6. 12-29 최종: 모델 파일 하나
+- 원본 Kanana-2-o 체크포인트에서 텍스트 LLM과 이미지 인코더를 바로 변환해 GGUF 파일 하나로 만들었다: `kanana_o_q8_0.gguf` 1.49GB (int8 Q8_0, 오디오 부분은 뺌).
+- 블록 분할 없음. LLM 실행기(llama.cpp) 하나가 이 파일 하나로 텍스트·사진을 모두 계산한다. onnxruntime 필요 없음.
+- 따로 만든 두 파일과 가중치가 바이트까지 같고, PC에서 답 토큰도 같다.
+- llama.cpp 기본 기능만으로는 안 된다: 텍스트 쪽은 YaRN·sliding 패치와 "파일에 비전 텐서가 같이 있어도 로드" 패치, 비전 쪽은 ggml 계산 코드를 직접 짬(`vis_gguf.h`).
+- 월패드 설치: `cd ~/llmdemo/vlm && A=~/Library/Android/sdk/platform-tools/adb bash wallpad_install_vlm_app.sh` (v5)

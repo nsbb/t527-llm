@@ -36,10 +36,28 @@ static uint32_t visg_u(visg *m, const char *k) { int64_t i = gguf_find_key(m->g,
 static float visg_f(visg *m, const char *k, float d) { int64_t i = gguf_find_key(m->g, k); return i < 0 ? d : gguf_get_val_f32(m->g, i); }
 
 static visg *visg_load(const char *path, int threads) {
+    // path 는 비전 전용 GGUF(vis.gguf) 또는 텍스트+비전 단일 GGUF(model.gguf). v.* 텐서만 메모리로 읽음
     visg *m = (visg *)calloc(1, sizeof(visg));
-    struct gguf_init_params ip = { false, &m->w };
+    struct ggml_context *meta = NULL;
+    struct gguf_init_params ip = { true, &meta };
     m->g = gguf_init_from_file(path, ip);
     if (!m->g) { free(m); return NULL; }
+    {
+        size_t need = 0; int nv = 0;
+        for (struct ggml_tensor *t = ggml_get_first_tensor(meta); t; t = ggml_get_next_tensor(meta, t))
+            if (!strncmp(t->name, "v.", 2)) { need += GGML_PAD(ggml_nbytes(t), GGML_MEM_ALIGN); nv++; }
+        struct ggml_init_params wp = { need + (size_t)(nv + 8) * ggml_tensor_overhead(), NULL, false };
+        m->w = ggml_init(wp);
+        FILE *f = fopen(path, "rb"); if (!f || !nv) { fprintf(stderr, "visg: no vision tensors in %s\n", path); return NULL; }
+        size_t off0 = gguf_get_data_offset(m->g);
+        for (struct ggml_tensor *t = ggml_get_first_tensor(meta); t; t = ggml_get_next_tensor(meta, t)) {
+            if (strncmp(t->name, "v.", 2)) continue;
+            struct ggml_tensor *d = ggml_dup_tensor(m->w, t); ggml_set_name(d, t->name);
+            size_t off = off0 + gguf_get_tensor_offset(m->g, gguf_find_tensor(m->g, t->name));
+            if (fseeko(f, (off_t)off, SEEK_SET) || fread(d->data, 1, ggml_nbytes(d), f) != ggml_nbytes(d)) { fprintf(stderr, "visg: read fail %s\n", t->name); fclose(f); return NULL; }
+        }
+        fclose(f); ggml_free(meta);
+    }
 #define A "kanana2o_vision."
     m->n_layer = visg_u(m, A "block_count"); m->D = visg_u(m, A "embedding_length"); m->F = visg_u(m, A "feed_forward_length");
     m->H = visg_u(m, A "attention.head_count"); m->HK = visg_u(m, A "attention.head_count_kv"); m->HD = visg_u(m, A "attention.key_length");

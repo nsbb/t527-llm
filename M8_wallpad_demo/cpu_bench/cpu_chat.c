@@ -10,7 +10,7 @@
 //   stdin "I <emb.f32 경로>" = 이미지 임베딩(49x1280, 이미지 인코더 출력) 등록 → "IMG ok <행 수>"
 //   프롬프트의 이미지 토큰(128020) 자리에 임베딩 행을 차례로 넣고, 위치는 원본 Kanana mRoPE 규칙을 따름
 //   (이미지 시작 위치 p → 행 r·열 c 토큰은 (t,h,w) = (p, p+r, p+c), 이미지 뒤 텍스트는 p+7 부터). 사진을 바꾸면 KV 재사용을 끊음
-//   stdin "V <pv.f32 경로>" = pixel_values(196x1536)를 이 프로세스 안에서 이미지 인코더(<dir>/vis.gguf, ggml)로 계산해 등록
+//   stdin "V <pv.f32 경로>" = pixel_values(196x1536)를 이 프로세스 안에서 이미지 인코더(model.gguf 안 v.* 또는 <dir>/vis.gguf, ggml)로 계산해 등록
 //     → "IMG ok <행 수> load <초> run <초>". vis.gguf 는 첫 사진 때 한 번 읽고 계속 둠 (M9_vlm/gguf/vis_gguf.h)
 #include "llama.h"
 #include "vis_gguf.h"
@@ -92,14 +92,25 @@ int main(int argc, char **argv) {
     }
     signal(SIGUSR1, on_stop);
     { sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR1); sigprocmask(SIG_UNBLOCK, &ss, NULL); }   // ART가 막아 둔 SIGUSR1 상속 → 풀기
-    printf("READY V=%d CTX=%d PFX=0 T=1 PID=%d\n", V, CTX, (int)getpid()); fflush(stdout);
+    int has_vis = 0;   // 이미지 인코더 있음? (vis.gguf 또는 model.gguf 안 kanana2o_vision.*) → READY 에 VIS=1
+    {
+        char vp[1100]; snprintf(vp, sizeof vp, "%s/vis.gguf", argv[1]);
+        if (!access(vp, R_OK)) has_vis = 1;
+        else { struct gguf_init_params gp = { true, NULL }; struct gguf_context *g = gguf_init_from_file(path, gp);
+               if (g) { has_vis = gguf_find_key(g, "kanana2o_vision.block_count") >= 0; gguf_free(g); } }
+    }
+    printf("READY V=%d CTX=%d PFX=0 T=1 PID=%d VIS=%d\n", V, CTX, (int)getpid(), has_vis); fflush(stdout);
     static char lb[65536]; static llama_token cids[4096], kv[4096]; static int pos[4096][4]; int nkv = 0;   // kv = 지금 KV 캐시에 든 토큰
     while (fgets(lb, sizeof lb, stdin)) {
         g_stop = 0;
         if (lb[0] == 'V' && lb[1] == ' ') {   // 사진 pixel_values → 이 프로세스에서 이미지 인코더 → 등록
             static visg *vm = NULL; double v0 = now();
             char *fn = lb + 2; fn[strcspn(fn, "\r\n")] = 0;
-            if (!vm) { char vp[1100]; snprintf(vp, sizeof vp, "%s/vis.gguf", argv[1]); vm = visg_load(vp, th); }
+            if (!vm) {   // 이미지 인코더: <dir>/vis.gguf 가 있으면 그것, 없으면 model.gguf 안의 v.* 텐서 (단일 GGUF)
+                char vp[1100]; snprintf(vp, sizeof vp, "%s/vis.gguf", argv[1]);
+                if (access(vp, R_OK)) snprintf(vp, sizeof vp, "%s/model.gguf", argv[1]);
+                vm = visg_load(vp, th);
+            }
             if (!vm) { printf("X imgfail visload\n"); fflush(stdout); continue; }
             double v1 = now(); const int gh = 2 * IMG_G, gw = 2 * IMG_G, n = gh * gw, pw = (int)vm->pe_w->ne[0], rows = n / 4;
             float *pv = (float *)malloc((size_t)n * pw * 4); FILE *f = fopen(fn, "rb");

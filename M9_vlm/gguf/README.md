@@ -86,3 +86,12 @@
 - PC `cpu_chat` 안에서 `V` 로 계산한 답 = 단독 실행 결과와 같음 (2문항 확인), 불러오기 0.05초 계산 0.10초
 - 월패드 단독 (`vis_gguf`, 음성 앱 켬, load avg 5): 불러오기 0.17초, 계산 4스레드 2.3~2.4초 / 6스레드 2.0초 / 8스레드 3.2~9.6초(불안정). 기존 ONNX: 4.7초(불러오기 약 3초 + 계산 1.7초)
 - 앱: `vis.gguf` 가 모델 폴더에 있으면 실행기에 `V` 를 보냄, 없으면 예전 ONNX 방식. 설치 스크립트 v4 는 vis.gguf 만 올리고 ONNX 파일은 지움
+
+## 12-29 GGUF 파일 하나 (원본에서 바로 변환)
+- `kanana_o_gguf.py`: 원본 Kanana-2-o 체크포인트(HF safetensors BF16)에서 텍스트(`model.language_model.*`)와 이미지 인코더(`model.visual.*`)를 바로 읽어 GGUF 하나로 씀. 오디오는 뺌. 토크나이저 메타데이터만 기존 텍스트 GGUF 에서 복사
+  - `kanana_o_q8_0.gguf` 1.49GB, 텐서 579개 = 텍스트 354 + 비전 225. 기존 두 파일(kanana_vl_q8_0.gguf + kanana_vis_q8_0.gguf)과 텐서가 바이트까지 같음 (md5 b2fc4a2c…)
+- llama.cpp 패치 추가(`llama_qwen3vl_kanana.patch`): qwen3vl 구조면 파일에 안 쓰는 텐서(v.*)가 있어도 로드 (`done_getting_tensors(partial)`)
+- `vis_gguf.h`: GGUF 에서 v.* 텐서만 읽음 → vis.gguf 든 단일 model.gguf 든 됨
+- `cpu_chat`: vis.gguf 없으면 model.gguf 에서 이미지 인코더를 읽음. READY 줄에 `VIS=1` → 앱이 🖼 를 켬
+- PC 확인: 단일 GGUF 로 낸 답 토큰·이미지 임베딩이 두 파일 때와 바이트까지 같음
+- 앱 v5 (`llmchat_vlm5.apk`) + 설치 스크립트: 기기 `kanana_cpu/model.gguf` 하나만 올림, 예전 인코더 파일(vis.gguf, vis_q8.*, onnxruntime 링크) 지움
