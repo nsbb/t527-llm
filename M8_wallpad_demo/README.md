@@ -69,3 +69,13 @@ $CL --target=aarch64-linux-android29 -O3 -march=armv8.2-a+fp16+dotprod -Iinc M5_
   - env: KTH 스레드(기본 4), KCTX 문맥(기본 512), KEOS 끝 토큰
 - CPU 폴더 = chat.json + tok.txt(NPU 폴더와 같은 파일) + model.gguf
 - 앱 화면 실측(음성 앱 켠 상태, 2문항): HCX NPU TTFT 1.0~1.1초·4.1~4.9 TPS / HCX CPU 0.4초·6.4~6.6 TPS / Kanana CPU 1.0~1.4초·3.2~3.3 TPS
+
+## 12-29 사진 질문 (VLM) 추가
+- 🖼 버튼 → 예시 사진 6장(COCO, `assets/vlm/`) 중 하나 → 월패드 CPU에서 이미지 인코더 → 그 사진에 대해 음성·키보드로 질문. Kanana에서만 켜짐
+- 이미지 처리: `assets/vlm/home<k>_224.png`(PC에서 bicubic 224로 줄인 것) → Java에서 pixel_values(196x1536, Qwen2-VL 패치 순서, PC와 오차 0) → `libvisenc.so`(`M9_vlm/gguf/vis_enc.c`, onnxruntime 1.32) → 임베딩 49x1280 → 실행기에 `I <파일>`
+- 실행기 `cpu_bench/cpu_chat.c`: 이미지 토큰(128020) 자리에 임베딩, 위치는 Kanana mRoPE 규칙 (PC에서 `vlm_gguf`와 토큰까지 같음). 같은 사진의 다음 질문은 사진 부분 KV를 재사용 (TTFT 5.0초 → 1.6초)
+- 프롬프트: `<|im_start|>user\n<|vision_start|><|image_pad|>x49<|vision_end|>질문 존댓말로 짧게 답해 주세요.<|im_end|>...`
+- 월패드 파일 (`/data/local/tmp/kanana_cpu/`): `model.gguf` = `M9_vlm/gguf/kanana_vl_q8_0.gguf`(qwen3vl 구조, YaRN 포함, md5 92c58c9b…), `vis_q8.onnx(.data)` 115MB, `libonnxruntime.so` → `../ortlib132/` 링크 (APK에 넣지 않음. SELinux Permissive라 앱이 읽을 수 있음)
+- 설치 스크립트 `M9_vlm/gguf/wallpad_install_vlm_app.sh` (APK 백업·md5 확인). 되돌리기: Mac `/tmp/vlmg/backup_llmchat_1229_1457.apk`, 원래 `kanana_q8_0.gguf`(md5 56e0a2e3…)
+- 저장공간이 빠듯해 `pm trim-caches` 후 설치됨 (/data 여유 약 0.8GB)
+- 월패드 실측(앱 화면): 사진 첫 질문 TTFT 5.0초·3.1 TPS, 같은 사진 다음 질문 TTFT 1.6초·3.0~3.1 TPS

@@ -41,6 +41,7 @@ public class DemoView extends FrameLayout {
         void onMicTap();                 // 마이크 버튼 → 강제 웨이크업
         void onSettings();               // 모델 선택 창
         void onDebug();                  // 로고 길게: 기존 디버그 화면
+        void onPhoto();                  // 사진 버튼 → 예시 사진 고르기 (VLM)
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -56,7 +57,9 @@ public class DemoView extends FrameLayout {
     private Drawable glowDrawable;
     private SoundPool sp;
     private int dingId;
-    private TextView curAnswer, curMeta;
+    private TextView curAnswer, curMeta, imgMeta;
+    private final TextView photoBtn;
+    private volatile String idleHint = "“하이 원더”라고 불러 보세요";
     private boolean listening;
 
     public DemoView(Context c, Listener cb) {
@@ -148,6 +151,11 @@ public class DemoView extends FrameLayout {
         FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(130, 130, Gravity.TOP | Gravity.END);
         kp.topMargin = 1770; kp.rightMargin = 64;
         addView(kb, kp);
+        photoBtn = circleButton(c, "🖼");   // 사진 질문 (Kanana VLM)
+        photoBtn.setOnClickListener(v -> cb.onPhoto());
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(130, 130, Gravity.TOP | Gravity.END);
+        pp.topMargin = 1770; pp.rightMargin = 64 + 130 + 36;
+        addView(photoBtn, pp);
 
         // 키보드 입력 줄 (평소 숨김)
         inputRow = new LinearLayout(c);
@@ -214,7 +222,7 @@ public class DemoView extends FrameLayout {
             android.text.SpannableString sp = new android.text.SpannableString("● " + s + (loading || bad ? "" : " · 준비됨"));
             sp.setSpan(new android.text.style.ForegroundColorSpan(col), 0, 1, 0);
             modelChip.setText(sp);
-            hint.setText(loading ? "모델을 올리는 중이에요… 잠시만요" : bad ? "모델을 다시 골라 주세요 (위 칩을 눌러요)" : "“하이 원더”라고 불러 보세요");
+            hint.setText(loading ? "모델을 올리는 중이에요… 잠시만요" : bad ? "모델을 다시 골라 주세요 (위 칩을 눌러요)" : idleHint);
         });
     }
 
@@ -270,6 +278,108 @@ public class DemoView extends FrameLayout {
             scrim.addView(card, cp);
             picker = scrim;
             addView(scrim, match());
+        });
+    }
+
+    /** 사진 고르기 (예시 사진 3x2 + 사진 없이 대화). cb.onPick(k) k=0..n-1, -1 = 사진 빼기 */
+    public void showPhotoPicker(android.graphics.Bitmap[] thumbs, int cur, PickCb cb) {
+        ui.post(() -> {
+            if (picker != null) removeView(picker);
+            Context c = getContext();
+            FrameLayout scrim = new FrameLayout(c);
+            scrim.setBackgroundColor(0xB3000000);
+            scrim.setClickable(true);
+            scrim.setOnClickListener(v -> hidePicker());
+            LinearLayout card = new LinearLayout(c);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(48, 50, 48, 40);
+            card.setBackground(round(0xFF1C1B2A, 48));
+            card.setClickable(true);
+            TextView title = text(c, 40, fSemi, Color.WHITE);
+            title.setText("사진 보고 물어보기");
+            card.addView(title);
+            TextView sub = text(c, 26, fReg, 0x99FFFFFF);
+            sub.setText("사진을 고르면 월패드 CPU에서 이미지 인코더가 사진을 읽어요 (약 3~6초)\n그다음 사진에 대해 말하거나 입력해서 물어보세요 · Kanana만 가능");
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sp.topMargin = 10; sp.bottomMargin = 24;
+            card.addView(sub, sp);
+            LinearLayout row = null;
+            for (int i = 0; i < thumbs.length; i++) {
+                if (i % 3 == 0) { row = new LinearLayout(c); card.addView(row); }
+                final int k = i;
+                ImageView iv = new ImageView(c);
+                iv.setImageBitmap(thumbs[i]);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setClipToOutline(true);
+                iv.setBackground(round(0xFF000000, 24));
+                if (i == cur) iv.setForeground(stroke(0xFF6C4DFF, 24, 10));
+                iv.setOnClickListener(v -> { hidePicker(); cb.onPick(k); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 270, 1);
+                lp.setMargins(10, 10, 10, 10);
+                row.addView(iv, lp);
+            }
+            TextView none = text(c, 34, fReg, 0xDDFFFFFF);
+            none.setText(cur >= 0 ? "사진 빼고 그냥 대화하기" : "닫기");
+            none.setGravity(Gravity.CENTER);
+            none.setPadding(0, 30, 0, 30);
+            none.setBackground(round(0x1AFFFFFF, 32));
+            none.setOnClickListener(v -> { hidePicker(); if (cur >= 0) cb.onPick(-1); });
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            np.topMargin = 26;
+            card.addView(none, np);
+            FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            cp.leftMargin = 60; cp.rightMargin = 60;
+            scrim.addView(card, cp);
+            picker = scrim;
+            addView(scrim, match());
+        });
+    }
+
+    /** 고른 사진을 오른쪽 말풍선 자리에 크게 + 아래 상태 줄 (이미지 인코더 진행/시간) */
+    public void addImage(android.graphics.Bitmap bm, String meta) {
+        ui.post(() -> {
+            hint.setVisibility(GONE);
+            Context c = getContext();
+            ImageView iv = new ImageView(c);
+            iv.setImageBitmap(bm);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            iv.setBackground(round(0xFF000000, 40));
+            int w = 620, h = Math.max(300, Math.min(620, w * bm.getHeight() / Math.max(1, bm.getWidth())));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+            lp.gravity = Gravity.END; lp.topMargin = 56;
+            convo.addView(iv, lp);
+            imgMeta = text(c, 26, fReg, 0xB3FFFFFF);
+            imgMeta.setText(meta);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mp.gravity = Gravity.END; mp.topMargin = 10;
+            convo.addView(imgMeta, mp);
+            trim();
+            scrollDown();
+        });
+    }
+
+    public void setImageMeta(String meta) { ui.post(() -> { if (imgMeta != null) imgMeta.setText(meta); scrollDown(); }); }
+
+    /** 사진 모드 표시: 사진 버튼 강조 + 대기 안내문 */
+    public void setPhotoMode(boolean on, boolean available) {
+        ui.post(() -> {
+            GradientDrawable o = new GradientDrawable();
+            o.setShape(GradientDrawable.OVAL);
+            o.setColor(on ? 0xFF6C4DFF : 0x33FFFFFF);
+            photoBtn.setBackground(o);
+            photoBtn.setAlpha(available ? 1f : 0.35f);
+            idleHint = on ? "사진에 대해 물어보세요 · “하이 원더”" : "“하이 원더”라고 불러 보세요";
+            hint.setText(idleHint);
+        });
+    }
+
+    /** 잠깐 뜨는 안내 (가운데 아래) */
+    public void toast(String msg) {
+        ui.post(() -> {
+            hint.setVisibility(VISIBLE);
+            hint.setText(msg);
+            ui.postDelayed(() -> { hint.setText(idleHint); if (convo.getChildCount() > 0) hint.setVisibility(GONE); }, 3500);
         });
     }
 
@@ -392,7 +502,7 @@ public class DemoView extends FrameLayout {
     }
 
     public void clearConversation() {
-        ui.post(() -> { convo.removeAllViews(); curAnswer = null; curMeta = null; hint.setVisibility(VISIBLE); });
+        ui.post(() -> { convo.removeAllViews(); curAnswer = null; curMeta = null; imgMeta = null; hint.setVisibility(VISIBLE); });
     }
 
     // ---------- 내부 ----------
@@ -444,6 +554,14 @@ public class DemoView extends FrameLayout {
         t.setTextColor(color);
         t.setEllipsize(TextUtils.TruncateAt.END);
         return t;
+    }
+
+    private static GradientDrawable stroke(int color, int r, int w) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x00000000);
+        g.setStroke(w, color);
+        g.setCornerRadius(r);
+        return g;
     }
 
     private static GradientDrawable round(int color, int r) {

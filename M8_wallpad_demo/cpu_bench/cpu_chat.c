@@ -6,6 +6,10 @@
 // usage: cpu_chat <모델 폴더(model.gguf)> <무시> <무시> <무시> <max_new>    (앱이 NPU 실행기와 같은 인자로 부름)
 // env: KTH=스레드 수(기본 4), KCTX=문맥(기본 512), KEOS=끝 토큰 id (쉼표 구분, llama.cpp EOG 외 추가)
 // 이전 대화와 같은 앞부분은 KV를 다시 계산하지 않음 (기억 켜고 대화를 이어 갈 때 TTFT 단축)
+// 사진 (VLM, Kanana qwen3vl GGUF — M9_vlm/gguf):
+//   stdin "I <emb.f32 경로>" = 이미지 임베딩(49x1280, 이미지 인코더 출력) 등록 → "IMG ok <행 수>"
+//   프롬프트의 이미지 토큰(128020) 자리에 임베딩 행을 차례로 넣고, 위치는 원본 Kanana mRoPE 규칙을 따름
+//   (이미지 시작 위치 p → 행 r·열 c 토큰은 (t,h,w) = (p, p+r, p+c), 이미지 뒤 텍스트는 p+7 부터). 사진을 바꾸면 KV 재사용을 끊음
 #include "llama.h"
 #include <signal.h>
 #include <stdio.h>
@@ -13,10 +17,53 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#define IMG_TOK 128020
+#define IMG_G 7   // 224px → 14x14 패치 → 2x2 병합 → 7x7 = 49 토큰
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static volatile sig_atomic_t g_stop = 0;
 static void on_stop(int s) { (void)s; g_stop = 1; }
 static void quiet(enum ggml_log_level l, const char *t, void *u) { (void)u; if (l == GGML_LOG_LEVEL_ERROR) fputs(t, stderr); }
+static float *g_img = NULL; static int g_img_rows = 0, g_embd = 0;
+
+// 토큰 id 열 → 위치 4축 (t,h,w,0). 텍스트는 세 축이 같은 값. 반환 = 다음 위치
+static int make_pos(const llama_token *ids, int n, int (*pos)[4]) {
+    int p = 0;
+    for (int i = 0; i < n; ) {
+        if (ids[i] == IMG_TOK) {
+            int j = i; while (j < n && ids[j] == IMG_TOK) j++;
+            for (int k = i; k < j; k++) { int r = (k - i) / IMG_G, c = (k - i) % IMG_G; pos[k][0] = p; pos[k][1] = p + r; pos[k][2] = p + c; pos[k][3] = 0; }
+            p += IMG_G; i = j;
+        } else { pos[i][0] = pos[i][1] = pos[i][2] = p; pos[i][3] = 0; p++; i++; }
+    }
+    return p;
+}
+
+// ids[a..e) 처리. 텍스트 구간은 토큰 id, 이미지 구간은 임베딩 행으로 나눠 차례로. 마지막 토큰 logits 출력
+static int decode_range(struct llama_context *ctx, struct llama_batch_ext *b, const llama_token *ids, int (*pos)[4], int a, int e) {
+    for (int i = a; i < e; ) {
+        int img = ids[i] == IMG_TOK, j = i;
+        while (j < e && (ids[j] == IMG_TOK) == img) j++;
+        if (img && !g_img) return -20;
+        int r0 = 0; if (img) while (i - r0 - 1 >= 0 && ids[i - r0 - 1] == IMG_TOK) r0++;   // 이미지 블록 안 시작 행
+        llama_batch_ext_clear(b);
+        for (int k = i; k < j; k++) {
+            int idx;
+            if (img) {
+                int r = r0 + (k - i); if (r >= g_img_rows) return -21;
+                struct llama_embd ed = { g_img + (size_t)r * g_embd, 1, (size_t)g_embd };
+                idx = llama_batch_ext_add_embd(b, 0, ed);
+            } else idx = llama_batch_ext_add_token(b, 0, ids[k]);
+            if (idx < 0) return -22;
+            llama_pos pp[4] = { pos[k][0], pos[k][1], pos[k][2], pos[k][3] };
+            llama_batch_ext_set_pos(b, idx, pp);
+            if (k == e - 1) llama_batch_ext_set_output_logits(b, idx, true);
+        }
+        int rc = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, b); if (rc) return rc;
+        i = j;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: cpu_chat <dir> x x x <max_new>\n"); return 1; }
     int max_new = argc > 5 ? atoi(argv[5]) : 64;
@@ -33,24 +80,42 @@ int main(int argc, char **argv) {
     struct llama_context *ctx = llama_init_from_model(m, cp); if (!ctx) { printf("X ctxfail\n"); fflush(stdout); return 3; }
     llama_memory_t mem = llama_get_memory(ctx);
     const struct llama_vocab *vo = llama_model_get_vocab(m); int V = llama_vocab_n_tokens(vo);
+    g_embd = llama_model_n_embd(m);
+    struct llama_batch_ext *bx = llama_batch_ext_init(ctx);
     {   // 예열: 가중치를 저장장치에서 미리 읽어 둠 (안 하면 첫 질문 TTFT에 파일 읽기 수 초가 섞임)
-        llama_token w[8] = {0}; llama_decode(ctx, llama_batch_get_one(w, 8)); llama_decode(ctx, llama_batch_get_one(w, 1));
+        llama_token w[8] = {0}; int wp[8][4];
+        make_pos(w, 8, wp); decode_range(ctx, bx, w, wp, 0, 8);
         llama_memory_clear(mem, 1);
     }
     signal(SIGUSR1, on_stop);
     { sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR1); sigprocmask(SIG_UNBLOCK, &ss, NULL); }   // ART가 막아 둔 SIGUSR1 상속 → 풀기
     printf("READY V=%d CTX=%d PFX=0 T=1 PID=%d\n", V, CTX, (int)getpid()); fflush(stdout);
-    static char lb[65536]; static llama_token cids[4096], kv[4096]; int nkv = 0;   // kv = 지금 KV 캐시에 든 토큰
+    static char lb[65536]; static llama_token cids[4096], kv[4096]; static int pos[4096][4]; int nkv = 0;   // kv = 지금 KV 캐시에 든 토큰
     while (fgets(lb, sizeof lb, stdin)) {
         g_stop = 0;
+        if (lb[0] == 'I' && lb[1] == ' ') {   // 사진 임베딩 등록
+            char *fn = lb + 2; fn[strcspn(fn, "\r\n")] = 0;
+            FILE *f = fopen(fn, "rb"); long sz = 0;
+            if (f) { fseek(f, 0, SEEK_END); sz = ftell(f); fseek(f, 0, SEEK_SET); }
+            int rows = (int)(sz / (4L * g_embd));
+            if (!f || rows < 1) { printf("X imgfail %s\n", fn); fflush(stdout); if (f) fclose(f); continue; }
+            free(g_img); g_img = (float *)malloc((size_t)rows * g_embd * 4); g_img_rows = rows;
+            if (fread(g_img, 4, (size_t)rows * g_embd, f) != (size_t)rows * g_embd) rows = 0;
+            fclose(f);
+            llama_memory_clear(mem, 1); nkv = 0;   // 자리표시 토큰이 같아도 사진이 다르면 KV를 다시 계산
+            printf("IMG ok %d\n", rows); fflush(stdout); continue;
+        }
         int n = 0; char *pp = lb, *e;
         for (long v = strtol(pp, &e, 10); e != pp && n < 4096; v = strtol(pp, &e, 10)) { cids[n++] = (int)v; pp = e; }
         if (n < 1) { printf("X empty\n"); fflush(stdout); continue; }
         if (n + 8 >= CTX) { printf("X toolong %d %d\n", n, CTX); fflush(stdout); continue; }
         double t0 = now();
+        int pnext = make_pos(cids, n, pos);
         int c = 0; while (c < nkv && c < n - 1 && kv[c] == cids[c]) c++;   // 같은 앞부분 재사용 (마지막 1개는 로짓 때문에 다시 계산)
-        llama_memory_seq_rm(mem, 0, c, -1); nkv = c;
-        if (llama_decode(ctx, llama_batch_get_one(cids + c, n - c))) { printf("X decodefail\n"); fflush(stdout); llama_memory_clear(mem, 1); nkv = 0; continue; }
+        while (c > 0 && cids[c] == IMG_TOK) c--;                            // 이미지 블록 중간에서 자르지 않음
+        llama_memory_seq_rm(mem, 0, pos[c][0], -1); nkv = c;
+        int rc = decode_range(ctx, bx, cids, pos, c, n);
+        if (rc) { printf("X decodefail %d\n", rc); fflush(stdout); llama_memory_clear(mem, 1); nkv = 0; continue; }
         memcpy(kv + c, cids + c, sizeof(llama_token) * (n - c)); nkv = n;
         double tp = now() - t0; int ngen = 0, passes = 1;
         while (1) {
@@ -58,8 +123,9 @@ int main(int argc, char **argv) {
             printf("T %d\n", a); fflush(stdout); ngen++;
             int stop = llama_vocab_is_eog(vo, a); for (int k = 0; k < neos; k++) stop |= a == eos[k];
             if (stop || ngen >= max_new || nkv + 1 >= CTX || g_stop) break;
-            llama_token tk = a; if (llama_decode(ctx, llama_batch_get_one(&tk, 1))) break;
-            kv[nkv++] = a; passes++;
+            llama_token tk = a; int tp4[1][4] = {{pnext, pnext, pnext, 0}};
+            if (decode_range(ctx, bx, &tk, tp4, 0, 1)) break;
+            kv[nkv] = a; pos[nkv][0] = pos[nkv][1] = pos[nkv][2] = pnext; pos[nkv][3] = 0; nkv++; pnext++; passes++;
         }
         printf("E %d %.3f %d 0 %d %.3f\n", ngen, now() - t0, passes, n, tp); fflush(stdout);
     }

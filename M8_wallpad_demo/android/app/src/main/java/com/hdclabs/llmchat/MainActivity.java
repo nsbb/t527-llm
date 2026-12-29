@@ -44,8 +44,12 @@ public class MainActivity extends Activity {
     static final String[][] MODELS = {   // 표시 이름, 보드 폴더, 추가 환경변수 (KCPU=1 → CPU 실행기 libcpuchat.so = llama.cpp)
             {"HCX SEED 0.5B NPU · uint8/int16", "/data/local/tmp/hcxorig_pf4", ""},
             {"HCX SEED 0.5B CPU · 8비트(Q8_0)", "/data/local/tmp/hcxorig_cpu", "KCPU=1 KEOS=100257,100273,100275"},
-            {"Kanana-2-o 1.3B CPU · 8비트(Q8_0)", "/data/local/tmp/kanana_cpu", "KCPU=1 KEOS=128010"},
+            {"Kanana-2-o 1.3B CPU · 8비트(Q8_0)", "/data/local/tmp/kanana_cpu", "KCPU=1 KEOS=128010 VLM=1"},
     };
+    /** 사진 질문 가능: VLM=1 이고 모델 폴더에 이미지 인코더(vis_q8.onnx)가 있음 */
+    static boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists(); }
+    static final int N_PHOTO = 6;                 // assets/vlm/home<k>.jpg (화면) · home<k>_224.png (인코더 입력, PC에서 bicubic 224로 줄인 것)
+    static final String IMG_SUFFIX = " 존댓말로 짧게 답해 주세요.";   // 사진 질문 뒤 지시문 (PC·월패드 시험과 같은 형식)
     static boolean isCpu(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("KCPU=1"); }
     static final int MAX_NEW = 64;
 
@@ -69,6 +73,10 @@ public class MainActivity extends Activity {
     private volatile boolean ready = false, busy = false;
     private final List<String[]> history = new ArrayList<>();   // {user, assistant}
     private int curModel = -1;
+    private volatile int curPhoto = -1;          // 지금 대화에 쓰는 사진 (-1 = 없음)
+    private volatile boolean photoBusy = false;
+    private final Object imgLock = new Object();
+    private volatile String imgReply;             // 실행기의 "IMG ok n" / "X imgfail"
 
     // 스트리밍 디코드 상태
     private final ByteArrayOutputStream ansBytes = new ByteArrayOutputStream();
@@ -94,7 +102,7 @@ public class MainActivity extends Activity {
         top.addView(back);
         Button reset = new Button(this);
         reset.setText("새 대화");
-        reset.setOnClickListener(v -> { history.clear(); demo.clearConversation(); appendLine("— 새 대화 —", Color.GRAY, false); });
+        reset.setOnClickListener(v -> { history.clear(); curPhoto = -1; demo.setPhotoMode(false, isVlm(curModel)); demo.clearConversation(); appendLine("— 새 대화 —", Color.GRAY, false); });
         top.addView(reset);
         unloadBtn = new Button(this);
         unloadBtn.setText("모델 내리기");
@@ -161,6 +169,7 @@ public class MainActivity extends Activity {
             @Override public void onMicTap() { stopGen("마이크 버튼으로 끊음"); voiceBroadcast("START_AI_WAKEUP"); }
             @Override public void onSettings() { showModelPicker(); }
             @Override public void onDebug() { demo.setVisibility(View.GONE); }
+            @Override public void onPhoto() { showPhotoPicker(); }
         });
         frame.addView(demo);
         setContentView(frame);
@@ -198,7 +207,7 @@ public class MainActivity extends Activity {
     }
 
     private void pumpAuto() {
-        if (!autoQ.isEmpty() && ready && !busy) { input.setText(autoQ.poll()); onSend(); }
+        if (!autoQ.isEmpty() && ready && !busy && !photoBusy) { input.setText(autoQ.poll()); onSend(); }
         if (!autoQ.isEmpty()) ui.postDelayed(this::pumpAuto, 500);
     }
 
@@ -211,7 +220,101 @@ public class MainActivity extends Activity {
         demo.showPicker(names, idx, curModel, id -> ui.post(() -> spinner.setSelection(id)));
     }
 
-    static final long ANSWER_LIMIT_MS = 30000;   // 답은 보낸 뒤 30초까지만 (Kanana 64토큰이면 약 55초라)
+    private android.graphics.Bitmap asset(String name) {
+        try (java.io.InputStream in = getAssets().open("vlm/" + name)) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false; o.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888; o.inPremultiplied = false;
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (Exception e) { return null; }
+    }
+
+    private void showPhotoPicker() {
+        if (!isVlm(curModel)) { demo.toast(curModel >= 0 && MODELS[curModel][2].contains("VLM=1") ? "이미지 인코더 파일(vis_q8.onnx)이 아직 없어요" : "사진 질문은 Kanana 모델에서만 돼요 (위 칩에서 바꿔요)"); return; }
+        if (!ready || busy || photoBusy) { demo.toast("답하는 중이에요. 끝난 뒤 사진을 골라 주세요"); return; }
+        android.graphics.Bitmap[] th = new android.graphics.Bitmap[N_PHOTO];
+        for (int k = 0; k < N_PHOTO; k++) th[k] = asset("home" + (k + 1) + ".jpg");
+        demo.showPhotoPicker(th, curPhoto, k -> { if (k < 0) clearPhoto(true); else pickPhoto(k); });
+    }
+
+    private void clearPhoto(boolean say) {
+        curPhoto = -1;
+        history.clear();
+        demo.setPhotoMode(false, isVlm(curModel));
+        if (say) { demo.clearConversation(); appendLine("— 사진 없이 대화 —", Color.GRAY, false); }
+    }
+
+    /** 사진 k: 224px 그림 → pixel_values(196x1536, Qwen2-VL 패치 순서) → 이미지 인코더(libvisenc.so, CPU) → 임베딩 → 실행기에 "I 파일" */
+    private void pickPhoto(int k) {
+        photoBusy = true;
+        send.setEnabled(false);
+        android.graphics.Bitmap show = asset("home" + (k + 1) + ".jpg");
+        demo.clearConversation();
+        history.clear();
+        demo.addImage(show, "사진을 보고 있어요… (이미지 인코더 · CPU)");
+        appendLine("[사진] home" + (k + 1) + ".jpg", Color.rgb(20, 60, 160), true);
+        new Thread(() -> {
+            try {
+                long t0 = System.currentTimeMillis();
+                android.graphics.Bitmap bm = asset("home" + (k + 1) + "_224.png");
+                if (bm == null || bm.getWidth() != 224 || bm.getHeight() != 224) throw new Exception("224 그림 없음");
+                int[] px = new int[224 * 224];
+                bm.getPixels(px, 0, 224, 0, 0, 224, 224);
+                java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(196 * 1536 * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                java.nio.FloatBuffer fb = bb.asFloatBuffer();
+                // 행 = (bh, bw, mh, mw) 7x7x2x2, 열 = (채널 3, 시간 2(같은 그림 복제), py 16, px 16), 값 = (x/255 - 0.5)/0.5
+                for (int bh = 0; bh < 7; bh++) for (int bw = 0; bw < 7; bw++) for (int mh = 0; mh < 2; mh++) for (int mw = 0; mw < 2; mw++)
+                    for (int ch = 0; ch < 3; ch++) for (int t = 0; t < 2; t++) for (int py = 0; py < 16; py++) for (int q = 0; q < 16; q++) {
+                        int y = (bh * 2 + mh) * 16 + py, x = (bw * 2 + mw) * 16 + q, c = px[y * 224 + x];
+                        int v = ch == 0 ? (c >> 16) & 255 : ch == 1 ? (c >> 8) & 255 : c & 255;
+                        fb.put(v / 127.5f - 1f);
+                    }
+                File pv = new File(getCacheDir(), "pv.f32"), emb = new File(getCacheDir(), "emb_home" + (k + 1) + ".f32");
+                java.nio.file.Files.write(pv.toPath(), bb.array());
+                long t1 = System.currentTimeMillis();
+                String lib = getApplicationInfo().nativeLibraryDir;
+                ProcessBuilder pb = new ProcessBuilder(lib + "/libvisenc.so", MODELS[curModel][1] + "/vis_q8.onnx", pv.getPath(), emb.getPath(), "4");
+                pb.environment().put("LD_LIBRARY_PATH", lib + ":" + MODELS[curModel][1] + ":/system/lib64");   // libonnxruntime.so(1.32, 36MB)는 APK 대신 모델 폴더에 둠
+                pb.redirectErrorStream(true);
+                emb.delete();
+                Process vp = pb.start();
+                String out = new String(readAll(vp.getInputStream()), StandardCharsets.UTF_8).trim();
+                int code = vp.waitFor();
+                long t2 = System.currentTimeMillis();
+                if (code != 0 || !emb.exists()) throw new Exception("이미지 인코더 실패 (코드 " + code + ") " + out);
+                // 실행기에 임베딩 등록
+                imgReply = null;
+                OutputStream o = procIn;
+                if (o == null || !ready) throw new Exception("모델이 준비되지 않았어요");
+                o.write(("I " + emb.getPath() + "\n").getBytes(StandardCharsets.UTF_8)); o.flush();
+                synchronized (imgLock) { long until = System.currentTimeMillis() + 5000; while (imgReply == null && System.currentTimeMillis() < until) imgLock.wait(200); }
+                if (imgReply == null || !imgReply.startsWith("IMG ok")) throw new Exception("실행기 응답: " + imgReply);
+                curPhoto = k;
+                String[] f = out.split(" ");   // VIS load <s> run <s> rows <n>
+                String meta = String.format("사진을 봤어요 · 이미지 인코더 %.1f초 (CPU int8, 불러오기 포함) · 전처리 %.1f초", (t2 - t1) / 1000.0, (t1 - t0) / 1000.0);
+                if (f.length >= 5) meta += " · 계산 " + f[4] + "초";
+                demo.setImageMeta(meta);
+                demo.setPhotoMode(true, true);
+                appendLine("  " + meta + " · " + out, Color.rgb(0, 110, 60), false);
+            } catch (Exception e) {
+                curPhoto = -1;
+                demo.setImageMeta("사진을 읽지 못했어요: " + e.getMessage());
+                demo.setPhotoMode(false, isVlm(curModel));
+                appendLine("[사진 오류] " + e, Color.RED, false);
+            } finally {
+                photoBusy = false;
+                ui.post(() -> send.setEnabled(ready && !busy));
+                ui.post(this::pumpAuto);
+            }
+        }, "photo").start();
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toByteArray();
+    }
+
+    static final long ANSWER_LIMIT_MS = 30000, ANSWER_LIMIT_IMG_MS = 45000;   // 사진 질문은 입력이 길어(이미지 49토큰) TTFT 약 8초   // 답은 보낸 뒤 30초까지만 (Kanana 64토큰이면 약 55초라)
     private volatile int runnerPid = -1, genId = 0;
     private volatile String stopNote;
 
@@ -337,6 +440,8 @@ public class MainActivity extends Activity {
         curModel = idx;
         if (unloadBtn != null) unloadBtn.setText("모델 내리기");
         history.clear();
+        curPhoto = -1;
+        demo.setPhotoMode(false, isVlm(idx));
         final int seq = ++loadSeq;
         String[] m = MODELS[idx];
         final boolean cpu = isCpu(idx);
@@ -405,6 +510,9 @@ public class MainActivity extends Activity {
                     demo.setModelName("온디바이스 LLM · " + name);
                     demo.setAnswerLabel(name.split(" · ")[0]);
                     startVoice();
+                } else if (line.startsWith("IMG ") || line.startsWith("X imgfail")) {
+                    imgReply = line;
+                    synchronized (imgLock) { imgLock.notifyAll(); }
                 } else if (line.startsWith("T ")) {
                     int id = Integer.parseInt(line.substring(2).trim());
                     if (tFirst == 0) tFirst = System.currentTimeMillis();
@@ -504,20 +612,37 @@ public class MainActivity extends Activity {
         return new String(b, 0, n, StandardCharsets.UTF_8);
     }
 
+    static final char IMG_MARK = '\u0001';   // 프롬프트 문자열 안 사진 자리 → 토큰화 때 [vision_start, image_pad x49, vision_end]
+
     private String buildPrompt(String user, List<String[]> hist) throws Exception {
         String up = tpl.getString("user_pre"), post = tpl.getString("user_post");
         String hpost = tpl.optString("hist_user_post", post), end = tpl.getString("asst_end");
+        boolean img = curPhoto >= 0;
+        String suf = img ? IMG_SUFFIX : "";
         StringBuilder s = new StringBuilder(tpl.getString("head"));
-        for (String[] h : hist) s.append(up).append(h[0]).append(hpost).append(h[1]).append(end);
-        s.append(up).append(user).append(post);
+        boolean first = true;   // 사진은 남아 있는 가장 앞 사용자 턴에 한 번
+        for (String[] h : hist) { s.append(up).append(img && first ? String.valueOf(IMG_MARK) : "").append(h[0]).append(suf).append(hpost).append(h[1]).append(end); first = false; }
+        s.append(up).append(img && first ? String.valueOf(IMG_MARK) : "").append(user).append(suf).append(post);
         return s.toString();
+    }
+
+    private List<Integer> encodePrompt(String p) {
+        int m = p.indexOf(IMG_MARK);
+        if (m < 0) return tok.encode(p);
+        List<Integer> ids = new ArrayList<>(tok.encode(p.substring(0, m)));
+        int vs = tok.idOf("<|vision_start|>"), ip = tok.idOf("<|image_pad|>"), ve = tok.idOf("<|vision_end|>");
+        ids.add(vs >= 0 ? vs : 128017);
+        for (int i = 0; i < 49; i++) ids.add(ip >= 0 ? ip : 128020);
+        ids.add(ve >= 0 ? ve : 128018);
+        ids.addAll(tok.encode(p.substring(m + 1)));
+        return ids;
     }
 
     private volatile long tWrite, tFirst, tokMs;   // 응답 지표: 보낸 시각, 첫 토큰 시각, 토크나이저 시간
 
     private void onSend() {
         String u = input.getText().toString().trim();
-        if (u.isEmpty() || !ready || busy) return;
+        if (u.isEmpty() || !ready || busy || photoBusy) return;
         input.setText("");
         busy = true;
         send.setEnabled(false);
@@ -528,7 +653,7 @@ public class MainActivity extends Activity {
                 List<String[]> h = memBox.isChecked() ? new ArrayList<>(history) : new ArrayList<>();
                 List<Integer> ids;
                 while (true) {
-                    ids = tok.encode(buildPrompt(u, h));
+                    ids = encodePrompt(buildPrompt(u, h));
                     if (ids.size() + 2 * tRows + 24 < ctx || h.isEmpty()) break;
                     h.remove(0);
                 }
@@ -549,7 +674,8 @@ public class MainActivity extends Activity {
                 out.write(line.toString().getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 final int g = ++genId;
-                ui.postDelayed(() -> { if (busy && genId == g) stopGen("30초 제한으로 끊음"); }, ANSWER_LIMIT_MS);
+                long lim = curPhoto >= 0 ? ANSWER_LIMIT_IMG_MS : ANSWER_LIMIT_MS;
+                ui.postDelayed(() -> { if (busy && genId == g) stopGen((lim / 1000) + "초 제한으로 끊음"); }, lim);
             } catch (Exception e) {
                 appendLine("[오류] " + e, Color.RED, false);
                 busy = false;
