@@ -67,3 +67,22 @@
   - 화면 합성(surfaceflinger)도 60~80% 사용, load average 7~15
 - PC에서 예전/새 모델 비교: 34.2~35.1 vs 33.9~34.0 TPS (1~2% 차이) → 모델 변경(YaRN·sliding window) 영향은 작음
 - 같은 시간대에도 회차마다 ±0.15 TPS 흔들림. 비교는 같은 시간대에 번갈아 재야 함
+
+## 12-29 이미지 인코더도 GGUF (onnxruntime 없이 ggml)
+- `kanana_vis_gguf.py`: `model.visual.*`(BF16 safetensors, torch 불필요) → GGUF. 행렬 Q8_0, 정규화·bias·위치표 f32. 225개 텐서, q8_0 116MB / f32 422MB
+- `vis_gguf.h`: ggml 계산 그래프를 직접 짬 (llama.cpp mtmd 에 Kanana 비전 구조가 없어서). 18층, GQA 16/8, q/k RMSNorm, 게이트 어텐션(sigmoid), SwiGLU, 2D RoPE(ggml vision rope, full 층 ×1.369), 48x48 위치표 bilinear, LayerNorm+2x2 병합+GELU(erf) → 1280
+  - 제약: 패치 수 ≤ 513 (sliding 창 1024 안). 224px = 196 패치
+- `vis_gguf.c`: 단독 실행기 (vis_enc.c 와 같은 출력 형식)
+- `cpu_chat.c` 에 `V <pv.f32>` 명령: LLM 실행기 안에서 `<dir>/vis.gguf` 로 계산 (첫 사진 때 한 번 읽음) → 프로세스 하나, onnxruntime 불필요
+
+| 비교 (HF 원본 임베딩 대비 cos) | home1 | home2 | home3 | home4 | home5 | home6 |
+|---|---|---|---|---|---|---|
+| GGUF f32 (PC) | 1.00000 | 1.00000 | 1.00000 | 1.00000 | 0.99995 | 1.00000 |
+| GGUF Q8_0 (PC) | 0.99852 | 0.99753 | 0.99533 | 0.99805 | 0.98366 | 0.99747 |
+| ONNX int8 (PC, 기존) | 0.99696 | 0.99371 | 0.99905 | 0.99675 | 0.98836 | 0.99503 |
+| GGUF Q8_0 (월패드) | 0.99772 | 0.99465 | 0.99873 | | | |
+
+- PC 18문항(LLM Q8_0, greedy 64): 원본 인코더(f32)로 낸 답과 토큰까지 같음 — GGUF Q8_0 인코더 7/18, ONNX int8 인코더 5/18 (`results/gguf/pc_q8_visggufq8.txt`)
+- PC `cpu_chat` 안에서 `V` 로 계산한 답 = 단독 실행 결과와 같음 (2문항 확인), 불러오기 0.05초 계산 0.10초
+- 월패드 단독 (`vis_gguf`, 음성 앱 켬, load avg 5): 불러오기 0.17초, 계산 4스레드 2.3~2.4초 / 6스레드 2.0초 / 8스레드 3.2~9.6초(불안정). 기존 ONNX: 4.7초(불러오기 약 3초 + 계산 1.7초)
+- 앱: `vis.gguf` 가 모델 폴더에 있으면 실행기에 `V` 를 보냄, 없으면 예전 ONNX 방식. 설치 스크립트 v4 는 vis.gguf 만 올리고 ONNX 파일은 지움

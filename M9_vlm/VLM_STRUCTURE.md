@@ -78,6 +78,13 @@ llama.cpp에 Kanana 비전 인코더 구조가 없기 때문이다. config와 ll
 
 GGUF로 바꾸면 기대되는 점(추정): 실행기 하나로 합침, onnxruntime 36MB 불필요, 인코더 불러오는 시간 감소(지금 4.7초 중 약 3초가 불러오기). → 12-29 진행 시작.
 
+### 12-29 결과: 이미지 인코더도 GGUF로 만듦
+- llama.cpp(ggml)로 Kanana 비전 구조를 직접 짰다 (`M9_vlm/gguf/vis_gguf.h`, 변환 `kanana_vis_gguf.py`). LLM 실행기 안에서 계산하므로 프로세스 하나, onnxruntime 필요 없음.
+- 정확도: f32는 HF 원본과 cos 1.0000(사실상 같음). int8(Q8_0, 116MB)은 0.984~0.999로 ONNX int8과 같은 수준.
+- PC 18문항: 원본 인코더 답과 토큰까지 같은 답이 7/18 (ONNX int8은 5/18).
+- 월패드 단독: 불러오기 0.17초 + 계산 2.0~2.4초 (ONNX 4.7초).
+- 앱 v4(`llmchat_vlm4.apk`) + 설치 스크립트 준비됨. 월패드 앱에서 실측은 아직 (12-24 앱으로 되돌린 상태라 설치 여부 확인 후).
+
 ## 5. 설치 / 되돌리기 (Mac, 한 줄)
 
 - VLM 앱 설치: `cd ~/llmdemo/vlm && A=~/Library/Android/sdk/platform-tools/adb bash wallpad_install_vlm_app.sh` (자세히: `M8_wallpad_demo/INSTALL_VLM.md`)

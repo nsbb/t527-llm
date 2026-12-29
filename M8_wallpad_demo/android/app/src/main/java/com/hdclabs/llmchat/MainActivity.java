@@ -47,7 +47,9 @@ public class MainActivity extends Activity {
             {"Kanana-2-o 1.3B CPU · 8비트(Q8_0)", "/data/local/tmp/kanana_cpu", "KCPU=1 KEOS=128010 VLM=1"},
     };
     /** 사진 질문 가능: VLM=1 이고 모델 폴더에 이미지 인코더(vis_q8.onnx)가 있음 */
-    static boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists(); }
+    /** 이미지 인코더: vis.gguf 가 있으면 LLM 실행기 안에서 ggml 로 (프로세스 하나), 없으면 예전 방식 vis_q8.onnx + libvisenc.so(onnxruntime) */
+    static boolean visGguf(int i) { return new File(MODELS[i][1], "vis.gguf").exists(); }
+    static boolean isVlm(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("VLM=1") && (visGguf(i) || new File(MODELS[i][1], "vis_q8.onnx").exists() && new File(MODELS[i][1], "libonnxruntime.so").exists()); }
     static final int N_PHOTO = 3;                 // assets/vlm/home<k>.jpg (화면) · home<k>_224.png (인코더 입력, PC에서 bicubic 224로 줄인 것)
     static final String IMG_SUFFIX = " 존댓말로 짧게 답해 주세요.";   // 사진 질문 뒤 지시문 (PC·월패드 시험과 같은 형식)
     static boolean isCpu(int i) { return i >= 0 && i < MODELS.length && MODELS[i][2].contains("KCPU=1"); }
@@ -229,7 +231,7 @@ public class MainActivity extends Activity {
     }
 
     private void showPhotoPicker() {
-        if (!isVlm(curModel)) { demo.toast(curModel >= 0 && MODELS[curModel][2].contains("VLM=1") ? "이미지 인코더 파일(vis_q8.onnx)이 아직 없어요" : "사진 질문은 Kanana 모델에서만 돼요 (위 칩에서 바꿔요)"); return; }
+        if (!isVlm(curModel)) { demo.toast(curModel >= 0 && MODELS[curModel][2].contains("VLM=1") ? "이미지 인코더 파일(vis.gguf)이 아직 없어요" : "사진 질문은 Kanana 모델에서만 돼요 (위 칩에서 바꿔요)"); return; }
         if (!ready || busy || photoBusy) { demo.toast("답하는 중이에요. 끝난 뒤 사진을 골라 주세요"); return; }
         android.graphics.Bitmap[] th = new android.graphics.Bitmap[N_PHOTO];
         for (int k = 0; k < N_PHOTO; k++) th[k] = asset("home" + (k + 1) + ".jpg");
@@ -271,6 +273,24 @@ public class MainActivity extends Activity {
                 File pv = new File(getCacheDir(), "pv.f32"), emb = new File(getCacheDir(), "emb_home" + (k + 1) + ".f32");
                 java.nio.file.Files.write(pv.toPath(), bb.array());
                 long t1 = System.currentTimeMillis();
+                if (visGguf(curModel)) {   // LLM 실행기 안에서 이미지 인코더 (vis.gguf, ggml) → 바로 등록
+                    imgReply = null;
+                    OutputStream o = procIn;
+                    if (o == null || !ready) throw new Exception("모델이 준비되지 않았어요");
+                    o.write(("V " + pv.getPath() + "\n").getBytes(StandardCharsets.UTF_8)); o.flush();
+                    synchronized (imgLock) { long until = System.currentTimeMillis() + 30000; while (imgReply == null && System.currentTimeMillis() < until) imgLock.wait(200); }
+                    if (imgReply == null || !imgReply.startsWith("IMG ok")) throw new Exception("이미지 인코더 실패: " + imgReply);
+                    long t2 = System.currentTimeMillis();
+                    curPhoto = k;
+                    String[] f = imgReply.split(" ");   // IMG ok <rows> load <s> run <s>
+                    String meta = String.format("사진을 봤어요 · 이미지 인코더 %.1f초 (CPU int8 GGUF", (t2 - t1) / 1000.0);
+                    if (f.length >= 7) meta += ", 불러오기 " + f[4] + "초 · 계산 " + f[6] + "초";
+                    meta += String.format(") · 전처리 %.1f초", (t1 - t0) / 1000.0);
+                    demo.setImageMeta(meta);
+                    demo.setPhotoMode(true, true);
+                    appendLine("  " + meta + " · " + imgReply, Color.rgb(0, 110, 60), false);
+                    return;
+                }
                 String lib = getApplicationInfo().nativeLibraryDir;
                 ProcessBuilder pb = new ProcessBuilder(lib + "/libvisenc.so", MODELS[curModel][1] + "/vis_q8.onnx", pv.getPath(), emb.getPath(), "4");
                 pb.environment().put("LD_LIBRARY_PATH", lib + ":" + MODELS[curModel][1] + ":/system/lib64");   // libonnxruntime.so(1.32, 36MB)는 APK 대신 모델 폴더에 둠
